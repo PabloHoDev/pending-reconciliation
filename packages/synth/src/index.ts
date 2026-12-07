@@ -1,0 +1,20 @@
+/**
+ * Gerador sintético do mundo Orvalia (docs/negocio-orvalia.md, seção 6).
+ *
+ * Não importa o motor (`@orvalia/engine`) de propósito: o gabarito precisa ser independente do
+ * código que ele avalia.
+ */
+export { criarAleatorio, type Aleatorio } from "./aleatorio.ts";
+export { chaveDeNome } from "./nomes.ts";
+export {
+  gerarMundo,
+  PARAMETROS_MUNDO,
+  REGIOES,
+  type Filial,
+  type MembroEquipe,
+  type Mundo,
+  type Parceiro,
+  type ParceiroCarteira,
+  type ParceiroFora,
+  type Regiao,
+} from "./mundo.ts";
