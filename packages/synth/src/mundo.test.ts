@@ -1,0 +1,114 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { gerarMundo, PARAMETROS_MUNDO, REGIOES } from "./mundo.ts";
+import { chaveDeNome } from "./nomes.ts";
+
+const mundo = gerarMundo(42);
+const hashDe = (valor: unknown) => createHash("sha256").update(JSON.stringify(valor)).digest("hex");
+
+describe("reprodutibilidade", () => {
+  it("a mesma semente gera o mesmo mundo", () => {
+    expect(hashDe(gerarMundo(42))).toBe(hashDe(mundo));
+  });
+
+  it("outra semente gera outro mundo", () => {
+    expect(hashDe(gerarMundo(43))).not.toBe(hashDe(mundo));
+  });
+
+  it("o mundo da semente 42 não muda sem querer", () => {
+    // Mudou o gerador de propósito? Confira o novo mundo e atualize este hash no mesmo commit.
+    expect(hashDe(mundo)).toBe("bf7b9ca5c847a38803e34fdbeb3bd3d86c74befefcb3fc45cf1eb1ba6ad77819");
+  });
+});
+
+describe("regiões e filiais", () => {
+  it("tem as 13 regiões fixas, cada uma com a cidade do hub numa filial dela", () => {
+    expect(mundo.regioes.map((r) => [r.codigo, r.nome])).toEqual(REGIOES.map((r) => [...r]));
+    for (const r of mundo.regioes) {
+      expect(mundo.filiais).toContainEqual(
+        expect.objectContaining({ regiao: r.codigo, cidade: r.cidadeHub }),
+      );
+    }
+  });
+
+  it("RN-01: exatamente uma região tem uma filial só; as outras têm de 2 a 5", () => {
+    const porRegiao = Map.groupBy(mundo.filiais, (f) => f.regiao);
+    const tamanhos = mundo.regioes.map((r) => porRegiao.get(r.codigo)?.length ?? 0);
+    expect(tamanhos.filter((n) => n === 1)).toHaveLength(1);
+    const { min, max } = PARAMETROS_MUNDO.filiaisPorRegiao;
+    for (const n of tamanhos.filter((t) => t !== 1)) {
+      expect(n).toBeGreaterThanOrEqual(min);
+      expect(n).toBeLessThanOrEqual(max);
+    }
+  });
+
+  it("filiais têm código F001… em sequência e cidades distintas", () => {
+    expect(mundo.filiais.map((f) => f.codigo)).toEqual(
+      mundo.filiais.map((_, i) => `F${String(i + 1).padStart(3, "0")}`),
+    );
+    const chaves = mundo.filiais.map((f) => chaveDeNome(f.cidade));
+    expect(new Set(chaves).size).toBe(chaves.length);
+  });
+});
+
+describe("equipe", () => {
+  it("tem um analista de hub por região e 4 da Central, todos com nomes distintos", () => {
+    const hub = mundo.equipe.filter((m) => m.equipe === "hub");
+    const central = mundo.equipe.filter((m) => m.equipe === "central");
+    expect(hub.map((m) => m.regiao)).toEqual(REGIOES.map(([codigo]) => codigo));
+    expect(central).toHaveLength(PARAMETROS_MUNDO.analistasCentral);
+    expect(central.every((m) => m.regiao === null)).toBe(true);
+    expect(new Set(mundo.equipe.map((m) => m.nome)).size).toBe(mundo.equipe.length);
+  });
+});
+
+describe("parceiros", () => {
+  const todos = [...mundo.carteira, ...mundo.fora];
+
+  it("tem ~20 na carteira e ~2 mil fora, com códigos do ERP únicos e sequenciais", () => {
+    expect(mundo.carteira).toHaveLength(PARAMETROS_MUNDO.parceirosCarteira);
+    expect(mundo.fora).toHaveLength(PARAMETROS_MUNDO.parceirosFora);
+    expect(todos.map((p) => p.codigo).sort()).toEqual(
+      todos.map((_, i) => `P${String(i + 1).padStart(5, "0")}`),
+    );
+  });
+
+  it("RN-01: nenhum nome repete, mesmo ignorando acento, caixa, pontuação e espaços", () => {
+    const chaves = todos.map((p) => chaveDeNome(p.nome));
+    expect(new Set(chaves).size).toBe(chaves.length);
+  });
+
+  it("a carteira cobre todas as regiões, com o hub e a Central certos", () => {
+    expect(new Set(mundo.carteira.map((p) => p.regiao)).size).toBe(REGIOES.length);
+    for (const p of mundo.carteira) {
+      const regiao = mundo.regioes.find((r) => r.codigo === p.regiao)!;
+      expect(p.cidadeHub).toBe(regiao.cidadeHub);
+      expect(mundo.equipe).toContainEqual({ nome: p.analistaHub, equipe: "hub", regiao: p.regiao });
+      expect(mundo.equipe).toContainEqual({
+        nome: p.analistaCentral,
+        equipe: "central",
+        regiao: null,
+      });
+    }
+  });
+
+  it("RN-11: dois de fora têm nome a uma letra de um da carteira; a CRP conhece só um deles", () => {
+    const parecidos = mundo.fora.filter((p) => p.parecidoCom !== null);
+    expect(parecidos).toHaveLength(2);
+    expect(parecidos.filter((p) => p.conhecidoPelaCrp)).toHaveLength(1);
+    expect(mundo.fora.filter((p) => p.conhecidoPelaCrp)).toHaveLength(1);
+
+    const alvos = new Set(parecidos.map((p) => p.parecidoCom));
+    expect(alvos.size).toBe(2);
+    for (const p of parecidos) {
+      const original = mundo.carteira.find((c) => c.codigo === p.parecidoCom)!;
+      expect(letrasDiferentes(p.nome, original.nome)).toBe(1);
+    }
+  });
+});
+
+/** Quantas posições diferem entre dois nomes do mesmo tamanho. */
+function letrasDiferentes(a: string, b: string): number {
+  expect(a).toHaveLength(b.length);
+  return [...a].filter((c, i) => c !== b[i]).length;
+}

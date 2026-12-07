@@ -16,6 +16,21 @@ export default tseslint.config(
     },
   },
   {
+    // O mundo sintético é reprodutível por semente: nada de sorteio ou relógio fora do gerador.
+    files: ["packages/synth/src/**/*.ts"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        { object: "Math", property: "random", message: "Use criarAleatorio(semente)." },
+        {
+          object: "Date",
+          property: "now",
+          message: "O tempo do mundo vem do calendário fictício.",
+        },
+      ],
+    },
+  },
+  {
     // Em teste, um valor ausente já faz o teste falhar; a asserção não esconde bug.
     files: ["**/*.test.ts"],
     rules: { "@typescript-eslint/no-non-null-assertion": "off" },
