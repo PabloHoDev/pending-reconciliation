@@ -21,3 +21,6 @@ updates:
       # Fixado no 6.x enquanto o typescript-eslint não suportar o 7 (ver CLAUDE.md).
       - dependency-name: typescript
         update-types: [version-update:semver-major]
+      # O major dos tipos acompanha o Node do projeto (.nvmrc). Sobe junto com ele, num PR próprio.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]

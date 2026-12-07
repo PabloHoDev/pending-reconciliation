@@ -34,6 +34,8 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
 - Pacotes TypeScript são consumidos direto do código-fonte (`exports` apontando para `src/*.ts`), sem build.
   Imports relativos usam a extensão `.ts`.
 - TypeScript fixado em 6.0 enquanto o typescript-eslint não suportar o 7.
+- O major do `@types/node` é o mesmo do Node do projeto (`.nvmrc`, `engines`). Os dois sobem juntos, num PR
+  próprio; por isso o Dependabot não sugere o major do `@types/node`. Um PR de major dele não se mescla.
 - `npm run db:generate`: gera a migration depois de mudar `packages/db/src/schema`. O CI falha se o esquema e as
   migrations divergirem.
 - `npm run db:migrate`: aplica as migrations no banco local (`.pglite/`, ou `PGLITE_DIR`).
