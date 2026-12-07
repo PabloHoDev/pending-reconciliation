@@ -6,3 +6,18 @@ updates:
       interval: weekly
     commit-message:
       prefix: ci
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      # Um PR por semana com as atualizações menores; major chega em PR próprio, para revisar.
+      dependencias:
+        update-types: [minor, patch]
+    ignore:
+      # Fixado no 6.x enquanto o typescript-eslint não suportar o 7 (ver CLAUDE.md).
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
