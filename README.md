@@ -41,9 +41,21 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   primária no protocolo: estar em dois lugares é impossível ([ADR-0003](docs/adr/0003-destino-unico-por-protocolo.md)).
 - **Idempotência no banco.** Um índice único parcial recusa uma segunda gravação do mesmo dia
   ([audit.ts](packages/db/src/schema/audit.ts)).
-- **Mundo sintético reprodutível.** A mesma semente gera sempre o mesmo mundo, e o teste guarda o hash do mundo da
-  semente 42 ([mundo.test.ts](packages/synth/src/mundo.test.ts)). O gerador não importa o motor, para o gabarito ser
-  independente do código que ele avalia.
+- **Permissão por coluna no banco (RN-09).** Quatro papéis com menor privilégio: o da aplicação só consegue alterar
+  os campos das equipes no protocolo, mesmo com um bug no código. Um gatilho sobe a versão a cada alteração, para o
+  controle otimista funcionar sem a aplicação escrever nela. Tudo testado com `SET ROLE`
+  ([papeis.test.ts](packages/db/src/papeis.test.ts)).
+- **Produção protegida por construção.** Todo script abre o banco por `abrirBanco()`, que recusa a URL de produção
+  fora de produção e nunca mostra a senha numa mensagem ([ambiente.ts](packages/db/src/ambiente.ts),
+  [ADR-0002](docs/adr/0002-postgres-pglite-local-neon-no-ar.md)).
+- **Um ERP simulado, reprodutível por semente.** Um mundo de 13 regiões e ~2 mil parceiros e um ERP de ~40 mil
+  repasses que muda todo dia por uma cadeia de Markov de área e status ([ciclo.ts](packages/synth/src/ciclo.ts)), com
+  sazonalidade, valores log-normais e reaberturas. Os testes guardam os hashes da semente 42, e eles batem no Windows
+  e no Linux do CI ([erp.test.ts](packages/synth/src/erp.test.ts)).
+- **Extrato com defeitos de propósito e gabarito.** O CSV diário traz linhas repetidas, datas e valores ilegíveis,
+  campos em branco, um extrato filtrado e um velho por mês. O gabarito diz o que o motor deve fazer com cada linha,
+  calculado pelo parceiro verdadeiro, que o arquivo não traz, e sem importar o motor
+  ([gabarito.ts](packages/synth/src/gabarito.ts)).
 - **Testes com o ID da regra no nome** (`RN-04: o banco deriva a fase de área + status`), rodando num Postgres de
   verdade (PGlite), sem Docker.
 
@@ -89,7 +101,7 @@ propósito e gabarito do funil, já são gerados e testados. Falta gravar tudo n
 | Banco      | Postgres via PGlite (local e testes), Drizzle ORM e migrations | Neon no ar, com um branch por PR      |
 | Aplicação  | Next.js (App Router) e React                                   | Zod, Tailwind CSS, shadcn/ui, ECharts |
 | Testes     | Vitest                                                         | Playwright                            |
-| Qualidade  | ESLint, Prettier, GitHub Actions, Gitleaks, Dependabot         |                                       |
+| Qualidade  | ESLint, Prettier, GitHub Actions, Gitleaks, CodeQL, Dependabot |                                       |
 | Hospedagem |                                                                | Vercel e GitHub Actions agendado      |
 
 ## Decisões de arquitetura
@@ -106,8 +118,8 @@ propósito e gabarito do funil, já são gerados e testados. Falta gravar tudo n
 ```
 apps/web          Aplicação Next.js
 packages/engine   Motor de conciliação: regras puras, sem servidor web
-packages/synth    Gerador do mundo Orvalia, reprodutível por semente
-packages/db       Esquema Drizzle, migrations e cliente PGlite
+packages/synth    Mundo Orvalia, ERP diário, extrato EXR e gabarito, reprodutíveis por semente
+packages/db       Esquema Drizzle, migrations, papéis do banco e conexão por ambiente
 docs/             Negócio, modelo de dados, telas, roteiro e ADRs
 ```
 
