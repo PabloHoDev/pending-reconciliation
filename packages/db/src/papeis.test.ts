@@ -267,3 +267,29 @@ describe("papéis sem acesso a crp e audit", () => {
     expect(r).toEqual({ erro: expect.stringMatching(/permission denied/) });
   });
 });
+
+describe("erp", () => {
+  it("orv_synth lê, escreve e apaga em todas as tabelas do erp, sem truncar", async () => {
+    for (const tabela of await tabelas("erp")) {
+      for (const privilegio of ["SELECT", "INSERT", "UPDATE", "DELETE"]) {
+        expect(await pode("orv_synth", tabela, privilegio), `${privilegio} ${tabela}`).toBe(true);
+      }
+      expect(await pode("orv_synth", tabela, "TRUNCATE"), tabela).toBe(false);
+    }
+  });
+
+  it.each(["orv_engine", "orv_web", "orv_readonly"] as const)(
+    "%s não alcança o erp: o motor só conhece o extrato em CSV",
+    async (papel) => {
+      expect(await tabelas("erp")).not.toHaveLength(0);
+      for (const tabela of await tabelas("erp")) {
+        for (const privilegio of ["SELECT", "INSERT", "UPDATE", "DELETE"]) {
+          expect(await pode(papel, tabela, privilegio), `${privilegio} ${tabela}`).toBe(false);
+        }
+      }
+      expect(await comoPapel(papel, "select count(*) from erp.repasses")).toEqual({
+        erro: expect.stringMatching(/permission denied/),
+      });
+    },
+  );
+});

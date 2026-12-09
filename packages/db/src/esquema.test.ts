@@ -75,11 +75,11 @@ beforeEach(async () => {
 });
 
 describe("migrations", () => {
-  it("criam os schemas crp e audit", async () => {
+  it("criam os schemas crp, audit e erp", async () => {
     const { rows } = await conexao.client.query<{ nspname: string }>(
-      "select nspname from pg_namespace where nspname in ('crp', 'audit') order by 1",
+      "select nspname from pg_namespace where nspname in ('crp', 'audit', 'erp') order by 1",
     );
-    expect(rows.map((r) => r.nspname)).toEqual(["audit", "crp"]);
+    expect(rows.map((r) => r.nspname)).toEqual(["audit", "crp", "erp"]);
   });
 });
 

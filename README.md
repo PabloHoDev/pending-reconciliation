@@ -77,21 +77,21 @@ flowchart LR
 
 ## Status
 
-| Etapa | Entrega                                                | Status          |
-| ----- | ------------------------------------------------------ | --------------- |
-| 0     | Fundação: monorepo, Drizzle, PGlite e CI completo      | ✅ pronta       |
-| 1     | Gerador sintético do mundo e do ERP diário (`v0.1.0`)  | 🚧 em andamento |
-| 2     | Qualidade de dados e funil de regras                   | ⏳ planejada    |
-| 3     | Resolução de entidades avaliada (`v0.2.0`)             | ⏳ planejada    |
-| 4     | Estados, destinos, SCD2, auditoria e travas (`v0.3.0`) | ⏳ planejada    |
-| 5     | Camada analítica, anomalias e previsão (`v0.4.0`)      | ⏳ planejada    |
-| 6     | Interface web com personas (`v0.5.0`)                  | ⏳ planejada    |
-| 7     | Deploy, cron diário e restauração do demo (`v0.9.0`)   | ⏳ planejada    |
-| 8     | README final, resultados e release (`v1.0.0`)          | ⏳ planejada    |
+| Etapa | Entrega                                                | Status       |
+| ----- | ------------------------------------------------------ | ------------ |
+| 0     | Fundação: monorepo, Drizzle, PGlite e CI completo      | ✅ pronta    |
+| 1     | Gerador sintético do mundo e do ERP diário (`v0.1.0`)  | ✅ pronta    |
+| 2     | Qualidade de dados e funil de regras                   | ⏳ planejada |
+| 3     | Resolução de entidades avaliada (`v0.2.0`)             | ⏳ planejada |
+| 4     | Estados, destinos, SCD2, auditoria e travas (`v0.3.0`) | ⏳ planejada |
+| 5     | Camada analítica, anomalias e previsão (`v0.4.0`)      | ⏳ planejada |
+| 6     | Interface web com personas (`v0.5.0`)                  | ⏳ planejada |
+| 7     | Deploy, cron diário e restauração do demo (`v0.9.0`)   | ⏳ planejada |
+| 8     | README final, resultados e release (`v1.0.0`)          | ⏳ planejada |
 
-Na Etapa 1, o mundo (regiões, filiais, equipe e parceiros, com os nomes parecidos da RN-11), o ERP diário (cadeia
-de Markov de área e status, ~40 mil repasses, sazonalidade e reaberturas) e o extrato EXR em CSV, com defeitos de
-propósito e gabarito do funil, já são gerados e testados. Falta gravar tudo no banco com a CLI `npm run synth`.
+A Etapa 1 está pronta: `npm run synth` gera o mundo (regiões, filiais, equipe e parceiros, com os nomes parecidos
+da RN-11), simula o ERP dia a dia por uma cadeia de Markov e entrega um extrato EXR em CSV por dia útil, com defeitos
+de propósito e o gabarito do que o motor deve fazer. A próxima é a Etapa 2, o motor que lê esses extratos.
 
 ## Stack
 
@@ -131,6 +131,7 @@ Requer Node.js 24 (veja `.nvmrc`). Não precisa instalar banco: o local usa Post
 npm install
 npm run check       # format, lint, typecheck e testes, igual ao CI
 npm run db:migrate  # cria o banco local em .pglite/ com o esquema atual
+npm run synth -- --start 2026-01-05 --days 60 --seed 42  # mundo, ERP e extratos (~600 MB em data/raw/synth/)
 npm run dev         # aplicação web em http://localhost:3000
 npm run build       # build de produção da aplicação, igual ao CI
 ```
