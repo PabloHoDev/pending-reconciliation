@@ -1,18 +1,53 @@
 # pending-reconciliation
 
-Motor de conciliação diária de repasses pendentes da **Orvalia Distribuição**, uma empresa fictícia, com banco de
-dados e aplicação web para operar o processo de ponta a ponta. Tudo roda com **dados sintéticos**.
+[![CI](https://github.com/PabloHoDev/pending-reconciliation/actions/workflows/ci.yml/badge.svg)](https://github.com/PabloHoDev/pending-reconciliation/actions/workflows/ci.yml)
+![Node.js 24](https://img.shields.io/badge/Node.js-24-339933?logo=nodedotjs&logoColor=white)
+![TypeScript estrito](https://img.shields.io/badge/TypeScript-estrito-3178C6?logo=typescript&logoColor=white)
 
-> **Situação:** em construção. Veja o [roteiro](docs/roadmap.md) e as issues.
+Motor de conciliação diária de repasses pendentes da **Orvalia Distribuição**, uma empresa fictícia, com banco de
+dados e aplicação web para operar o processo de ponta a ponta. Tudo roda com **dados sintéticos** gerados por
+semente.
+
+> **Situação:** em construção, na Etapa 1 de um roteiro que vai da 0 à 8. A fundação (monorepo, banco, CI) está
+> pronta e o gerador do mundo sintético está em andamento. Veja o [status por etapa](#status) e o [roteiro](docs/roadmap.md).
 
 ## O problema
 
 Todo dia o ERP da Orvalia exporta um extrato com cerca de 40 mil repasses. A Central de Repasses Pendentes (CRP)
 precisa decidir o que é pendência nova de cada parceiro, atualizar as que já estão em acompanhamento, registrar
 quando cada uma termina, arquivar as concluídas e separar as devolvidas, sem perder nenhum protocolo e com uma trilha
-de auditoria. Antes, isso era feito em planilhas compartilhadas e macros manuais.
+de auditoria.
 
-## A solução
+Antes, isso era feito em planilhas compartilhadas, uma aba por região e macros rodadas à mão. Um protocolo podia
+ficar em dois arquivos ou em nenhum, e ninguém sabia quem tinha mudado o quê. As 11 regras de negócio do processo
+estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
+
+## O que este projeto demonstra
+
+- **Engenharia de dados:** camadas raw → staging → domínio → analytics, pipeline idempotente e transacional,
+  histórico SCD2, orquestração diária e orçamento de armazenamento para o plano gratuito.
+- **Ciência de dados:** dados sintéticos com distribuições realistas e gabarito, resolução de entidades avaliada por
+  precisão e revocação, detecção de anomalias robusta e previsão com baseline.
+- **Fullstack:** Next.js com autorização no servidor, permissões por coluna no banco, controle otimista de
+  concorrência e testes de ponta a ponta.
+- **Processo:** issues, PRs pequenos, Conventional Commits, ADRs, CI obrigatório e releases.
+
+### Já no código
+
+- **Regra de negócio garantida pelo banco, não só pelo código.** A fase do protocolo é uma coluna gerada a partir de
+  área e status ([crp.ts](packages/db/src/schema/crp.ts)), e um teste compara a regra do banco com a do motor em
+  todas as combinações ([fase.test.ts](packages/engine/src/fase.test.ts)).
+- **Um destino por protocolo, pelo modelo.** Acompanhamento, arquivo e devoluções são uma tabela só, com chave
+  primária no protocolo: estar em dois lugares é impossível ([ADR-0003](docs/adr/0003-destino-unico-por-protocolo.md)).
+- **Idempotência no banco.** Um índice único parcial recusa uma segunda gravação do mesmo dia
+  ([audit.ts](packages/db/src/schema/audit.ts)).
+- **Mundo sintético reprodutível.** A mesma semente gera sempre o mesmo mundo, e o teste guarda o hash do mundo da
+  semente 42 ([mundo.test.ts](packages/synth/src/mundo.test.ts)). O gerador não importa o motor, para o gabarito ser
+  independente do código que ele avalia.
+- **Testes com o ID da regra no nome** (`RN-04: o banco deriva a fase de área + status`), rodando num Postgres de
+  verdade (PGlite), sem Docker.
+
+## Arquitetura-alvo
 
 ```mermaid
 flowchart LR
@@ -22,25 +57,57 @@ flowchart LR
   W -- "campos de cada equipe" --> DB
 ```
 
-- **Motor** em TypeScript: regras versionadas, simulação por padrão, idempotente, transacional.
-- **Banco** Postgres em camadas, com histórico SCD2, auditoria antes/depois e permissões por coluna.
-- **Aplicação** Next.js com personas (hub, Central, operador) e o Painel CRP.
-- **Um mundo vivo:** o calendário fictício avança um dia útil por dia, via agendamento.
+- **Motor** em TypeScript: funções puras, regras versionadas, simulação por padrão e gravação numa transação só.
+- **Banco** Postgres em schemas por camada, com histórico SCD2, auditoria antes/depois e papéis com permissão por
+  coluna ([modelo de dados](docs/modelo-de-dados.md)).
+- **Aplicação** Next.js com personas (hub regional, Central, operador) e o Painel CRP ([telas](docs/telas.md)).
+- **Um mundo vivo:** no ar, o calendário fictício avança um dia útil por dia, via agendamento.
+
+## Status
+
+| Etapa | Entrega                                                | Status          |
+| ----- | ------------------------------------------------------ | --------------- |
+| 0     | Fundação: monorepo, Drizzle, PGlite e CI completo      | ✅ pronta       |
+| 1     | Gerador sintético do mundo e do ERP diário (`v0.1.0`)  | 🚧 em andamento |
+| 2     | Qualidade de dados e funil de regras                   | ⏳ planejada    |
+| 3     | Resolução de entidades avaliada (`v0.2.0`)             | ⏳ planejada    |
+| 4     | Estados, destinos, SCD2, auditoria e travas (`v0.3.0`) | ⏳ planejada    |
+| 5     | Camada analítica, anomalias e previsão (`v0.4.0`)      | ⏳ planejada    |
+| 6     | Interface web com personas (`v0.5.0`)                  | ⏳ planejada    |
+| 7     | Deploy, cron diário e restauração do demo (`v0.9.0`)   | ⏳ planejada    |
+| 8     | README final, resultados e release (`v1.0.0`)          | ⏳ planejada    |
+
+Na Etapa 1, o mundo (regiões, filiais, equipe e parceiros, com os nomes parecidos da RN-11) já é gerado e testado.
+Faltam o ERP diário, os extratos e o gabarito.
 
 ## Stack
 
-TypeScript · Node.js 24 · Next.js · Drizzle · Postgres (PGlite no local e nos testes, Neon no ar) · Vitest ·
-Playwright · GitHub Actions · Vercel
+| Camada     | Em uso                                                         | Planejado                             |
+| ---------- | -------------------------------------------------------------- | ------------------------------------- |
+| Linguagem  | TypeScript estrito, Node.js 24, npm workspaces                 |                                       |
+| Banco      | Postgres via PGlite (local e testes), Drizzle ORM e migrations | Neon no ar, com um branch por PR      |
+| Aplicação  | Next.js (App Router) e React                                   | Zod, Tailwind CSS, shadcn/ui, ECharts |
+| Testes     | Vitest                                                         | Playwright                            |
+| Qualidade  | ESLint, Prettier, GitHub Actions, Gitleaks, Dependabot         |                                       |
+| Hospedagem |                                                                | Vercel e GitHub Actions agendado      |
 
-## Documentação
+## Decisões de arquitetura
 
-| Documento                                     | Conteúdo                                             |
-| --------------------------------------------- | ---------------------------------------------------- |
-| [Negócio da Orvalia](docs/negocio-orvalia.md) | Empresa, extrato e regras de negócio (RN-01…RN-11)   |
-| [Modelo de dados](docs/modelo-de-dados.md)    | Schemas por camada, tabelas, restrições e permissões |
-| [Telas](docs/telas.md)                        | Personas, telas e como o demo funciona no ar         |
-| [Roteiro](docs/roadmap.md)                    | Etapas, critérios de pronto e marcos                 |
-| [ADRs](docs/adr/)                             | Decisões de arquitetura                              |
+| ADR                                                       | Decisão                                                                      |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [0001](docs/adr/0001-stack-nextjs-typescript-monorepo.md) | Uma linguagem do gerador à tela: TypeScript, Next.js e monorepo              |
+| [0002](docs/adr/0002-postgres-pglite-local-neon-no-ar.md) | Postgres em todos os ambientes: PGlite no local e nos testes, Neon no ar     |
+| [0003](docs/adr/0003-destino-unico-por-protocolo.md)      | Um destino por protocolo, garantido pela chave primária em vez de por código |
+
+## Estrutura
+
+```
+apps/web          Aplicação Next.js
+packages/engine   Motor de conciliação: regras puras, sem servidor web
+packages/synth    Gerador do mundo Orvalia, reprodutível por semente
+packages/db       Esquema Drizzle, migrations e cliente PGlite
+docs/             Negócio, modelo de dados, telas, roteiro e ADRs
+```
 
 ## Como rodar
 
@@ -53,3 +120,18 @@ npm run db:migrate  # cria o banco local em .pglite/ com o esquema atual
 npm run dev         # aplicação web em http://localhost:3000
 npm run build       # build de produção da aplicação, igual ao CI
 ```
+
+## Documentação
+
+| Documento                                     | Conteúdo                                             |
+| --------------------------------------------- | ---------------------------------------------------- |
+| [Negócio da Orvalia](docs/negocio-orvalia.md) | Empresa, extrato e regras de negócio (RN-01…RN-11)   |
+| [Modelo de dados](docs/modelo-de-dados.md)    | Schemas por camada, tabelas, restrições e permissões |
+| [Telas](docs/telas.md)                        | Personas, telas e como o demo funciona no ar         |
+| [Roteiro](docs/roadmap.md)                    | Etapas, critérios de pronto e marcos                 |
+| [Como contribuir](CONTRIBUTING.md)            | Fluxo de issues, branches, commits e PRs             |
+
+## Autor
+
+Feito por [@PabloHoDev](https://github.com/PabloHoDev) como projeto de portfólio fullstack. A licença está sendo
+definida na [#29](https://github.com/PabloHoDev/pending-reconciliation/issues/29).
