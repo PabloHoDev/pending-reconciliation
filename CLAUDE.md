@@ -22,6 +22,8 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
   `packages/engine/src/fase.test.ts` compara as duas. Mudou uma, mude a outra.
 - Escrita da aplicação só nos campos das equipes, com autorização no servidor (RN-09).
 - Mudança de esquema = migration Drizzle nova. Nunca edite uma migration já aplicada na `main`.
+- Tabela ou schema novo concede as permissões dos papéis (`orv_*`) na mesma migration; o `papeis.test.ts` falha se
+  faltar. Nada de `ALTER DEFAULT PRIVILEGES`.
 - `packages/synth` é reprodutível por semente: todo sorteio passa por `criarAleatorio` (o ESLint proíbe
   `Math.random` e `Date.now` lá), cada parte sorteia na própria sequência (`derivar("rotulo")`) e o
   `mundo.test.ts` guarda o hash do mundo da semente 42. Mudou o mundo de propósito, atualize o hash no mesmo commit.
