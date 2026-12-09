@@ -4,7 +4,15 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["**/node_modules/**", "**/.next/**", "**/coverage/**", "**/dist/**", "**/drizzle/**"],
+    ignores: [
+      "**/node_modules/**",
+      "**/.next/**",
+      "**/coverage/**",
+      "**/dist/**",
+      "**/drizzle/**",
+      // Pasta criada por extensão de editor, fora do Git.
+      ".github/modernize/**",
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.strict,
