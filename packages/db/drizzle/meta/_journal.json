@@ -8,6 +8,13 @@
       "when": 1794842295900,
       "tag": "0000_esquema_v1",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796843619049,
+      "tag": "0001_papeis_menor_privilegio",
+      "breakpoints": true
     }
   ]
 }
