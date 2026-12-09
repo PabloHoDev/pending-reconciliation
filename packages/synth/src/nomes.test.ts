@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { criarAleatorio } from "./aleatorio.ts";
-import { chaveDeNome, nomeDeParceiro, nomeParecido } from "./nomes.ts";
+import { chaveDeNome, nomeDeParceiro, nomeDigitado, nomeParecido } from "./nomes.ts";
 
 describe("chaveDeNome", () => {
   it("ignora acento, caixa, pontuação e espaços repetidos", () => {
@@ -35,5 +35,23 @@ describe("RN-11: nomeParecido", () => {
       const vogal = (c: string) => "AEIOU".includes(c);
       expect(vogal(parecido[j]!)).toBe(vogal(original[j]!));
     }
+  });
+});
+
+describe("nomeDigitado", () => {
+  it("muda o texto, mas a chave continua a mesma: é o mesmo parceiro", () => {
+    const a = criarAleatorio(11);
+    const vistos = new Set<string>();
+    for (const original of ["TRANSLUZ LOGÍSTICA LTDA", "GRAVIA FRETES ME"]) {
+      for (let i = 0; i < 200; i++) {
+        const digitado = nomeDigitado(a, original);
+        expect(digitado).not.toBe(original);
+        expect(chaveDeNome(digitado)).toBe(chaveDeNome(original));
+        vistos.add(digitado);
+      }
+    }
+    expect(vistos).toContain("TRANSLUZ LOGISTICA LTDA");
+    expect(vistos).toContain("TRANSLUZ LOGÍSTICA LTDA.");
+    expect([...vistos].some((n) => n.includes("  "))).toBe(true);
   });
 });

@@ -5,6 +5,17 @@
  * código que ele avalia.
  */
 export { criarAleatorio, type Aleatorio } from "./aleatorio.ts";
+export { proximoDiaUtil, ehDiaUtil } from "./calendario.ts";
+export { ehConcluido, type Estado } from "./ciclo.ts";
+export {
+  avancarDia,
+  fatorDoDia,
+  iniciarErp,
+  PARAMETROS_ERP,
+  type Erp,
+  type EventosDoDia,
+  type Repasse,
+} from "./erp.ts";
 export { chaveDeNome } from "./nomes.ts";
 export {
   gerarMundo,
