@@ -51,4 +51,6 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
 - `npm run dev`: aplicação web (`apps/web`, Next.js) em `localhost:3000`. `npm run build` compila como no CI.
 - `@orvalia/db` exporta só domínio e esquema (código puro). O cliente PGlite fica em `@orvalia/db/client`: a aplicação
   web não deve importá-lo, senão o build tenta empacotar caminhos de disco e o WASM.
-- Em breve: `npm run synth` (Etapa 1), `npm run engine` (Etapa 2).
+- `npm run synth -- --start 2026-01-05 --days 60 --seed 42`: gera o mundo e simula o ERP. Extratos e gabaritos vão para
+  `data/raw/synth/` (fora do Git, ~10 MB por dia) e o estado do ERP para o schema `erp`. Nos testes, use poucos dias.
+- Em breve: `npm run engine` (Etapa 2).

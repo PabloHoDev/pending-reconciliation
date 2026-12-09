@@ -31,16 +31,20 @@ flowchart LR
 
 O ERP é a outra ponta do processo, e simulá-lo é o que faz o sistema "rodar de verdade".
 
-| Tabela                     | Conteúdo                                                                                                                    |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `erp.calendario`           | Uma linha: `dia_negocio_atual`. O avanço é feito pelo agendamento diário (ADR-0001)                                         |
-| `erp.parceiros`            | Todos os ~2 mil parceiros, com o nome "oficial"                                                                             |
-| `erp.repasses`             | Estado atual de cada protocolo no ERP: área, status, valor, datas, nome do parceiro **como digitado** e as colunas de ruído |
-| `erp.defeitos_programados` | Defeitos a injetar em um dia (extrato filtrado, extrato velho, área em branco), para demonstrar as travas                   |
+| Tabela                     | Conteúdo                                                                                                                                                                                                                           |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `erp.calendario`           | Uma linha: a semente, o primeiro dia e o `dia_negocio_atual` do mundo                                                                                                                                                              |
+| `erp.parceiros`            | Todos os ~2 mil parceiros, com o nome "oficial"                                                                                                                                                                                    |
+| `erp.repasses`             | Estado atual de cada repasse no ERP: área, status, valor, datas, nome do parceiro **como digitado**, a semente do ruído do extrato e o que a simulação precisa para continuar (travado, reabertura sorteada, dias no fim do ciclo) |
+| `erp.defeitos_programados` | Os dias de extrato filtrado e de extrato velho, para demonstrar as travas. Os defeitos de linha (repetido, data ilegível, campo em branco…) são sorteados na exportação de cada dia                                                |
+| `erp.gabaritos`            | O gabarito de cada extrato (`jsonb`): resultado do funil, novos, avisos e a linha de cada defeito                                                                                                                                  |
 
-`synth` avança o ERP um dia (cadeia de Markov de área/status por protocolo, novos repasses com sazonalidade) e
-**exporta o EXR**: um CSV com `;`, valores e datas no formato brasileiro, gerado a partir de `erp.repasses`. O
-motor **só conhece o CSV**, nunca lê `erp.*` diretamente, como numa integração real.
+`npm run synth -- --start 2026-01-05 --days 60 --seed 42` gera o mundo, simula o período (cadeia de Markov de
+área e status por repasse, novos repasses com sazonalidade) e **exporta o EXR** de cada dia: um CSV com `;`, valores
+e datas no formato brasileiro. Os extratos e os gabaritos vão para `data/raw/synth/` (fora do Git) e o estado final do
+ERP vai para o schema `erp`. O motor **só conhece o CSV**, nunca lê `erp.*` diretamente, como numa integração real:
+o papel dele nem tem permissão para isso. Avançar um dia a partir do estado gravado, que é o que o agendamento diário
+faz, chega com o deploy (Etapa 7).
 
 ## 2. `raw` e `staging` · o extrato do dia
 
@@ -143,8 +147,8 @@ garante a segunda camada: mesmo com um bug na aplicação, o papel `orv_web` nã
   criado no deploy (Etapa 7) e só recebe a participação no grupo (`GRANT orv_web TO …`).
 - Não há `ALTER DEFAULT PRIVILEGES`: **cada migration que cria tabela ou schema concede, ali mesmo**, o que cada
   papel pode fazer nela. Por isso a tabela acima mostra o destino; hoje valem só as permissões sobre `crp` e
-  `audit`. `erp` (Etapa 1), `raw`/`staging` (Etapa 2), `audit.alteracoes` (Etapa 4) e `analytics` (Etapa 5) trazem
-  as suas quando forem criados; até lá `orv_synth` e `orv_readonly` não alcançam nada.
+  `audit`, e as do `orv_synth` sobre `erp` (lê, escreve e apaga). `raw`/`staging` (Etapa 2), `audit.alteracoes`
+  (Etapa 4) e `analytics` (Etapa 5) trazem as suas quando forem criados; até lá `orv_readonly` não alcança nada.
 - `orv_engine` tem `SELECT`, `INSERT` e `UPDATE`, sem `DELETE` nem `TRUNCATE`: protocolo não some, muda de destino.
   A limpeza dos últimos 7 dias de `raw`, `staging` e `audit.funil_linhas` ganha `DELETE` só nessas tabelas.
 - `packages/db/src/papeis.test.ts` roda no PGlite com `SET ROLE` e confere tudo isso, inclusive que **toda** tabela
