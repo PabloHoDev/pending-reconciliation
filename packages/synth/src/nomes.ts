@@ -215,3 +215,22 @@ export function nomeParecido(a: Aleatorio, nome: string): string {
   const nova = a.escolher([...grupo.replace(atual, "")]);
   return [`${primeira.slice(0, i)}${nova}${primeira.slice(i + 1)}`, ...resto].join(" ");
 }
+
+/**
+ * O nome como alguém digitou no ERP (seção 6): sem acento, com `LTDA.` no lugar de `LTDA` ou com espaço duplo.
+ * Muda o texto, mas não a chave (`chaveDeNome`): para a CRP é o mesmo parceiro. Diferente de `nomeParecido`,
+ * que é outro parceiro.
+ */
+export function nomeDigitado(a: Aleatorio, nome: string): string {
+  const semAcento = nome.normalize("NFD").replace(/\p{Diacritic}/gu, "");
+  const palavras = nome.split(" ");
+  const variacoes: (() => string)[] = [
+    () => {
+      const i = a.inteiro(1, palavras.length - 1);
+      return [...palavras.slice(0, i), "", ...palavras.slice(i)].join(" ");
+    },
+  ];
+  if (semAcento !== nome) variacoes.push(() => semAcento);
+  if (nome.endsWith(" LTDA")) variacoes.push(() => `${nome}.`);
+  return a.escolher(variacoes)();
+}
