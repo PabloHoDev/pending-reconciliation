@@ -22,7 +22,8 @@
     "check:termos": "node scripts/checar-termos.ts",
     "check:termos:historico": "node scripts/checar-termos.ts --historico",
     "db:migrate": "npm run db:migrate -w @orvalia/db",
-    "db:generate": "npm run db:generate -w @orvalia/db"
+    "db:generate": "npm run db:generate -w @orvalia/db",
+    "synth": "npm run synth -w @orvalia/synth --"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
