@@ -130,6 +130,7 @@ npm run build       # build de produção da aplicação, igual ao CI
 | [Telas](docs/telas.md)                        | Personas, telas e como o demo funciona no ar         |
 | [Roteiro](docs/roadmap.md)                    | Etapas, critérios de pronto e marcos                 |
 | [Como contribuir](CONTRIBUTING.md)            | Fluxo de issues, branches, commits e PRs             |
+| [Segurança](SECURITY.md)                      | Escopo e como reportar uma falha sem expô-la         |
 
 ## Autor
 
