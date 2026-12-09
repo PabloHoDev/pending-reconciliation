@@ -77,8 +77,9 @@ flowchart LR
 | 7     | Deploy, cron diário e restauração do demo (`v0.9.0`)   | ⏳ planejada    |
 | 8     | README final, resultados e release (`v1.0.0`)          | ⏳ planejada    |
 
-Na Etapa 1, o mundo (regiões, filiais, equipe e parceiros, com os nomes parecidos da RN-11) já é gerado e testado.
-Faltam o ERP diário, os extratos e o gabarito.
+Na Etapa 1, o mundo (regiões, filiais, equipe e parceiros, com os nomes parecidos da RN-11) e o ERP diário (cadeia
+de Markov de área e status, ~40 mil repasses, sazonalidade e reaberturas) já são gerados e testados. Faltam o
+extrato em CSV, os defeitos de propósito e o gabarito.
 
 ## Stack
 
