@@ -55,8 +55,12 @@ faz, chega com o deploy (Etapa 7).
 | `staging.extrato`    | (`extrato_id`, `linha`)           | Colunas tipadas (`numeric(14,2)`, `date`, enums), `parceiro_normalizado` e `parceiro_id_resolvido` |
 | `staging.problemas`  | (`extrato_id`, `linha`, `codigo`) | Problemas de qualidade: data inválida, valor ilegível, área/status em branco, repetido             |
 
-Os contratos de esquema (Zod) validam cada linha de `raw` para `staging`. Uma linha com problema **não some**: ela
-segue com o problema anotado, e o funil decide o que fazer.
+Os contratos de esquema (Zod, em `packages/engine/src/contrato.ts`) validam cada linha de `raw` para `staging`. Uma
+linha com problema **não some**: ela segue com o problema anotado e o campo ruim nulo, e o funil decide o que fazer.
+Os códigos são `protocolo_invalido`, `parceiro_em_branco`, `area_em_branco`, `area_desconhecida`, `status_em_branco`,
+`status_desconhecido`, `valor_ilegivel`, `valor_nao_positivo`, `data_deposito_invalida`, `data_entrada_invalida` e
+`repetido` (da segunda ocorrência em diante). Já um arquivo que não dá para ler (cabeçalho sem coluna obrigatória,
+linha com número errado de campos, mais de um `DATA_EXTRATO`) para a execução antes do funil.
 
 ## 3. `crp` · o domínio
 
