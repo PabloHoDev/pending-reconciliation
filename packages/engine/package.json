@@ -10,6 +10,10 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@orvalia/db": "0.0.0"
+    "@orvalia/db": "0.0.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@orvalia/synth": "0.0.0"
   }
 }

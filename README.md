@@ -56,6 +56,9 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   campos em branco, um extrato filtrado e um velho por mês. O gabarito diz o que o motor deve fazer com cada linha,
   calculado pelo parceiro verdadeiro, que o arquivo não traz, e sem importar o motor
   ([gabarito.ts](packages/synth/src/gabarito.ts)).
+- **Qualidade de dados medida contra o gabarito.** O contrato Zod de cada linha do extrato converte o texto do ERP
+  em tipos e aponta os problemas; o teste confere que o motor acha exatamente os defeitos que o gerador pôs, na linha
+  certa, e nenhum outro ([extrato.test.ts](packages/engine/src/extrato.test.ts)).
 - **Testes com o ID da regra no nome** (`RN-04: o banco deriva a fase de área + status`), rodando num Postgres de
   verdade (PGlite), sem Docker.
 
@@ -77,32 +80,36 @@ flowchart LR
 
 ## Status
 
-| Etapa | Entrega                                                | Status       |
-| ----- | ------------------------------------------------------ | ------------ |
-| 0     | Fundação: monorepo, Drizzle, PGlite e CI completo      | ✅ pronta    |
-| 1     | Gerador sintético do mundo e do ERP diário (`v0.1.0`)  | ✅ pronta    |
-| 2     | Qualidade de dados e funil de regras                   | ⏳ planejada |
-| 3     | Resolução de entidades avaliada (`v0.2.0`)             | ⏳ planejada |
-| 4     | Estados, destinos, SCD2, auditoria e travas (`v0.3.0`) | ⏳ planejada |
-| 5     | Camada analítica, anomalias e previsão (`v0.4.0`)      | ⏳ planejada |
-| 6     | Interface web com personas (`v0.5.0`)                  | ⏳ planejada |
-| 7     | Deploy, cron diário e restauração do demo (`v0.9.0`)   | ⏳ planejada |
-| 8     | README final, resultados e release (`v1.0.0`)          | ⏳ planejada |
+| Etapa | Entrega                                                | Status          |
+| ----- | ------------------------------------------------------ | --------------- |
+| 0     | Fundação: monorepo, Drizzle, PGlite e CI completo      | ✅ pronta       |
+| 1     | Gerador sintético do mundo e do ERP diário (`v0.1.0`)  | ✅ pronta       |
+| 2     | Qualidade de dados e funil de regras                   | 🚧 em andamento |
+| 3     | Resolução de entidades avaliada (`v0.2.0`)             | ⏳ planejada    |
+| 4     | Estados, destinos, SCD2, auditoria e travas (`v0.3.0`) | ⏳ planejada    |
+| 5     | Camada analítica, anomalias e previsão (`v0.4.0`)      | ⏳ planejada    |
+| 6     | Interface web com personas (`v0.5.0`)                  | ⏳ planejada    |
+| 7     | Deploy, cron diário e restauração do demo (`v0.9.0`)   | ⏳ planejada    |
+| 8     | README final, resultados e release (`v1.0.0`)          | ⏳ planejada    |
 
 A Etapa 1 está pronta: `npm run synth` gera o mundo (regiões, filiais, equipe e parceiros, com os nomes parecidos
 da RN-11), simula o ERP dia a dia por uma cadeia de Markov e entrega um extrato EXR em CSV por dia útil, com defeitos
-de propósito e o gabarito do que o motor deve fazer. A próxima é a Etapa 2, o motor que lê esses extratos.
+de propósito e o gabarito do que o motor deve fazer (release [`v0.1.0`](https://github.com/PabloHoDev/pending-reconciliation/releases/tag/v0.1.0)).
+
+Na Etapa 2, o motor já lê o extrato: o contrato de cada linha (Zod) converte o texto do ERP em tipos e aponta os
+problemas de qualidade, e o teste confere que ele acha exatamente os defeitos que o gerador pôs, na linha certa.
+Faltam o funil da RN-01 e a gravação em `raw`, `staging` e `audit`.
 
 ## Stack
 
-| Camada     | Em uso                                                         | Planejado                             |
-| ---------- | -------------------------------------------------------------- | ------------------------------------- |
-| Linguagem  | TypeScript estrito, Node.js 24, npm workspaces                 |                                       |
-| Banco      | Postgres via PGlite (local e testes), Drizzle ORM e migrations | Neon no ar, com um branch por PR      |
-| Aplicação  | Next.js (App Router) e React                                   | Zod, Tailwind CSS, shadcn/ui, ECharts |
-| Testes     | Vitest                                                         | Playwright                            |
-| Qualidade  | ESLint, Prettier, GitHub Actions, Gitleaks, CodeQL, Dependabot |                                       |
-| Hospedagem |                                                                | Vercel e GitHub Actions agendado      |
+| Camada     | Em uso                                                         | Planejado                        |
+| ---------- | -------------------------------------------------------------- | -------------------------------- |
+| Linguagem  | TypeScript estrito, Node.js 24, npm workspaces                 |                                  |
+| Banco      | Postgres via PGlite (local e testes), Drizzle ORM e migrations | Neon no ar, com um branch por PR |
+| Aplicação  | Next.js (App Router) e React; Zod nos contratos do motor       | Tailwind CSS, shadcn/ui, ECharts |
+| Testes     | Vitest                                                         | Playwright                       |
+| Qualidade  | ESLint, Prettier, GitHub Actions, Gitleaks, CodeQL, Dependabot |                                  |
+| Hospedagem |                                                                | Vercel e GitHub Actions agendado |
 
 ## Decisões de arquitetura
 
