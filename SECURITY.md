@@ -34,3 +34,7 @@ requisições. Nada de engenharia social nem de ataque à infraestrutura dos pro
 - CodeQL (consultas `security-extended`) em todo PR, na `main` e semanalmente.
 - Dependabot para dependências npm e GitHub Actions, com actions fixadas por SHA.
 - Busca local de termos sensíveis antes do push (`npm run check:termos:historico`).
+- Conexão por ambiente: scripts abrem o banco só por `abrirBanco()`, que recusa o banco de produção fora de produção
+  ([ADR-0002](docs/adr/0002-postgres-pglite-local-neon-no-ar.md)).
+- Papéis do banco com menor privilégio: a aplicação só consegue alterar os campos das equipes, mesmo com um bug no
+  código (RN-09, [modelo de dados](docs/modelo-de-dados.md), seção 5).
