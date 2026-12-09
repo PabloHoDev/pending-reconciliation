@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import { ConexaoRecusada, decidirConexao, type Ambiente } from "./ambiente.ts";
+
+const SENHA = "s3nh4-secreta";
+const URL_PREVIEW = `postgresql://orv_web:${SENHA}@ep-preview-123.sa-east-1.aws.neon.tech/orvalia`;
+const URL_PRODUCAO = `postgresql://orv_web:${SENHA}@ep-main-999.sa-east-1.aws.neon.tech/orvalia`;
+const HOST_PRODUCAO = "ep-main-999.sa-east-1.aws.neon.tech";
+
+/** Falha com ConexaoRecusada e devolve a mensagem, para conferir que ela não vaza a senha. */
+function recusa(env: Ambiente): string {
+  try {
+    decidirConexao(env);
+  } catch (e) {
+    expect(e).toBeInstanceOf(ConexaoRecusada);
+    const mensagem = (e as Error).message;
+    expect(mensagem).not.toContain(SENHA);
+    return mensagem;
+  }
+  throw new Error("era esperada uma ConexaoRecusada");
+}
+
+describe("decidirConexao: sem DATABASE_URL", () => {
+  it("usa o PGlite na pasta padrão", () => {
+    expect(decidirConexao({})).toEqual({ tipo: "pglite", pasta: undefined });
+  });
+
+  it("usa o PGlite na pasta de PGLITE_DIR", () => {
+    expect(decidirConexao({ PGLITE_DIR: "/tmp/orv" })).toEqual({
+      tipo: "pglite",
+      pasta: "/tmp/orv",
+    });
+  });
+
+  it("trata variável vazia como ausente", () => {
+    expect(decidirConexao({ DATABASE_URL: "  ", ORV_AMBIENTE: "" })).toEqual({
+      tipo: "pglite",
+      pasta: undefined,
+    });
+  });
+
+  it("recusa produção caindo no banco local", () => {
+    expect(recusa({ ORV_AMBIENTE: "producao", NODE_ENV: "production" })).toMatch(/banco local/);
+  });
+});
+
+describe("decidirConexao: com DATABASE_URL", () => {
+  it("aceita preview", () => {
+    expect(decidirConexao({ DATABASE_URL: URL_PREVIEW, ORV_AMBIENTE: "preview" })).toEqual({
+      tipo: "postgres",
+      url: URL_PREVIEW,
+      ambiente: "preview",
+      host: "ep-preview-123.sa-east-1.aws.neon.tech",
+    });
+  });
+
+  it("aceita produção só com NODE_ENV=production", () => {
+    const env = {
+      DATABASE_URL: URL_PRODUCAO,
+      ORV_AMBIENTE: "producao",
+      ORV_HOST_PRODUCAO: HOST_PRODUCAO,
+    };
+    expect(decidirConexao({ ...env, NODE_ENV: "production" })).toMatchObject({
+      tipo: "postgres",
+      ambiente: "producao",
+    });
+    expect(recusa({ ...env, NODE_ENV: "development" })).toMatch(/nunca rodam em produção/);
+    expect(recusa(env)).toMatch(/nunca rodam em produção/);
+  });
+
+  it("recusa URL sem ORV_AMBIENTE ou com um valor desconhecido", () => {
+    expect(recusa({ DATABASE_URL: URL_PREVIEW })).toMatch(/sem ORV_AMBIENTE/);
+    expect(recusa({ DATABASE_URL: URL_PREVIEW, ORV_AMBIENTE: "local" })).toMatch(
+      /sem ORV_AMBIENTE/,
+    );
+  });
+
+  it("recusa a URL de produção rotulada como preview", () => {
+    const mensagem = recusa({
+      DATABASE_URL: URL_PRODUCAO,
+      ORV_AMBIENTE: "preview",
+      ORV_HOST_PRODUCAO: HOST_PRODUCAO.toUpperCase(),
+    });
+    expect(mensagem).toMatch(/aponta para o banco de produção/);
+  });
+
+  it("recusa qualquer URL durante os testes, mesmo de preview", () => {
+    expect(
+      recusa({ DATABASE_URL: URL_PREVIEW, ORV_AMBIENTE: "preview", NODE_ENV: "test" }),
+    ).toMatch(/Testes rodam só no PGlite/);
+  });
+
+  it("recusa URL inválida sem repetir o texto dela", () => {
+    const invalida = `isto não é url ${SENHA}`;
+    expect(recusa({ DATABASE_URL: invalida, ORV_AMBIENTE: "preview" })).toBe(
+      "DATABASE_URL não é uma URL válida.",
+    );
+  });
+});
