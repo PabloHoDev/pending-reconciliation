@@ -6,4 +6,14 @@
  */
 export const VERSAO_REGRAS = "0.1.0";
 
+export { dataBrParaIso, PROBLEMAS, valorBrParaCentavos, type Problema } from "./contrato.ts";
+export { CsvInvalido, lerCsv } from "./csv.ts";
+export {
+  COLUNAS_OBRIGATORIAS,
+  ExtratoInvalido,
+  lerExtrato,
+  type ExtratoLido,
+  type LinhaTipada,
+} from "./extrato.ts";
 export { derivarFase } from "./fase.ts";
+export { normalizarNome } from "./normalizar.ts";
