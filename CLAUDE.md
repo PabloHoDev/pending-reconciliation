@@ -27,6 +27,8 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
   `mundo.test.ts` guarda o hash do mundo da semente 42. Mudou o mundo de propósito, atualize o hash no mesmo commit.
 - O synth **não importa** o `@orvalia/engine`: o gabarito tem que ser independente do código que avalia.
 - Testes e seed rodam no PGlite. Nunca use a `DATABASE_URL` de produção fora do ambiente de produção.
+- Todo script que mexe em banco abre a conexão por `abrirBanco()` (`@orvalia/db/client`), nunca pelo driver direto:
+  é ali que `decidirConexao` recusa produção fora de produção (ADR-0002).
 
 ## Comandos
 
