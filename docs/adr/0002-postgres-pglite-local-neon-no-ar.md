@@ -28,8 +28,15 @@ O banco é o centro do projeto: substitui as planilhas compartilhadas e guarda a
 - Esquema e migrations com **Drizzle**, que tem drivers para PGlite e para Neon com o mesmo esquema.
 - O branch Neon `seed` guarda o mundo Orvalia recém-gerado. A **restauração do ambiente de demonstração** é um
   reset do branch `main` a partir do `seed`, feito de forma agendada (ver `telas.md`, seção 3).
-- O seed, os testes e os experimentos **nunca** apontam para o branch `main`. A fábrica de conexão recusa
-  `DATABASE_URL` de produção quando `NODE_ENV` não é `production`.
+- O seed, os testes e os experimentos **nunca** apontam para o branch `main`. Todo script abre o banco por
+  `abrirBanco()` (`@orvalia/db/client`), que decide pela função pura `decidirConexao` e recusa antes de conectar:
+  - `DATABASE_URL` sem `ORV_AMBIENTE` (`preview` ou `producao`): o processo precisa dizer onde está;
+  - `ORV_AMBIENTE=producao` sem `NODE_ENV=production`;
+  - uma URL cujo host é o de produção (`ORV_HOST_PRODUCAO`) rotulada como `preview`;
+  - qualquer `DATABASE_URL` durante os testes (`NODE_ENV=test`): testes rodam só no PGlite;
+  - `ORV_AMBIENTE=producao` sem `DATABASE_URL`: produção nunca cai no banco local.
+
+  As mensagens de recusa nunca mostram a URL, que carrega a senha.
 
 ## Alternativas consideradas
 
