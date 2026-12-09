@@ -16,7 +16,22 @@ export {
   type EventosDoDia,
   type Repasse,
 } from "./erp.ts";
+export {
+  defeitoDoDia,
+  PARAMETROS_DEFEITOS,
+  type DefeitoAplicado,
+  type DefeitoDeLinha,
+  type DefeitoDoDia,
+} from "./defeitos.ts";
+export { COLUNAS_EXR, nomeDoArquivo, type ColunaExr, type LinhaExr } from "./extrato.ts";
+export {
+  ANO_DA_BASE_ATUAL,
+  RESULTADOS_DO_FUNIL,
+  type Gabarito,
+  type ResultadoDoFunil,
+} from "./gabarito.ts";
 export { chaveDeNome } from "./nomes.ts";
+export { criarSimulacao, type DiaSimulado, type Simulacao } from "./simulacao.ts";
 export {
   gerarMundo,
   PARAMETROS_MUNDO,

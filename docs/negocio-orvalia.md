@@ -53,17 +53,21 @@ filial; as outras têm várias.
 O ERP exporta todo dia um CSV separado por `;`, com cerca de 40 mil linhas e 27 colunas, sempre completo (todos
 os protocolos de todos os parceiros). As colunas que importam:
 
-| Coluna          | Exemplo                | Uso                                                        |
-| --------------- | ---------------------- | ---------------------------------------------------------- |
-| `PROTOCOLO`     | `RP-2026-0481273`      | Chave. Pode vir repetido no mesmo extrato                  |
-| `PARCEIRO`      | `TRANSLUZ CARGAS LTDA` | Digitado de jeitos diferentes (acento, espaço, abreviação) |
-| `AREA`          | `TRIAGEM_FINANCEIRA`   | Setor do ERP onde o protocolo está                         |
-| `STATUS`        | `ABERTO`               | Situação no setor                                          |
-| `VALOR`         | `1.234,56`             | Formato brasileiro, como texto                             |
-| `DATA_DEPOSITO` | `03/02/2026`           | Define o ano e, portanto, a base e o arquivo de destino    |
-| `DATA_ENTRADA`  | `05/02/2026`           | Entrada no ERP                                             |
+| Coluna          | Exemplo                | Uso                                                       |
+| --------------- | ---------------------- | --------------------------------------------------------- |
+| `PROTOCOLO`     | `RP-2026-0481273`      | Chave. Pode vir repetido no mesmo extrato                 |
+| `PARCEIRO`      | `TRANSLUZ CARGAS LTDA` | Digitado de jeitos diferentes (acento, espaço, `LTDA.`)   |
+| `AREA`          | `TRIAGEM_FINANCEIRA`   | Setor do ERP onde o protocolo está                        |
+| `STATUS`        | `ABERTO`               | Situação no setor                                         |
+| `VALOR`         | `1.234,56`             | Formato brasileiro, como texto                            |
+| `DATA_DEPOSITO` | `03/02/2026`           | Define o ano e, portanto, a base e o arquivo de destino   |
+| `DATA_ENTRADA`  | `05/02/2026`           | Entrada no ERP                                            |
+| `DATA_EXTRATO`  | `05/02/2026`           | Dia de negócio do arquivo, conferido pela trava (seção 4) |
 
-O resto é ruído realista: centro de custo, lote, usuário do ERP, observação livre.
+O resto é ruído realista: centro de custo, lote, usuário do ERP, documento, observação livre (às vezes com `;` ou
+aspas, e então entre aspas no CSV). O extrato **não traz o código do parceiro**: a CRP reconhece a carteira pelo nome.
+A coluna `REGIAO_ENTREGA` também não serve para o protocolo, cuja região vem sempre do cadastro (RN-01). A lista
+completa, na ordem do arquivo, é `COLUNAS_EXR` em `packages/synth/src/extrato.ts`.
 
 **Áreas:** `TRIAGEM_FINANCEIRA`, `APOIO_RELACIONAMENTO`, `RELACIONAMENTO_PARCEIRO`, `AUDITORIA`,
 `CONFERENCIA_PAGAMENTOS`, `CONTAS_A_PAGAR`, `CONFERENCIA_FISCAL`.
@@ -83,9 +87,10 @@ cada descarte:
 2. `AREA` ∈ {`TRIAGEM_FINANCEIRA`, `APOIO_RELACIONAMENTO`, `RELACIONAMENTO_PARCEIRO`}.
 3. `STATUS` ∈ {`ABERTO`, `RECUSADO`}.
 4. O ano de `DATA_DEPOSITO` tem uma base que recebe novos. Ano anterior = backlog (não entra). Ano futuro sem
-   base = aviso.
+   base = aviso. Data ilegível não entra (o motivo é a própria data).
 5. O protocolo não está em **nenhum** destino (acompanhamento, arquivo ou devoluções).
 6. Repetido no extrato: entra uma vez.
+7. `VALOR` legível: sem ele o protocolo não pode nascer, então a linha fica de fora com o problema anotado.
 
 **Como nasce a linha:** os campos do extrato entram como vieram. `regiao`, `cidade_hub`, `analista_hub` e
 `analista_central` vêm **sempre do cadastro do parceiro**, nunca do extrato. A praça segue a ordem: região com
@@ -183,17 +188,19 @@ do cadastro. Se o nome for de um parceiro conhecido de fora da carteira, o aviso
 
 O mundo da Orvalia é gerado pelo `packages/synth` com semente fixa, para que toda execução seja reproduzível. O
 gerador grava também o **gabarito** (o que cada regra deveria fazer), usado nos testes e na avaliação do matching.
+Para cada extrato, ele diz o resultado do funil (RN-01) de cada linha, os protocolos novos, os avisos e a linha de
+cada defeito. É calculado pelo parceiro verdadeiro de cada linha, que o arquivo não traz, e não importa o motor.
 
-| Elemento              | Como é simulado                                                                                                                                                                                                                                       |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Volume diário         | ~40 mil linhas por extrato e poucas dezenas de protocolos novos da carteira por dia, com sazonalidade (segunda-feira e fim de mês mais altos)                                                                                                         |
-| Valor                 | Log-normal, com mediana perto de R$ 800 e cauda longa                                                                                                                                                                                                 |
-| Parceiros             | ~20 na carteira e ~2 mil fora dela. 5 % das linhas da carteira trazem o nome digitado de outro jeito (acento, `LTDA`/`LTDA.`, espaço duplo), e 2 parceiros da carteira têm nome parecido com um de fora (RN-11)                                       |
-| Ciclo de vida         | Cadeia de Markov de área e status por dia útil (`packages/synth/src/ciclo.ts`), do nascimento na triagem ou no relacionamento até a conferência fiscal, de onde o repasse sai do extrato depois de 20 dias úteis; ~3 % dos concluídos reabrem (RN-05) |
-| Backlog               | Um estoque antigo de 6 mil repasses com depósito em 2024-2025, que andam a 10 % do ritmo dos outros; 1/6 deles é da carteira. É o backlog da CRP quando o ano vira (RN-02)                                                                            |
-| Devoluções            | ~1 % marcados nos dois estágios e outro ~1 % em um só, para exercitar a RN-07                                                                                                                                                                         |
-| Defeitos de propósito | Protocolo repetido no extrato, data inválida, área ou status em branco (RN-08), um dia com extrato filtrado (3 mil linhas) e um dia com extrato velho                                                                                                 |
-| Equipe                | 13 analistas de hub e 4 da Central, com nomes gerados                                                                                                                                                                                                 |
+| Elemento              | Como é simulado                                                                                                                                                                                                                                                                                                        |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Volume diário         | ~40 mil linhas por extrato e poucas dezenas de protocolos novos da carteira por dia, com sazonalidade (segunda-feira e fim de mês mais altos)                                                                                                                                                                          |
+| Valor                 | Log-normal, com mediana perto de R$ 800 e cauda longa                                                                                                                                                                                                                                                                  |
+| Parceiros             | ~20 na carteira e ~2 mil fora dela. 5 % das linhas da carteira trazem o nome digitado de outro jeito (acento, `LTDA`/`LTDA.`, espaço duplo), e 2 parceiros da carteira têm nome parecido com um de fora (RN-11)                                                                                                        |
+| Ciclo de vida         | Cadeia de Markov de área e status por dia útil (`packages/synth/src/ciclo.ts`), do nascimento na triagem ou no relacionamento até a conferência fiscal, de onde o repasse sai do extrato depois de 20 dias úteis; ~3 % dos concluídos reabrem (RN-05)                                                                  |
+| Backlog               | Um estoque antigo de 6 mil repasses com depósito em 2024-2025, que andam a 10 % do ritmo dos outros; 1/6 deles é da carteira. É o backlog da CRP quando o ano vira (RN-02)                                                                                                                                             |
+| Devoluções            | ~1 % marcados nos dois estágios e outro ~1 % em um só, para exercitar a RN-07                                                                                                                                                                                                                                          |
+| Defeitos de propósito | Por extrato, algumas linhas com protocolo repetido, data inválida, valor ilegível, área ou status em branco (RN-08) ou depósito num ano sem base; metade delas na carteira. Por mês, um dia com extrato filtrado (3 mil linhas) e outro com extrato velho (o arquivo do dia útil anterior), nunca no primeiro dia útil |
+| Equipe                | 13 analistas de hub e 4 da Central, com nomes gerados                                                                                                                                                                                                                                                                  |
 
 ## 7. Glossário
 
