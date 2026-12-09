@@ -1,0 +1,4 @@
+#!/bin/sh
+# Busca os termos da lista local (.sensitive-terms.txt) no conteúdo e no histórico antes de cada push.
+# Ativar uma vez por clone: git config core.hooksPath .githooks
+exec node scripts/checar-termos.ts --historico
