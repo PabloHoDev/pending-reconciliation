@@ -93,11 +93,12 @@ Faltam o ERP diário, os extratos e o gabarito.
 
 ## Decisões de arquitetura
 
-| ADR                                                       | Decisão                                                                      |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| [0001](docs/adr/0001-stack-nextjs-typescript-monorepo.md) | Uma linguagem do gerador à tela: TypeScript, Next.js e monorepo              |
-| [0002](docs/adr/0002-postgres-pglite-local-neon-no-ar.md) | Postgres em todos os ambientes: PGlite no local e nos testes, Neon no ar     |
-| [0003](docs/adr/0003-destino-unico-por-protocolo.md)      | Um destino por protocolo, garantido pela chave primária em vez de por código |
+| ADR                                                       | Decisão                                                                                          |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| [0001](docs/adr/0001-stack-nextjs-typescript-monorepo.md) | Uma linguagem do gerador à tela: TypeScript, Next.js e monorepo                                  |
+| [0002](docs/adr/0002-postgres-pglite-local-neon-no-ar.md) | Postgres em todos os ambientes: PGlite no local e nos testes, Neon no ar                         |
+| [0003](docs/adr/0003-destino-unico-por-protocolo.md)      | Um destino por protocolo, garantido pela chave primária em vez de por código                     |
+| [0004](docs/adr/0004-seguranca-do-demo-publico.md)        | Segurança do demo aberto: limite de taxa no Postgres, sessão selada e operador pelo ID do GitHub |
 
 ## Estrutura
 
