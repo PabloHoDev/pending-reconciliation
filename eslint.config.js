@@ -1,4 +1,6 @@
 import js from "@eslint/js";
+import nextPlugin from "@next/eslint-plugin-next";
+import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
@@ -22,6 +24,19 @@ export default tseslint.config(
       "@typescript-eslint/consistent-type-imports": "error",
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
     },
+  },
+  {
+    // Aplicação web: regras do Next.js (inclusive Core Web Vitals) e dos hooks do React.
+    files: ["apps/web/**/*.{ts,tsx}"],
+    ...nextPlugin.configs["core-web-vitals"],
+    ...reactHooks.configs.flat["recommended-latest"],
+    plugins: { ...nextPlugin.configs["core-web-vitals"].plugins, "react-hooks": reactHooks },
+    rules: {
+      ...nextPlugin.configs["core-web-vitals"].rules,
+      ...reactHooks.configs.flat["recommended-latest"].rules,
+    },
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+    settings: { next: { rootDir: "apps/web/" } },
   },
   {
     // O mundo sintético é reprodutível por semente: nada de sorteio ou relógio fora do gerador.
