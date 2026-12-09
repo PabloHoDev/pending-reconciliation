@@ -106,7 +106,9 @@ erDiagram
 - `CHECK` de coerência entre `base` e o ano de `data_deposito`. Junto com a regra do motor de não criar protocolo
   na base `2024_2025`, garante que a base antiga não recebe novos (RN-02).
 - `versao` com controle otimista: se o motor e um analista mexem no mesmo protocolo ao mesmo tempo, quem chegar
-  depois recebe conflito, em vez de sobrescrever.
+  depois recebe conflito, em vez de sobrescrever. Um gatilho (`protocolos_nova_versao`) sobe a `versao` e carimba
+  `atualizado_em` em toda alteração; quem edita filtra por `versao = <a que leu>` e, se nenhuma linha mudou, houve
+  conflito. Fica no banco porque a aplicação não tem permissão de escrever nessas colunas.
 
 ## 4. `audit` · rastreabilidade
 
@@ -134,6 +136,20 @@ erDiagram
 A aplicação confere no servidor **qual equipe** pode editar **qual protocolo** (hub só da própria região). O banco
 garante a segunda camada: mesmo com um bug na aplicação, o papel `orv_web` não consegue alterar `area`, `status`,
 `destino` nem datas (RN-09).
+
+**Como isso está montado** (migration `0001_papeis_menor_privilegio`):
+
+- Os quatro são papéis de grupo, **sem login**. O usuário que conecta, um por aplicação e com senha fora do Git, é
+  criado no deploy (Etapa 7) e só recebe a participação no grupo (`GRANT orv_web TO …`).
+- Não há `ALTER DEFAULT PRIVILEGES`: **cada migration que cria tabela ou schema concede, ali mesmo**, o que cada
+  papel pode fazer nela. Por isso a tabela acima mostra o destino; hoje valem só as permissões sobre `crp` e
+  `audit`. `erp` (Etapa 1), `raw`/`staging` (Etapa 2), `audit.alteracoes` (Etapa 4) e `analytics` (Etapa 5) trazem
+  as suas quando forem criados; até lá `orv_synth` e `orv_readonly` não alcançam nada.
+- `orv_engine` tem `SELECT`, `INSERT` e `UPDATE`, sem `DELETE` nem `TRUNCATE`: protocolo não some, muda de destino.
+  A limpeza dos últimos 7 dias de `raw`, `staging` e `audit.funil_linhas` ganha `DELETE` só nessas tabelas.
+- `packages/db/src/papeis.test.ts` roda no PGlite com `SET ROLE` e confere tudo isso, inclusive que **toda** tabela
+  de `crp` e `audit` tem permissão para o motor e para a aplicação, e que o `UPDATE` do `orv_web` vale exatamente
+  para as seis colunas das equipes. O PGlite suporta papéis, permissão por coluna e gatilhos como o Postgres.
 
 ## 6. `analytics` · o que o painel lê
 

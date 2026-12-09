@@ -1,0 +1,269 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { ConexaoPGlite } from "./client.ts";
+import { membrosEquipe, parceirosCarteira, protocolos, regioes } from "./schema/index.ts";
+import { criarBancoDeTeste, TIMEOUT_BANCO_MS } from "./testing.ts";
+
+const PAPEIS = ["orv_synth", "orv_engine", "orv_web", "orv_readonly"] as const;
+type Papel = (typeof PAPEIS)[number];
+
+/** Os únicos campos de `crp.protocolos` que a aplicação pode alterar (RN-09). */
+const CAMPOS_DAS_EQUIPES = [
+  "analista_central",
+  "analista_hub",
+  "estagio_central",
+  "estagio_hub",
+  "obs_central",
+  "obs_hub",
+];
+
+let conexao: ConexaoPGlite;
+let parceiroId: number;
+
+/**
+ * Roda o SQL como `papel`, numa transação desfeita no fim: o `SET LOCAL ROLE` não vaza para o próximo teste e o
+ * que o papel conseguiu escrever não suja o banco. Devolve as linhas ou a mensagem de erro do Postgres.
+ */
+async function comoPapel(
+  papel: Papel,
+  sql: string,
+  params: unknown[] = [],
+): Promise<{ linhas: Record<string, unknown>[] } | { erro: string }> {
+  let resultado: { linhas: Record<string, unknown>[] } | { erro: string } = { linhas: [] };
+  await conexao.client
+    .transaction(async (tx) => {
+      await tx.query(`set local role ${papel}`);
+      try {
+        const { rows } = await tx.query<Record<string, unknown>>(sql, params);
+        resultado = { linhas: rows };
+      } catch (e) {
+        resultado = { erro: (e as Error).message };
+      }
+      await tx.rollback();
+    })
+    .catch(() => undefined);
+  return resultado;
+}
+
+/** Tabelas de um conjunto de schemas, para conferir permissão em todas, inclusive as que vierem depois. */
+async function tabelas(...schemas: string[]): Promise<string[]> {
+  const { rows } = await conexao.client.query<{ tabela: string }>(
+    `select schemaname || '.' || tablename as tabela from pg_tables
+     where schemaname = any($1) order by 1`,
+    [schemas],
+  );
+  return rows.map((r) => r.tabela);
+}
+
+async function pode(papel: Papel, tabela: string, privilegio: string): Promise<boolean> {
+  const { rows } = await conexao.client.query<{ pode: boolean }>(
+    "select has_table_privilege($1, $2, $3) as pode",
+    [papel, tabela, privilegio],
+  );
+  return rows[0]!.pode;
+}
+
+beforeAll(async () => {
+  conexao = await criarBancoDeTeste();
+  const { db } = conexao;
+  await db.insert(regioes).values({ codigo: "R01", nome: "Vale do Aruã" });
+  const [hub, central] = await db
+    .insert(membrosEquipe)
+    .values([
+      { nome: "Analista Hub 01", equipe: "hub", regiao: "R01" },
+      { nome: "Analista Central 01", equipe: "central" },
+    ])
+    .returning({ id: membrosEquipe.id });
+  const [parceiro] = await db
+    .insert(parceirosCarteira)
+    .values({
+      nome: "TRANSLUZ CARGAS LTDA",
+      nomeNormalizado: "TRANSLUZ CARGAS LTDA",
+      regiao: "R01",
+      cidadeHub: "Vila Aruã",
+      analistaHubId: hub!.id,
+      analistaCentralId: central!.id,
+    })
+    .returning({ id: parceirosCarteira.id });
+  parceiroId = parceiro!.id;
+}, TIMEOUT_BANCO_MS);
+
+afterAll(() => conexao?.fechar());
+
+beforeEach(async () => {
+  await conexao.db.delete(protocolos);
+  await conexao.db.insert(protocolos).values({
+    protocolo: "RP-2026-0000001",
+    base: "2026",
+    regiao: "R01",
+    praca: "Vila Aruã",
+    parceiroId,
+    area: "RELACIONAMENTO_PARCEIRO",
+    status: "ABERTO",
+    valor: "812.40",
+    dataDeposito: "2026-02-03",
+    dataInicio: "2026-02-05",
+  });
+});
+
+describe("papéis", () => {
+  it("existem e nenhum deles faz login direto", async () => {
+    const { rows } = await conexao.client.query<{ rolname: string; rolcanlogin: boolean }>(
+      "select rolname, rolcanlogin from pg_roles where rolname like 'orv\\_%' order by 1",
+    );
+    expect(rows).toEqual([...PAPEIS].sort().map((rolname) => ({ rolname, rolcanlogin: false })));
+  });
+});
+
+describe("orv_web", () => {
+  it("RN-09: orv_web edita estagio_hub", async () => {
+    const r = await comoPapel(
+      "orv_web",
+      `update crp.protocolos set estagio_hub = 'Aguardando nota', obs_hub = 'Ligar segunda'
+       where protocolo = 'RP-2026-0000001' returning estagio_hub, versao`,
+    );
+    expect(r).toEqual({ linhas: [{ estagio_hub: "Aguardando nota", versao: 2 }] });
+  });
+
+  it("RN-09: orv_web edita todos os campos das equipes", async () => {
+    const atribuicoes = CAMPOS_DAS_EQUIPES.map((c) => `${c} = 'x'`).join(", ");
+    const r = await comoPapel(
+      "orv_web",
+      `update crp.protocolos set ${atribuicoes} where protocolo = 'RP-2026-0000001' returning protocolo`,
+    );
+    expect(r).toEqual({ linhas: [{ protocolo: "RP-2026-0000001" }] });
+  });
+
+  it.each([
+    ["area", "area = 'AUDITORIA'"],
+    ["status", "status = 'ENCERRADO'"],
+    ["destino", "destino = 'devolucao'"],
+    ["data_inicio", "data_inicio = '2026-02-06'"],
+    ["data_conclusao", "data_conclusao = '2026-03-01'"],
+    ["valor", "valor = 1"],
+    ["versao", "versao = 99"],
+  ])(
+    "RN-09: orv_web não altera area, status, destino nem datas (%s)",
+    async (_campo, atribuicao) => {
+      const r = await comoPapel(
+        "orv_web",
+        `update crp.protocolos set ${atribuicao} where protocolo = 'RP-2026-0000001'`,
+      );
+      expect(r).toEqual({ erro: expect.stringMatching(/permission denied/) });
+    },
+  );
+
+  it("RN-09: orv_web não mistura campo da equipe com campo proibido", async () => {
+    const r = await comoPapel(
+      "orv_web",
+      `update crp.protocolos set estagio_hub = 'ok', status = 'ENCERRADO' where protocolo = 'RP-2026-0000001'`,
+    );
+    expect(r).toEqual({ erro: expect.stringMatching(/permission denied/) });
+  });
+
+  it("RN-09: orv_web não cria nem apaga protocolo", async () => {
+    expect(await comoPapel("orv_web", "delete from crp.protocolos")).toEqual({
+      erro: expect.stringMatching(/permission denied/),
+    });
+    expect(await pode("orv_web", "crp.protocolos", "INSERT")).toBe(false);
+  });
+
+  it("RN-09: o UPDATE do orv_web vale só para os campos das equipes", async () => {
+    const { rows } = await conexao.client.query<{ tabela: string; coluna: string }>(
+      `select table_schema || '.' || table_name as tabela, column_name as coluna
+       from information_schema.column_privileges
+       where grantee = 'orv_web' and privilege_type = 'UPDATE' order by 2`,
+    );
+    expect(rows).toEqual(
+      CAMPOS_DAS_EQUIPES.map((coluna) => ({ tabela: "crp.protocolos", coluna })),
+    );
+  });
+
+  it("lê crp e audit, sem escrever em audit", async () => {
+    for (const tabela of await tabelas("crp", "audit")) {
+      expect(await pode("orv_web", tabela, "SELECT"), tabela).toBe(true);
+    }
+    for (const tabela of await tabelas("audit")) {
+      expect(await pode("orv_web", tabela, "INSERT"), tabela).toBe(false);
+      expect(await pode("orv_web", tabela, "UPDATE"), tabela).toBe(false);
+    }
+  });
+});
+
+describe("controle otimista", () => {
+  it("toda alteração sobe a versão e carimba atualizado_em", async () => {
+    const { rows } = await conexao.client.query<{ versao: string; mudou: boolean }>(
+      `update crp.protocolos set status = 'ENCERRADO' where protocolo = 'RP-2026-0000001'
+       returning versao, atualizado_em = now() as mudou`,
+    );
+    expect(rows).toEqual([{ versao: 2, mudou: true }]);
+  });
+
+  it("quem edita com a versão velha não sobrescreve a alteração de outro", async () => {
+    await conexao.client.query(
+      "update crp.protocolos set status = 'ENCERRADO' where protocolo = 'RP-2026-0000001'",
+    );
+    const r = await comoPapel(
+      "orv_web",
+      `update crp.protocolos set estagio_hub = 'atrasado'
+       where protocolo = 'RP-2026-0000001' and versao = 1 returning protocolo`,
+    );
+    expect(r).toEqual({ linhas: [] });
+  });
+});
+
+describe("orv_engine", () => {
+  it("lê e escreve em todas as tabelas de crp e audit", async () => {
+    for (const tabela of await tabelas("crp", "audit")) {
+      for (const privilegio of ["SELECT", "INSERT", "UPDATE"]) {
+        expect(await pode("orv_engine", tabela, privilegio), `${privilegio} ${tabela}`).toBe(true);
+      }
+    }
+  });
+
+  it("não apaga nem trunca: protocolo não some, muda de destino", async () => {
+    for (const tabela of await tabelas("crp", "audit")) {
+      expect(await pode("orv_engine", tabela, "DELETE"), tabela).toBe(false);
+      expect(await pode("orv_engine", tabela, "TRUNCATE"), tabela).toBe(false);
+    }
+  });
+
+  it("insere em tabela com identidade gerada", async () => {
+    const r = await comoPapel(
+      "orv_engine",
+      "insert into crp.equipe (nome, equipe) values ('Analista Central 02', 'central') returning nome",
+    );
+    expect(r).toEqual({ linhas: [{ nome: "Analista Central 02" }] });
+  });
+
+  it("não escreve a fase, que é derivada (RN-04)", async () => {
+    const r = await comoPapel(
+      "orv_engine",
+      "update crp.protocolos set fase = 'CONCLUIDO' where protocolo = 'RP-2026-0000001'",
+    );
+    expect(r).toEqual({ erro: expect.stringMatching(/"fase" can only be updated to DEFAULT/) });
+  });
+});
+
+describe("papéis sem acesso a crp e audit", () => {
+  it.each(["orv_readonly", "orv_synth"] as const)(
+    "%s não lê nem escreve em nada",
+    async (papel) => {
+      for (const tabela of await tabelas("crp", "audit")) {
+        for (const privilegio of ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE"]) {
+          expect(await pode(papel, tabela, privilegio), `${privilegio} ${tabela}`).toBe(false);
+        }
+      }
+      expect(await comoPapel(papel, "select count(*) from crp.protocolos")).toEqual({
+        erro: expect.stringMatching(/permission denied/),
+      });
+    },
+  );
+
+  it("orv_readonly não escreve em nada", async () => {
+    const r = await comoPapel(
+      "orv_readonly",
+      "update crp.protocolos set estagio_hub = 'x' where protocolo = 'RP-2026-0000001'",
+    );
+    expect(r).toEqual({ erro: expect.stringMatching(/permission denied/) });
+  });
+});
