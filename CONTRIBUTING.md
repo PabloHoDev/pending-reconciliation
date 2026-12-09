@@ -52,4 +52,6 @@ O repositório é público. Antes de enviar uma branch:
 | Preview         | Branch Neon por PR   | Automático a cada PR  |
 | Produção (demo) | Branch Neon `main`   | Só a partir da `main` |
 
+Hoje só o ambiente local existe. Preview e produção chegam na Etapa 7 do [roteiro](docs/roadmap.md).
+
 Seed, testes e experimentos **nunca** rodam contra produção.
