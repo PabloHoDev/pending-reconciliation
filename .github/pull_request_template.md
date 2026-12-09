@@ -15,7 +15,7 @@
 ## Checklist
 
 - [ ] Só dados sintéticos; nenhum termo sensível
-- [ ] Migrations reversíveis, ou o motivo de não serem
+- [ ] Mudança de esquema em migration nova; nenhuma migration já aplicada foi editada
 - [ ] Documentação e ADR atualizados, se mudou uma decisão
 - [ ] Commits em Conventional Commits, agrupados por assunto
 
