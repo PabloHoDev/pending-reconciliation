@@ -39,10 +39,22 @@ O projeto segue o fluxo de uma equipe de produto: tudo começa numa issue e entr
 O repositório é público. Antes de enviar uma branch:
 
 - [ ] `npm run check` verde.
-- [ ] Busca pelos termos da lista local (`.sensitive-terms.txt`, fora do Git) sem resultado nos arquivos alterados.
+- [ ] `npm run check:termos:historico` limpo: busca os termos da lista local (`.sensitive-terms.txt`, fora do Git)
+      nos arquivos, em todo o histórico e nas mensagens de commit, sem mostrar o termo na saída.
 - [ ] Nenhum `.xlsx`, `.csv` ou log que não tenha saído do `packages/synth`.
 - [ ] Notebooks com as saídas limpas ou geradas só a partir do sintético.
 - [ ] Prints e GIFs só da aplicação rodando com dados sintéticos.
+
+### A lista de termos
+
+Um termo por linha; linhas vazias e começadas por `#` são ignoradas. Acento e caixa não importam. Para siglas
+curtas, `=SIGLA` casa só com a palavra inteira. Sem a lista, ou com ela vazia, a busca falha em vez de passar.
+
+Para rodar a busca automaticamente antes de cada push, ative o hook uma vez por clone:
+
+```bash
+git config core.hooksPath .githooks
+```
 
 ## Ambientes
 

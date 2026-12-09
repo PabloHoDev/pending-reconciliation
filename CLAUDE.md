@@ -9,8 +9,9 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
 
 ## Regras do repositório
 
-- **Repositório público.** Só dados sintéticos e vocabulário da Orvalia. Antes de cada push, rode a busca de termos
-  sensíveis da lista local (`.sensitive-terms.txt`, fora do Git) sobre os arquivos alterados.
+- **Repositório público.** Só dados sintéticos e vocabulário da Orvalia. Antes de cada push, rode
+  `npm run check:termos:historico` (lista local `.sensitive-terms.txt`, fora do Git). A saída nunca mostra o termo;
+  não imprima nem copie o conteúdo da lista.
 - `.private/` é material de bastidor e fica fora do Git: nunca copie conteúdo de lá para arquivos versionados.
 - Confira a branch antes de alterar arquivos. Se não for a certa, avise e passe os comandos: quem troca de branch,
   sincroniza a `main` e faz `git add`/`commit`/`push` é o dono do repositório. O Claude prepara as mudanças, roda os
@@ -30,6 +31,8 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
 ## Comandos
 
 - `npm run check`: tudo o que o CI roda (format, lint, typecheck, testes). Rode antes de cada push.
+- `npm run check:termos` (arquivos atuais) e `npm run check:termos:historico` (mais histórico e mensagens): saem com
+  2 se a lista não existir ou estiver vazia. O CI não roda essa busca, porque a lista não está no repositório.
 - `npm test` / `npm run test:watch`, `npm run lint`, `npm run typecheck`, `npm run format`.
 - Pacotes TypeScript são consumidos direto do código-fonte (`exports` apontando para `src/*.ts`), sem build.
   Imports relativos usam a extensão `.ts`.
