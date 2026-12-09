@@ -12,7 +12,7 @@ dados sintéticos do dia de negócio atual.
 | **Analista da Central**          | Tudo | `analista_central`, `estagio_central`, `obs_central` de qualquer região   | Escolhe a persona                                   |
 | **Operador**                     | Tudo | Grava execuções, avança o calendário, programa defeitos, restaura o demo  | Login real (GitHub OAuth), só o dono do repositório |
 
-As personas de demonstração usam uma sessão assinada (cookie `httpOnly`). A autorização é sempre conferida **no
+As personas de demonstração usam uma sessão selada (cookie `httpOnly`, ADR-0004), e a região do hub vem dela, nunca do formulário. A autorização é sempre conferida **no
 servidor**, a cada ação, e o banco tem a segunda camada (`modelo-de-dados.md`, seção 5).
 
 ## 2. Mapa das telas
@@ -45,8 +45,10 @@ servidor**, a cada ação, e o banco tem a segunda camada (`modelo-de-dados.md`,
   hora, sem gravar.
 - **Restauração do demo:** uma vez por semana (e sob demanda pelo operador), o branch de banco de produção é reiniciado a
   partir do branch `seed` (ADR-0002). As edições somem e o mundo volta ao estado conhecido.
-- **Proteções de uma demo pública:** limite de taxa por IP nas ações de escrita e nas simulações, tamanho máximo nas
-  observações e nada de upload de arquivo.
+- **Proteções de uma demo pública** ([ADR-0004](adr/0004-seguranca-do-demo-publico.md)): limite de taxa por IP nas
+  edições, nas simulações e nos downloads; uma simulação por vez, com cache; estágios só de uma lista fechada;
+  observações de até 280 caracteres, exibidas como texto; planilhas exportadas sem fórmula vinda de visitante; nada
+  de upload de arquivo.
 
 ## 4. Roteiro de 3 minutos (aparece na tela Início)
 
