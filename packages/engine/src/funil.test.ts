@@ -10,7 +10,7 @@ import {
   type ContextoDoFunil,
   type Funil,
 } from "./funil.ts";
-import { normalizarNome } from "./normalizar.ts";
+import { normalizarNome } from "@orvalia/db";
 
 const CONTEXTO: ContextoDoFunil = {
   carteira: new Set(["TRANSLUZ CARGAS LTDA"]),

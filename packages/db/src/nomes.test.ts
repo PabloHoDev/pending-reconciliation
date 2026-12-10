@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizarNome } from "./normalizar.ts";
+import { normalizarNome } from "./nomes.ts";
 
 describe("RN-01: normalizarNome", () => {
   it.each([

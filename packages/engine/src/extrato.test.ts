@@ -2,7 +2,7 @@ import { criarSimulacao, gerarMundo, type DefeitoDeLinha, type DiaSimulado } fro
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Problema } from "./contrato.ts";
 import { ExtratoInvalido, lerExtrato, type ExtratoLido } from "./extrato.ts";
-import { normalizarNome } from "./normalizar.ts";
+import { normalizarNome } from "@orvalia/db";
 
 const CABECALHO =
   "PROTOCOLO;PARCEIRO;AREA;STATUS;VALOR;DATA_DEPOSITO;DATA_ENTRADA;DATA_EXTRATO;OBSERVACAO";

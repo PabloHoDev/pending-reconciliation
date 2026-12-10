@@ -27,4 +27,4 @@ export {
   type LinhaNoFunil,
   type ResultadoDoFunil,
 } from "./funil.ts";
-export { normalizarNome } from "./normalizar.ts";
+export { normalizarNome } from "@orvalia/db";

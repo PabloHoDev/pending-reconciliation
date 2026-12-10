@@ -7,7 +7,7 @@ import {
   type Problema,
 } from "./contrato.ts";
 import { CsvInvalido, lerCsv } from "./csv.ts";
-import { normalizarNome } from "./normalizar.ts";
+import { normalizarNome } from "@orvalia/db";
 
 /**
  * Colunas que o motor exige no cabeçalho. As outras (ruído do ERP) são ignoradas, e a ordem não importa: o motor
