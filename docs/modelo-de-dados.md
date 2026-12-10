@@ -46,6 +46,14 @@ ERP vai para o schema `erp`. O motor **só conhece o CSV**, nunca lê `erp.*` di
 o papel dele nem tem permissão para isso. Avançar um dia a partir do estado gravado, que é o que o agendamento diário
 faz, chega com o deploy (Etapa 7).
 
+**Implantação da CRP.** `npm run implantar` é a migração das planilhas antigas: grava em `crp` as regiões, filiais,
+equipe e carteira do mundo e os protocolos da carteira que já estavam no ERP antes do primeiro extrato (a carga
+inicial). O legado é reconstruído pela semente e pelo início de `erp.calendario`, sem ler arquivo, e fica datado no
+dia útil anterior ao primeiro extrato. Os concluídos vão para o arquivo do ano (RN-06), com a conclusão nesse dia,
+porque as planilhas antigas não guardavam a data; os outros vão para o acompanhamento. A base sai do ano do depósito
+(RN-02), e região, praça e analistas vêm do cadastro (RN-01). Grava como `orv_engine`: sem `DELETE`, ela só roda
+num `crp` vazio e recusa o resto.
+
 ## 2. `raw` e `staging` · o extrato do dia
 
 | Tabela               | Chave                             | Conteúdo                                                                                           |
