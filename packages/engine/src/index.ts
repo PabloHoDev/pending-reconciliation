@@ -16,4 +16,15 @@ export {
   type LinhaTipada,
 } from "./extrato.ts";
 export { derivarFase } from "./fase.ts";
+export {
+  AREAS_DO_FUNIL,
+  RESULTADOS_DO_FUNIL,
+  STATUS_DO_FUNIL,
+  aplicarFunil,
+  classificarLinha,
+  type ContextoDoFunil,
+  type Funil,
+  type LinhaNoFunil,
+  type ResultadoDoFunil,
+} from "./funil.ts";
 export { normalizarNome } from "./normalizar.ts";
