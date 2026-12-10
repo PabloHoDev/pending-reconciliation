@@ -8,9 +8,11 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "synth": "node src/scripts/synth.ts"
+    "synth": "node src/scripts/synth.ts",
+    "implantar": "node src/scripts/implantar.ts"
   },
   "dependencies": {
-    "@orvalia/db": "0.0.0"
+    "@orvalia/db": "0.0.0",
+    "drizzle-orm": "0.45.4"
   }
 }

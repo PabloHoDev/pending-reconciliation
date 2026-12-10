@@ -97,7 +97,8 @@ destinos (item 5), então a linha para ali, com o motivo `protocolo_invalido`.
 
 **Como nasce a linha:** os campos do extrato entram como vieram. `regiao`, `cidade_hub`, `analista_hub` e
 `analista_central` vêm **sempre do cadastro do parceiro**, nunca do extrato. A praça segue a ordem: região com
-uma filial só → a cidade → a filial → "E OUTRAS". `analista_central` só pode ser da equipe ativa: um nome fora da
+uma filial só → a cidade → a filial → "E OUTRAS". Ou seja, numa região com uma filial só, a praça é a cidade dela; nas
+outras, a cidade do hub seguida de "E OUTRAS" (`Vila Aruã E OUTRAS`). `analista_central` só pode ser da equipe ativa: um nome fora da
 lista faz o motor parar. `data_inicio` = dia da entrada. Estágios, observações e `data_conclusao` começam em
 branco. `fase` e `situacao` são **derivadas**, nunca digitadas.
 

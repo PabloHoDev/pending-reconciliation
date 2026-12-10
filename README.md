@@ -64,6 +64,10 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   ano sem base, já acompanhado, repetido, valor). Em 10 dias simulados, o motor cria exatamente os protocolos novos
   do gabarito, com a mesma contagem por motivo, guardando a própria memória do que já criou
   ([funil.test.ts](packages/engine/src/funil.test.ts)).
+- **Implantação com menor privilégio e sem destruir nada.** A carga inicial da CRP é gravada como `orv_engine`, que
+  não pode apagar: num banco que já tem dados, a implantação recusa sem mexer em nada. O destino de cada protocolo
+  é decidido pelo gerador e conferido contra a fase que o próprio banco calcula
+  ([implantacao.test.ts](packages/synth/src/implantacao.test.ts)).
 - **Testes com o ID da regra no nome** (`RN-04: o banco deriva a fase de área + status`), rodando num Postgres de
   verdade (PGlite), sem Docker.
 
@@ -104,7 +108,8 @@ de propósito e o gabarito do que o motor deve fazer (release [`v0.1.0`](https:/
 Na Etapa 2, o motor já lê o extrato: o contrato de cada linha (Zod) converte o texto do ERP em tipos e aponta os
 problemas de qualidade, e o teste confere que ele acha exatamente os defeitos que o gerador pôs, na linha certa.
 O funil da RN-01 também já roda e bate com o gabarito dia a dia: motivo de cada linha, contagem e protocolos novos.
-Faltam a implantação da CRP (#50) e a gravação em `raw`, `staging` e `audit`, com o `npm run engine`.
+`npm run implantar` faz a implantação da CRP: grava o cadastro e a carga inicial de ~4,4 mil protocolos, com os
+concluídos no arquivo. Falta a gravação em `raw`, `staging` e `audit`, com o `npm run engine`.
 
 ## Stack
 
@@ -145,6 +150,7 @@ npm install
 npm run check       # format, lint, typecheck e testes, igual ao CI
 npm run db:migrate  # cria o banco local em .pglite/ com o esquema atual
 npm run synth -- --start 2026-01-05 --days 60 --seed 42  # mundo, ERP e extratos (~600 MB em data/raw/synth/)
+npm run implantar   # implantação da CRP: cadastro e carga inicial em crp, uma vez só
 npm run dev         # aplicação web em http://localhost:3000
 npm run build       # build de produção da aplicação, igual ao CI
 ```

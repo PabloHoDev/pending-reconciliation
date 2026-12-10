@@ -53,4 +53,8 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
   web não deve importá-lo, senão o build tenta empacotar caminhos de disco e o WASM.
 - `npm run synth -- --start 2026-01-05 --days 60 --seed 42`: gera o mundo e simula o ERP. Extratos e gabaritos vão para
   `data/raw/synth/` (fora do Git, ~10 MB por dia) e o estado do ERP para o schema `erp`. Nos testes, use poucos dias.
+- `npm run implantar`: implantação da CRP (cadastro e carga inicial em `crp`), reconstruída pela semente e pelo início
+  gravados em `erp.calendario`. Roda como `orv_engine` e só num `crp` vazio; para refazer, apague o banco local.
+- `normalizarNome` fica no `@orvalia/db`: define `crp.parceiros_carteira.nome_normalizado`, então a implantação e o
+  motor usam a mesma função.
 - Em breve: `npm run engine` (Etapa 2).
