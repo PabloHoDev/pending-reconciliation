@@ -30,6 +30,17 @@ export {
   type Gabarito,
   type ResultadoDoFunil,
 } from "./gabarito.ts";
+export {
+  baseDoDeposito,
+  estagiosDoArquivo,
+  implantarCrp,
+  ImplantacaoRecusada,
+  PAPEL_DA_IMPLANTACAO,
+  pracaDoParceiro,
+  reconstruirLegado,
+  type Legado,
+  type ResumoImplantacao,
+} from "./implantacao.ts";
 export { chaveDeNome } from "./nomes.ts";
 export { criarSimulacao, type DiaSimulado, type Simulacao } from "./simulacao.ts";
 export {
