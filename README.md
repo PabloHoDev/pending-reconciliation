@@ -59,6 +59,11 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
 - **Qualidade de dados medida contra o gabarito.** O contrato Zod de cada linha do extrato converte o texto do ERP
   em tipos e aponta os problemas; o teste confere que o motor acha exatamente os defeitos que o gerador pôs, na linha
   certa, e nenhum outro ([extrato.test.ts](packages/engine/src/extrato.test.ts)).
+- **Funil de regras com motivo por linha, conferido contra o gabarito.** O funil da RN-01 é uma função pura sobre as
+  linhas tipadas: cada linha recebe o primeiro motivo que a barra (fora da carteira, área, status, data, backlog,
+  ano sem base, já acompanhado, repetido, valor). Em 10 dias simulados, o motor cria exatamente os protocolos novos
+  do gabarito, com a mesma contagem por motivo, guardando a própria memória do que já criou
+  ([funil.test.ts](packages/engine/src/funil.test.ts)).
 - **Testes com o ID da regra no nome** (`RN-04: o banco deriva a fase de área + status`), rodando num Postgres de
   verdade (PGlite), sem Docker.
 
@@ -98,7 +103,8 @@ de propósito e o gabarito do que o motor deve fazer (release [`v0.1.0`](https:/
 
 Na Etapa 2, o motor já lê o extrato: o contrato de cada linha (Zod) converte o texto do ERP em tipos e aponta os
 problemas de qualidade, e o teste confere que ele acha exatamente os defeitos que o gerador pôs, na linha certa.
-Faltam o funil da RN-01 e a gravação em `raw`, `staging` e `audit`.
+O funil da RN-01 também já roda e bate com o gabarito dia a dia: motivo de cada linha, contagem e protocolos novos.
+Faltam a implantação da CRP (#50) e a gravação em `raw`, `staging` e `audit`, com o `npm run engine`.
 
 ## Stack
 

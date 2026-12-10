@@ -62,6 +62,13 @@ Os códigos são `protocolo_invalido`, `parceiro_em_branco`, `area_em_branco`, `
 `repetido` (da segunda ocorrência em diante). Já um arquivo que não dá para ler (cabeçalho sem coluna obrigatória,
 linha com número errado de campos, mais de um `DATA_EXTRATO`) para a execução antes do funil.
 
+O funil (`packages/engine/src/funil.ts`) dá a cada linha tipada um resultado, o primeiro filtro da RN-01 que a
+barra: `parceiro_fora_da_carteira`, `area_fora_do_funil`, `status_fora_do_funil`, `data_deposito_invalida`,
+`backlog`, `ano_sem_base`, `protocolo_invalido`, `ja_acompanhado`, `repetido`, `valor_ilegivel` ou `novo`. São esses
+os motivos de `audit.funil` e `audit.funil_linhas`. Um campo que o contrato não leu barra a linha no filtro dele
+(área em branco não está no funil; valor ilegível ou não positivo não deixa o protocolo nascer), e o problema
+exato continua em `staging.problemas`.
+
 ## 3. `crp` · o domínio
 
 ```mermaid
