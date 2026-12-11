@@ -24,7 +24,8 @@
     "db:migrate": "npm run db:migrate -w @orvalia/db",
     "db:generate": "npm run db:generate -w @orvalia/db",
     "synth": "npm run synth -w @orvalia/synth --",
-    "implantar": "npm run implantar -w @orvalia/synth"
+    "implantar": "npm run implantar -w @orvalia/synth",
+    "engine": "npm run engine -w @orvalia/engine --"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -1,10 +1,8 @@
 /**
- * Motor de conciliação da CRP (ver docs/negocio-orvalia.md).
- *
- * A versão das regras vai para cada execução em `audit.execucoes`, para saber com qual
- * conjunto de regras um resultado foi produzido.
+ * Motor de conciliação da CRP (ver docs/negocio-orvalia.md): regras puras, que qualquer pacote pode importar.
+ * A execução, que grava no banco e lê arquivos, fica em "@orvalia/engine/execucao".
  */
-export const VERSAO_REGRAS = "0.1.0";
+export { VERSAO_REGRAS } from "./versao.ts";
 
 export { dataBrParaIso, PROBLEMAS, valorBrParaCentavos, type Problema } from "./contrato.ts";
 export { CsvInvalido, lerCsv } from "./csv.ts";
@@ -12,6 +10,8 @@ export {
   COLUNAS_OBRIGATORIAS,
   ExtratoInvalido,
   lerExtrato,
+  lerRegistros,
+  tiparExtrato,
   type ExtratoLido,
   type LinhaTipada,
 } from "./extrato.ts";

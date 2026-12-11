@@ -77,6 +77,15 @@ os motivos de `audit.funil` e `audit.funil_linhas`. Um campo que o contrato não
 (área em branco não está no funil; valor ilegível ou não positivo não deixa o protocolo nascer), e o problema
 exato continua em `staging.problemas`.
 
+**A execução em simulação** (`npm run engine`, `packages/engine/src/execucao.ts`) registra a execução em
+`audit.execucoes` e, numa transação como `orv_engine`: carrega o CSV em `raw`, aplica o contrato e as travas da
+seção 4 do negócio (o `DATA_EXTRATO` tem que ser o dia da execução e o extrato precisa de 20 mil linhas ou mais),
+grava `staging` e roda o funil contra a carteira e os protocolos da CRP, gravando `audit.funil` e
+`audit.funil_linhas`. Uma recusa também é gravada, com o motivo e o `raw` para conferência; um erro desfaz tudo e
+fica registrado na execução. No fim, a limpeza deixa em `raw`, `staging` e `audit.funil_linhas` só os 7 dias de
+negócio mais recentes que têm dados. A simulação não mexe na CRP: rodar dias seguidos repete como novos os
+protocolos que ainda não foram gravados.
+
 ## 3. `crp` · o domínio
 
 ```mermaid
