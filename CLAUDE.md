@@ -57,4 +57,8 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
   gravados em `erp.calendario`. Roda como `orv_engine` e só num `crp` vazio; para refazer, apague o banco local.
 - `normalizarNome` fica no `@orvalia/db`: define `crp.parceiros_carteira.nome_normalizado`, então a implantação e o
   motor usam a mesma função.
-- Em breve: `npm run engine` (Etapa 2).
+- `npm run engine -- --date AAAA-MM-DD [--mode simulacao] [--in pasta]`: roda o motor sobre `EXR_AAAAMMDD.csv`
+  (padrão `data/raw/synth/extratos/`). Sai com 0 (simulada), 2 (recusada pelas travas) ou 1 (erro). O modo
+  `gravacao` chega na Etapa 4. A execução fica em `@orvalia/engine/execucao` (lê arquivo e grava no banco); o índice
+  do motor continua puro, porque a aplicação web o importa.
+- Mudou uma regra de negócio: suba `VERSAO_REGRAS` (`packages/engine/src/versao.ts`).
