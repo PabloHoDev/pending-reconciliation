@@ -8,8 +8,9 @@ Motor de conciliação diária de repasses pendentes da **Orvalia Distribuição
 dados e aplicação web para operar o processo de ponta a ponta. Tudo roda com **dados sintéticos** gerados por
 semente.
 
-> **Situação:** em construção, na Etapa 1 de um roteiro que vai da 0 à 8. A fundação (monorepo, banco, CI) está
-> pronta e o gerador do mundo sintético está em andamento. Veja o [status por etapa](#status) e o [roteiro](docs/roadmap.md).
+> **Situação:** em construção, na Etapa 3 de um roteiro que vai da 0 à 8. A fundação, o gerador do mundo sintético
+> e o funil de regras com qualidade de dados estão prontos; agora vem a resolução de entidades dos nomes dos
+> parceiros. Veja o [status por etapa](#status) e o [roteiro](docs/roadmap.md).
 
 ## O problema
 
@@ -95,17 +96,17 @@ flowchart LR
 
 ## Status
 
-| Etapa | Entrega                                                | Status       |
-| ----- | ------------------------------------------------------ | ------------ |
-| 0     | Fundação: monorepo, Drizzle, PGlite e CI completo      | ✅ pronta    |
-| 1     | Gerador sintético do mundo e do ERP diário (`v0.1.0`)  | ✅ pronta    |
-| 2     | Qualidade de dados e funil de regras                   | ✅ pronta    |
-| 3     | Resolução de entidades avaliada (`v0.2.0`)             | ⏳ planejada |
-| 4     | Estados, destinos, SCD2, auditoria e travas (`v0.3.0`) | ⏳ planejada |
-| 5     | Camada analítica, anomalias e previsão (`v0.4.0`)      | ⏳ planejada |
-| 6     | Interface web com personas (`v0.5.0`)                  | ⏳ planejada |
-| 7     | Deploy, cron diário e restauração do demo (`v0.9.0`)   | ⏳ planejada |
-| 8     | README final, resultados e release (`v1.0.0`)          | ⏳ planejada |
+| Etapa | Entrega                                                | Status          |
+| ----- | ------------------------------------------------------ | --------------- |
+| 0     | Fundação: monorepo, Drizzle, PGlite e CI completo      | ✅ pronta       |
+| 1     | Gerador sintético do mundo e do ERP diário (`v0.1.0`)  | ✅ pronta       |
+| 2     | Qualidade de dados e funil de regras                   | ✅ pronta       |
+| 3     | Resolução de entidades avaliada (`v0.2.0`)             | 🔄 em andamento |
+| 4     | Estados, destinos, SCD2, auditoria e travas (`v0.3.0`) | ⏳ planejada    |
+| 5     | Camada analítica, anomalias e previsão (`v0.4.0`)      | ⏳ planejada    |
+| 6     | Interface web com personas (`v0.5.0`)                  | ⏳ planejada    |
+| 7     | Deploy, cron diário e restauração do demo (`v0.9.0`)   | ⏳ planejada    |
+| 8     | README final, resultados e release (`v1.0.0`)          | ⏳ planejada    |
 
 A Etapa 1 está pronta: `npm run synth` gera o mundo (regiões, filiais, equipe e parceiros, com os nomes parecidos
 da RN-11), simula o ERP dia a dia por uma cadeia de Markov e entrega um extrato EXR em CSV por dia útil, com defeitos

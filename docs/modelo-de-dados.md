@@ -27,6 +27,9 @@ flowchart LR
 | `audit`     | Execuções, funil, avisos e alterações                                   | motor e aplicação                      |
 | `analytics` | Consolidada e métricas para o painel                                    | motor (refresh após gravar)            |
 
+O documento descreve o modelo completo. Uma tabela que ainda não está no banco traz a etapa em que chega, como
+`audit.alteracoes` (Etapa 4); as que não trazem já existem nas migrations (`packages/db/drizzle`).
+
 ## 1. `erp` · a origem simulada
 
 O ERP é a outra ponta do processo, e simulá-lo é o que faz o sistema "rodar de verdade".
@@ -120,15 +123,15 @@ erDiagram
   }
 ```
 
-| Tabela                       | Observação                                                                                                              |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `crp.regioes`, `crp.filiais` | R01…R13 e F001…, com cidade e hub                                                                                       |
-| `crp.parceiros_carteira`     | ~20 parceiros acompanhados, com região, cidade, hub e analistas responsáveis                                            |
-| `crp.parceiros_fora`         | Parceiros conhecidos de fora da carteira, para calar o aviso de nome parecido (RN-11)                                   |
-| `crp.parceiro_aliases`       | Grafias já vistas → parceiro. Alimentado pela revisão dos avisos                                                        |
-| `crp.equipe`                 | Analistas do hub e da Central, com `ativo`                                                                              |
-| `crp.protocolos`             | **Um destino por protocolo** (ADR-0003). Views `crp.v_acompanhamento`, `crp.v_arquivo`, `crp.v_devolucoes`              |
-| `crp.protocolos_historico`   | SCD tipo 2 de `area`, `status`, `fase` e `destino`: `valido_de`, `valido_ate`, `run_id`. É a base do lead time por fase |
+| Tabela                               | Observação                                                                                                                   |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `crp.regioes`, `crp.filiais`         | R01…R13 e F001…, com cidade e hub                                                                                            |
+| `crp.parceiros_carteira`             | ~20 parceiros acompanhados, com região, cidade, hub e analistas responsáveis                                                 |
+| `crp.parceiros_fora` (Etapa 3)       | Parceiros conhecidos de fora da carteira, para calar o aviso de nome parecido (RN-11)                                        |
+| `crp.parceiro_aliases` (Etapa 6)     | Grafias já vistas → parceiro. Alimentado pela revisão dos avisos                                                             |
+| `crp.equipe`                         | Analistas do hub e da Central, com `ativo`                                                                                   |
+| `crp.protocolos`                     | **Um destino por protocolo** (ADR-0003). Views `crp.v_acompanhamento`, `crp.v_arquivo`, `crp.v_devolucoes`                   |
+| `crp.protocolos_historico` (Etapa 4) | SCD tipo 2 de `area`, `status`, `fase` e `destino`: `valido_de`, `valido_ate`, `execucao_id`. É a base do lead time por fase |
 
 **Restrições que carregam regra de negócio:**
 
@@ -144,14 +147,14 @@ erDiagram
 
 ## 4. `audit` · rastreabilidade
 
-| Tabela                | Conteúdo                                                                                                                                                                                                                  |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `audit.execucoes`     | `run_id`, `dia_negocio`, `modo` (`simulacao` / `gravacao`), início, fim, situação, código de saída, `sha256` do extrato, versões do motor e das regras, contagens (`jsonb`), tempo por etapa (`jsonb`), score de anomalia |
-| `audit.funil`         | Por execução e resultado do funil (enum `audit.resultado_funil`): quantas linhas terminaram em cada um (RN-01)                                                                                                            |
-| `audit.funil_linhas`  | O resultado **de cada linha**, inclusive `novo`, só dos últimos 7 dias de negócio                                                                                                                                         |
-| `audit.avisos`        | Avisos da execução (nome parecido, reaberto, repetido, ano sem base…)                                                                                                                                                     |
-| `audit.quebras_regra` | Protocolos com campo obrigatório em branco (RN-08)                                                                                                                                                                        |
-| `audit.alteracoes`    | `run_id` ou usuário, protocolo, campo, antes, depois, `origem` (`motor` / `usuario`), quando                                                                                                                              |
+| Tabela                          | Conteúdo                                                                                                                                                                                                                                                                                                          |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audit.execucoes`               | `id` (o `execucao_id` das outras tabelas), `dia_negocio`, `modo` (`simulacao` / `gravacao`), início, fim, situação, código de saída, linhas do extrato (o `sha256` fica em `raw.extratos`), versões do motor e das regras, contagens (`jsonb`), tempo por etapa (`jsonb`), mensagem; score de anomalia na Etapa 5 |
+| `audit.funil`                   | Por execução e resultado do funil (enum `audit.resultado_funil`): quantas linhas terminaram em cada um (RN-01)                                                                                                                                                                                                    |
+| `audit.funil_linhas`            | O resultado **de cada linha**, inclusive `novo`, só dos últimos 7 dias de negócio                                                                                                                                                                                                                                 |
+| `audit.avisos` (Etapa 3)        | Avisos da execução (nome parecido, reaberto, repetido, ano sem base…)                                                                                                                                                                                                                                             |
+| `audit.quebras_regra` (Etapa 4) | Protocolos com campo obrigatório em branco (RN-08)                                                                                                                                                                                                                                                                |
+| `audit.alteracoes` (Etapa 4)    | `execucao_id` ou usuário, protocolo, campo, antes, depois, `origem` (`motor` / `usuario`), quando                                                                                                                                                                                                                 |
 
 **Idempotência:** índice único parcial em `audit.execucoes (dia_negocio) WHERE modo = 'gravacao' AND situacao =
 'gravada'`. Uma segunda gravação do mesmo dia é recusada pelo banco, não só pelo código.
@@ -186,6 +189,8 @@ garante a segunda camada: mesmo com um bug na aplicação, o papel `orv_web` nã
   para as seis colunas das equipes. O PGlite suporta papéis, permissão por coluna e gatilhos como o Postgres.
 
 ## 6. `analytics` · o que o painel lê
+
+Nada desta seção está no banco ainda: o schema chega com a camada analítica (Etapa 5, #8).
 
 | Objeto                            | Tipo               | Conteúdo                                                                                            |
 | --------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------- |
