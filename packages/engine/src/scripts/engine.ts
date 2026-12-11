@@ -1,0 +1,68 @@
+/**
+ * `npm run engine -- --date 2026-01-05 --mode simulacao`
+ *
+ * Roda o motor sobre o extrato do dia (`EXR_AAAAMMDD.csv`, por padrão em `data/raw/synth/extratos/`) no banco do
+ * ambiente, aberto por `abrirBanco()` (ADR-0002). Sai com 0 (simulada), 2 (recusada pelas travas) ou 1 (erro).
+ */
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { abrirBanco } from "@orvalia/db/client";
+import { CODIGOS_DE_SAIDA, simular } from "../execucao.ts";
+
+const PASTA_PADRAO = fileURLToPath(new URL("../../../../data/raw/synth/extratos", import.meta.url));
+
+const { values } = parseArgs({
+  options: {
+    date: { type: "string" },
+    mode: { type: "string", default: "simulacao" },
+    in: { type: "string", default: PASTA_PADRAO },
+  },
+  strict: true,
+});
+
+function sair(mensagem: string, codigo: number): never {
+  console.error(mensagem);
+  process.exit(codigo);
+}
+
+const dia = values.date ?? "";
+if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) sair("--date é obrigatório, no formato AAAA-MM-DD", 1);
+if (values.mode === "gravacao") {
+  sair("O modo gravação chega com os estados e destinos da CRP (Etapa 4, #7).", 1);
+}
+if (values.mode !== "simulacao") sair(`--mode precisa ser simulacao, veio "${values.mode}"`, 1);
+
+const arquivo = `EXR_${dia.replaceAll("-", "")}.csv`;
+let texto: string;
+try {
+  texto = await readFile(join(values.in, arquivo), "utf8");
+} catch {
+  sair(`Não achei ${arquivo} em ${values.in}. Rode \`npm run synth\` para o período.`, 1);
+}
+
+const conexao = await abrirBanco();
+try {
+  const r = await simular(conexao.db, { dia, arquivo, texto });
+  const total = Object.values(r.temposMs).reduce((s, t) => s + t, 0);
+  console.log(`Execução ${r.execucaoId} (${dia}, simulação): ${r.situacao}.`);
+  if (r.mensagem) console.log(r.mensagem);
+  if (r.funil) {
+    const descartes = Object.entries(r.funil.contagem)
+      .filter(([resultado, n]) => resultado !== "novo" && n > 0)
+      .map(([resultado, n]) => `  ${resultado}: ${n}`);
+    console.log(
+      [
+        `${r.contagens["linhas"]} linhas, ${r.contagens["linhas_com_problema"]} com problema de qualidade.`,
+        `Novos: ${r.contagens["novos"]}. Aviso de ano sem base: ${r.contagens["avisos_ano_sem_base"]}.`,
+        "Descartados por motivo:",
+        ...descartes,
+      ].join("\n"),
+    );
+  }
+  console.log(`${(total / 1000).toFixed(1)} s (${JSON.stringify(r.temposMs)}).`);
+  process.exitCode = CODIGOS_DE_SAIDA[r.situacao];
+} finally {
+  await conexao.fechar();
+}
