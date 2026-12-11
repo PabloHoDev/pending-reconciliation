@@ -3,6 +3,7 @@ import { criarBancoDeTeste } from "@orvalia/db/testing";
 import { criarSimulacao, gerarMundo, implantarCrp, type DiaSimulado } from "@orvalia/synth";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { simular, type ResultadoDaExecucao } from "./execucao.ts";
+import { VERSAO_REGRAS } from "./versao.ts";
 
 const TIMEOUT_MS = 240_000;
 
@@ -63,7 +64,7 @@ describe("simular, no primeiro dia depois da implantação (semente 42)", () => 
       situacao: "simulada",
       codigo_saida: 0,
       linhas_extrato: dia.gabarito.linhas,
-      versao_regras: "0.2.0",
+      versao_regras: VERSAO_REGRAS,
     });
     expect(e?.["extrato_sha256"]).toMatch(/^[0-9a-f]{64}$/);
     expect(Object.keys(e?.["tempos_ms"] as object)).toEqual(
