@@ -4,6 +4,15 @@ import { membrosEquipe, parceirosCarteira, protocolos, regioes } from "./schema/
 import { criarBancoDeTeste, TIMEOUT_BANCO_MS } from "./testing.ts";
 
 const PAPEIS = ["orv_synth", "orv_engine", "orv_web", "orv_readonly"] as const;
+
+/** A janela de 7 dias de negócio: as únicas tabelas em que o motor apaga (limpeza no fim de cada execução). */
+const JANELA_DE_7_DIAS = [
+  "audit.funil_linhas",
+  "raw.extrato_linhas",
+  "raw.extratos",
+  "staging.extrato",
+  "staging.problemas",
+];
 type Papel = (typeof PAPEIS)[number];
 
 /** Os únicos campos de `crp.protocolos` que a aplicação pode alterar (RN-09). */
@@ -212,8 +221,8 @@ describe("controle otimista", () => {
 });
 
 describe("orv_engine", () => {
-  it("lê e escreve em todas as tabelas de crp e audit", async () => {
-    for (const tabela of await tabelas("crp", "audit")) {
+  it("lê e escreve em todas as tabelas de crp, audit, raw e staging", async () => {
+    for (const tabela of await tabelas("crp", "audit", "raw", "staging")) {
       for (const privilegio of ["SELECT", "INSERT", "UPDATE"]) {
         expect(await pode("orv_engine", tabela, privilegio), `${privilegio} ${tabela}`).toBe(true);
       }
@@ -221,10 +230,20 @@ describe("orv_engine", () => {
   });
 
   it("não apaga nem trunca: protocolo não some, muda de destino", async () => {
-    for (const tabela of await tabelas("crp", "audit")) {
-      expect(await pode("orv_engine", tabela, "DELETE"), tabela).toBe(false);
+    for (const tabela of await tabelas("crp", "audit", "raw", "staging")) {
+      const apaga = JANELA_DE_7_DIAS.includes(tabela);
+      expect(await pode("orv_engine", tabela, "DELETE"), tabela).toBe(apaga);
       expect(await pode("orv_engine", tabela, "TRUNCATE"), tabela).toBe(false);
     }
+  });
+
+  it("só apaga a janela de 7 dias de raw, staging e audit.funil_linhas", async () => {
+    expect(await tabelas("raw", "staging")).toEqual(
+      JANELA_DE_7_DIAS.filter((t) => !t.startsWith("audit.")),
+    );
+    expect(await tabelas("audit")).toEqual(
+      expect.arrayContaining(["audit.funil", "audit.funil_linhas"]),
+    );
   });
 
   it("insere em tabela com identidade gerada", async () => {
@@ -242,6 +261,22 @@ describe("orv_engine", () => {
     );
     expect(r).toEqual({ erro: expect.stringMatching(/"fase" can only be updated to DEFAULT/) });
   });
+});
+
+describe("raw e staging", () => {
+  it.each(["orv_web", "orv_readonly", "orv_synth"] as const)(
+    "%s não alcança o extrato carregado: só o motor mexe em raw e staging",
+    async (papel) => {
+      for (const tabela of await tabelas("raw", "staging")) {
+        for (const privilegio of ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE"]) {
+          expect(await pode(papel, tabela, privilegio), `${privilegio} ${tabela}`).toBe(false);
+        }
+      }
+      expect(await comoPapel(papel, "select count(*) from raw.extratos")).toEqual({
+        erro: expect.stringMatching(/permission denied/),
+      });
+    },
+  );
 });
 
 describe("papéis sem acesso a crp e audit", () => {

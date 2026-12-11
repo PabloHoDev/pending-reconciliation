@@ -1,4 +1,4 @@
-import type { Area, Status } from "@orvalia/db";
+import { RESULTADOS_DO_FUNIL, type Area, type ResultadoDoFunil, type Status } from "@orvalia/db";
 import type { LinhaTipada } from "./extrato.ts";
 
 /**
@@ -18,25 +18,11 @@ export const AREAS_DO_FUNIL: ReadonlySet<Area> = new Set<Area>([
 export const STATUS_DO_FUNIL: ReadonlySet<Status> = new Set<Status>(["ABERTO", "RECUSADO"]);
 
 /**
- * O destino de cada linha, na ordem em que os filtros são aplicados: a linha recebe o primeiro motivo que a barra, e
- * `novo` é a que passa por todos. `protocolo_invalido` não está no gabarito do gerador (que nunca estraga o
- * protocolo), mas sem protocolo não dá para conferir os destinos (item 5), então a linha para ali.
+ * Os resultados vêm do domínio (`@orvalia/db`), porque são o enum de `audit.funil`. `protocolo_invalido` não está no
+ * gabarito do gerador (que nunca estraga o protocolo), mas sem protocolo não dá para conferir os destinos (item 5),
+ * então a linha para ali.
  */
-export const RESULTADOS_DO_FUNIL = [
-  "parceiro_fora_da_carteira",
-  "area_fora_do_funil",
-  "status_fora_do_funil",
-  "data_deposito_invalida",
-  "backlog",
-  "ano_sem_base",
-  "protocolo_invalido",
-  "ja_acompanhado",
-  "repetido",
-  "valor_ilegivel",
-  "novo",
-] as const;
-
-export type ResultadoDoFunil = (typeof RESULTADOS_DO_FUNIL)[number];
+export { RESULTADOS_DO_FUNIL, type ResultadoDoFunil };
 
 export interface ContextoDoFunil {
   /** Os nomes da carteira, já passados por `normalizarNome` (RN-01, item 1). */

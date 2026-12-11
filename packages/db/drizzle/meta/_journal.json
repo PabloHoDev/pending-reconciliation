@@ -22,6 +22,13 @@
       "when": 1796847143239,
       "tag": "0002_schema_erp",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796991406603,
+      "tag": "0003_schemas_raw_staging_funil",
+      "breakpoints": true
     }
   ]
 }

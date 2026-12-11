@@ -56,12 +56,12 @@ num `crp` vazio e recusa o resto.
 
 ## 2. `raw` e `staging` · o extrato do dia
 
-| Tabela               | Chave                             | Conteúdo                                                                                           |
-| -------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `raw.extratos`       | `extrato_id`                      | `dia_negocio`, nome do arquivo, `sha256`, `linhas`, `carregado_em`                                 |
-| `raw.extrato_linhas` | (`extrato_id`, `linha`)           | As 27 colunas como **texto**, sem nenhuma conversão                                                |
-| `staging.extrato`    | (`extrato_id`, `linha`)           | Colunas tipadas (`numeric(14,2)`, `date`, enums), `parceiro_normalizado` e `parceiro_id_resolvido` |
-| `staging.problemas`  | (`extrato_id`, `linha`, `codigo`) | Problemas de qualidade: data inválida, valor ilegível, área/status em branco, repetido             |
+| Tabela               | Chave                             | Conteúdo                                                                                                                     |
+| -------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `raw.extratos`       | `extrato_id`                      | `execucao_id` (um por execução), `dia_negocio`, nome do arquivo, `sha256`, `cabecalho`, `linhas`, `carregado_em`             |
+| `raw.extrato_linhas` | (`extrato_id`, `linha`)           | Os campos como **texto** (`text[]`, na ordem do cabeçalho), sem nenhuma conversão                                            |
+| `staging.extrato`    | (`extrato_id`, `linha`)           | Colunas tipadas (`numeric(14,2)`, `date`, enums) e `parceiro_normalizado`; `parceiro_id_resolvido` chega com o matching (#6) |
+| `staging.problemas`  | (`extrato_id`, `linha`, `codigo`) | Problemas de qualidade (enum `staging.problema`): data inválida, valor ilegível, área/status em branco, repetido             |
 
 Os contratos de esquema (Zod, em `packages/engine/src/contrato.ts`) validam cada linha de `raw` para `staging`. Uma
 linha com problema **não some**: ela segue com o problema anotado e o campo ruim nulo, e o funil decide o que fazer.
@@ -138,8 +138,8 @@ erDiagram
 | Tabela                | Conteúdo                                                                                                                                                                                                                  |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `audit.execucoes`     | `run_id`, `dia_negocio`, `modo` (`simulacao` / `gravacao`), início, fim, situação, código de saída, `sha256` do extrato, versões do motor e das regras, contagens (`jsonb`), tempo por etapa (`jsonb`), score de anomalia |
-| `audit.funil`         | Por execução e regra: quantas entraram, quantas saíram e por quê (RN-01)                                                                                                                                                  |
-| `audit.funil_linhas`  | O motivo **por linha** dos descartados, só dos últimos 7 dias de negócio                                                                                                                                                  |
+| `audit.funil`         | Por execução e resultado do funil (enum `audit.resultado_funil`): quantas linhas terminaram em cada um (RN-01)                                                                                                            |
+| `audit.funil_linhas`  | O resultado **de cada linha**, inclusive `novo`, só dos últimos 7 dias de negócio                                                                                                                                         |
 | `audit.avisos`        | Avisos da execução (nome parecido, reaberto, repetido, ano sem base…)                                                                                                                                                     |
 | `audit.quebras_regra` | Protocolos com campo obrigatório em branco (RN-08)                                                                                                                                                                        |
 | `audit.alteracoes`    | `run_id` ou usuário, protocolo, campo, antes, depois, `origem` (`motor` / `usuario`), quando                                                                                                                              |
@@ -165,11 +165,13 @@ garante a segunda camada: mesmo com um bug na aplicação, o papel `orv_web` nã
 - Os quatro são papéis de grupo, **sem login**. O usuário que conecta, um por aplicação e com senha fora do Git, é
   criado no deploy (Etapa 7) e só recebe a participação no grupo (`GRANT orv_web TO …`).
 - Não há `ALTER DEFAULT PRIVILEGES`: **cada migration que cria tabela ou schema concede, ali mesmo**, o que cada
-  papel pode fazer nela. Por isso a tabela acima mostra o destino; hoje valem só as permissões sobre `crp` e
-  `audit`, e as do `orv_synth` sobre `erp` (lê, escreve e apaga). `raw`/`staging` (Etapa 2), `audit.alteracoes`
-  (Etapa 4) e `analytics` (Etapa 5) trazem as suas quando forem criados; até lá `orv_readonly` não alcança nada.
+  papel pode fazer nela. Por isso a tabela acima mostra o destino; hoje valem as permissões sobre `crp`,
+  `audit`, `raw` e `staging` (migration `0003`), e as do `orv_synth` sobre `erp` (lê, escreve e apaga).
+  `audit.alteracoes` (Etapa 4) e `analytics` (Etapa 5) trazem as suas quando forem criados; até lá `orv_readonly`
+  não alcança nada. `raw` e `staging` são só do motor: nem a aplicação lê.
 - `orv_engine` tem `SELECT`, `INSERT` e `UPDATE`, sem `DELETE` nem `TRUNCATE`: protocolo não some, muda de destino.
-  A limpeza dos últimos 7 dias de `raw`, `staging` e `audit.funil_linhas` ganha `DELETE` só nessas tabelas.
+  A limpeza dos últimos 7 dias tem `DELETE` só em `raw`, `staging` e `audit.funil_linhas`; apagar o extrato leva
+  junto, em cascata, as linhas, o staging e os problemas dele.
 - `packages/db/src/papeis.test.ts` roda no PGlite com `SET ROLE` e confere tudo isso, inclusive que **toda** tabela
   de `crp` e `audit` tem permissão para o motor e para a aplicação, e que o `UPDATE` do `orv_web` vale exatamente
   para as seis colunas das equipes. O PGlite suporta papéis, permissão por coluna e gatilhos como o Postgres.

@@ -1,8 +1,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ConexaoPGlite } from "./client.ts";
+import { PROBLEMAS, RESULTADOS_DO_FUNIL } from "./schema/dominio.ts";
 import {
   execucoes,
+  extratoLinhas,
+  extratos,
+  extratoStaging,
+  funil,
+  funilLinhas,
   membrosEquipe,
+  problemas,
   parceirosCarteira,
   protocolos,
   regioes,
@@ -71,15 +78,30 @@ afterAll(() => conexao?.fechar());
 
 beforeEach(async () => {
   await conexao.db.delete(protocolos);
+  // As filhas antes de audit.execucoes; staging e as linhas do raw saem em cascata com o extrato.
+  await conexao.db.delete(extratos);
+  await conexao.db.delete(funil);
+  await conexao.db.delete(funilLinhas);
   await conexao.db.delete(execucoes);
 });
 
 describe("migrations", () => {
-  it("criam os schemas crp, audit e erp", async () => {
+  it("criam os schemas crp, audit, erp, raw e staging", async () => {
     const { rows } = await conexao.client.query<{ nspname: string }>(
-      "select nspname from pg_namespace where nspname in ('crp', 'audit', 'erp') order by 1",
+      "select nspname from pg_namespace where nspname in ('crp', 'audit', 'erp', 'raw', 'staging') order by 1",
     );
-    expect(rows.map((r) => r.nspname)).toEqual(["audit", "crp", "erp"]);
+    expect(rows.map((r) => r.nspname)).toEqual(["audit", "crp", "erp", "raw", "staging"]);
+  });
+
+  it("os enums do banco têm os códigos do domínio, na mesma ordem", async () => {
+    const valores = async (tipo: string) =>
+      (
+        await conexao.client.query<{ v: string }>(
+          "select unnest(enum_range(null::" + tipo + "))::text as v",
+        )
+      ).rows.map((r) => r.v);
+    expect(await valores("staging.problema")).toEqual([...PROBLEMAS]);
+    expect(await valores("audit.resultado_funil")).toEqual([...RESULTADOS_DO_FUNIL]);
   });
 });
 
@@ -209,5 +231,99 @@ describe("audit.execucoes", () => {
       conexao.db.insert(execucoes).values({ ...execucao, modo: "simulacao", extratoSha256: "abc" }),
     );
     expect(erro).toMatch(/execucoes_sha256_formato/);
+  });
+});
+
+describe("raw, staging e audit.funil", () => {
+  const SHA = "a".repeat(64);
+
+  async function carregar() {
+    const [execucao] = await conexao.db
+      .insert(execucoes)
+      .values({
+        diaNegocio: "2026-02-05",
+        modo: "simulacao",
+        versaoMotor: "0.0.0",
+        versaoRegras: "0.0.0",
+      })
+      .returning({ id: execucoes.id });
+    const [extrato] = await conexao.db
+      .insert(extratos)
+      .values({
+        execucaoId: execucao!.id,
+        diaNegocio: "2026-02-05",
+        arquivo: "EXR_20260205.csv",
+        sha256: SHA,
+        cabecalho: ["PROTOCOLO", "VALOR"],
+        linhas: 1,
+      })
+      .returning({ id: extratos.id });
+    await conexao.db
+      .insert(extratoLinhas)
+      .values({ extratoId: extrato!.id, linha: 1, campos: ["RP-2026-0000001", "12,3"] });
+    await conexao.db
+      .insert(extratoStaging)
+      .values({ extratoId: extrato!.id, linha: 1, protocolo: "RP-2026-0000001", valor: null });
+    await conexao.db
+      .insert(problemas)
+      .values({ extratoId: extrato!.id, linha: 1, codigo: "valor_ilegivel" });
+    return { execucaoId: execucao!.id, extratoId: extrato!.id };
+  }
+
+  const contar = async (tabela: string) =>
+    (await conexao.client.query<{ n: number }>(`select count(*)::int as n from ${tabela}`)).rows[0]
+      ?.n;
+
+  it("RN-08: o campo ilegível fica nulo no staging e o problema fica ao lado", async () => {
+    await carregar();
+    const { rows } = await conexao.client.query(
+      `select e.protocolo, e.valor, p.codigo from staging.extrato e
+       join staging.problemas p using (extrato_id, linha)`,
+    );
+    expect(rows).toEqual([{ protocolo: "RP-2026-0000001", valor: null, codigo: "valor_ilegivel" }]);
+  });
+
+  it("a limpeza dos 7 dias apaga o extrato e leva junto as linhas, o staging e os problemas", async () => {
+    await carregar();
+    await conexao.db.delete(extratos);
+    for (const tabela of ["raw.extrato_linhas", "staging.extrato", "staging.problemas"]) {
+      expect(await contar(tabela), tabela).toBe(0);
+    }
+  });
+
+  it("um extrato por execução e só SHA-256 em hexadecimal minúsculo", async () => {
+    const { execucaoId } = await carregar();
+    const base = {
+      execucaoId,
+      diaNegocio: "2026-02-05",
+      arquivo: "EXR_20260205.csv",
+      cabecalho: [],
+      linhas: 0,
+    };
+    expect(await erroDe(conexao.db.insert(extratos).values({ ...base, sha256: SHA }))).toMatch(
+      /extratos_execucao_id_unique/,
+    );
+    expect(await erroDe(conexao.db.insert(extratos).values({ ...base, sha256: "ABC" }))).toMatch(
+      /extratos_sha256_formato/,
+    );
+  });
+
+  it("RN-01: o funil guarda uma contagem por resultado e o resultado de cada linha", async () => {
+    const { execucaoId } = await carregar();
+    await conexao.db.insert(funil).values([
+      { execucaoId, resultado: "novo", linhas: 1 },
+      { execucaoId, resultado: "backlog", linhas: 0 },
+    ]);
+    await conexao.db
+      .insert(funilLinhas)
+      .values({ execucaoId, linha: 1, protocolo: "RP-2026-0000001", resultado: "novo" });
+    expect(
+      await erroDe(conexao.db.insert(funil).values({ execucaoId, resultado: "novo", linhas: 2 })),
+    ).toMatch(/funil_execucao_id_resultado_pk/);
+    expect(
+      await erroDe(
+        conexao.db.insert(funil).values({ execucaoId, resultado: "repetido", linhas: -1 }),
+      ),
+    ).toMatch(/funil_linhas_nao_negativas/);
   });
 });
