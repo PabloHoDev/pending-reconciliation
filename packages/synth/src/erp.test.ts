@@ -53,7 +53,7 @@ describe("reprodutibilidade", () => {
 
   it("o ERP da semente 42 não muda sem querer", () => {
     // Mudou o gerador de propósito? Confira o novo ERP e atualize este hash no mesmo commit.
-    expect(hashDe(erp)).toBe("1eca06755d5851c4f8677c466848fbe0635f3295d855bde52bf554b7c81bb0bc");
+    expect(hashDe(erp)).toBe("0a380e764f8b49ad66ba1b7cd14aa586b3b2f6d19b8af432221a14c917746b3c");
   });
 
   it("começa no dia útil anterior ao pedido e anda só em dias úteis", () => {

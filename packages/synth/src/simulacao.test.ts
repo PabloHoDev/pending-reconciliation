@@ -43,14 +43,18 @@ describe("reprodutibilidade", () => {
     TIMEOUT_MS,
   );
 
-  it("os extratos da semente 42 não mudam sem querer", () => {
-    // Mudou o gerador de propósito? Confira os novos extratos e atualize este hash no mesmo commit.
-    const todos = createHash("sha256");
-    for (const d of dias) todos.update(resumo(d));
-    expect(todos.digest("hex")).toBe(
-      "cbf532c396744436a7aa47e0fab75c684565e33726e921a740ff37f2c5de36cd",
-    );
-  });
+  it(
+    "os extratos da semente 42 não mudam sem querer",
+    () => {
+      // Mudou o gerador de propósito? Confira os novos extratos e atualize este hash no mesmo commit.
+      const todos = createHash("sha256");
+      for (const d of dias) todos.update(resumo(d));
+      expect(todos.digest("hex")).toBe(
+        "3c88933a3d73d66dd33a951ac0d5386f3097700344f22613591d8e348b4a42d4",
+      );
+    },
+    TIMEOUT_MS,
+  );
 });
 
 describe("o arquivo", () => {

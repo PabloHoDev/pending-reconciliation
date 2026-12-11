@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { gerarMundo, PARAMETROS_MUNDO, REGIOES } from "./mundo.ts";
-import { chaveDeNome } from "./nomes.ts";
+import { chaveDeNome, distanciaDeEdicao } from "./nomes.ts";
 
 const mundo = gerarMundo(42);
 const hashDe = (valor: unknown) => createHash("sha256").update(JSON.stringify(valor)).digest("hex");
@@ -17,7 +17,7 @@ describe("reprodutibilidade", () => {
 
   it("o mundo da semente 42 não muda sem querer", () => {
     // Mudou o gerador de propósito? Confira o novo mundo e atualize este hash no mesmo commit.
-    expect(hashDe(mundo)).toBe("bf7b9ca5c847a38803e34fdbeb3bd3d86c74befefcb3fc45cf1eb1ba6ad77819");
+    expect(hashDe(mundo)).toBe("c1f42d78b3b903e5ad6dcdf9db293d9740ecf3608d0a072a43864a01ba56652a");
   });
 });
 
@@ -92,7 +92,7 @@ describe("parceiros", () => {
     }
   });
 
-  it("RN-11: dois de fora têm nome a uma letra de um da carteira; a CRP conhece só um deles", () => {
+  it("RN-11: dois de fora têm nome a uma edição de um da carteira; a CRP conhece só um deles", () => {
     const parecidos = mundo.fora.filter((p) => p.parecidoCom !== null);
     expect(parecidos).toHaveLength(2);
     expect(parecidos.filter((p) => p.conhecidoPelaCrp)).toHaveLength(1);
@@ -102,13 +102,26 @@ describe("parceiros", () => {
     expect(alvos.size).toBe(2);
     for (const p of parecidos) {
       const original = mundo.carteira.find((c) => c.codigo === p.parecidoCom)!;
-      expect(letrasDiferentes(p.nome, original.nome)).toBe(1);
+      expect(distanciaDeEdicao(chaveDeNome(p.nome), chaveDeNome(original.nome))).toBe(1);
+    }
+  });
+
+  it("RN-11: nenhum outro parceiro de fora fica a uma edição da carteira, em nenhuma semente", () => {
+    for (const semente of [42, 7]) {
+      const m = gerarMundo(semente);
+      const chaves = m.carteira.map((c) => chaveDeNome(c.nome));
+      const pertoDaCarteira = m.fora.filter((f) => {
+        const chave = chaveDeNome(f.nome);
+        return chaves.some(
+          (c) => Math.abs(c.length - chave.length) <= 1 && distanciaDeEdicao(chave, c) <= 1,
+        );
+      });
+      expect(pertoDaCarteira.map((f) => f.codigo).sort()).toEqual(
+        m.fora
+          .filter((f) => f.parecidoCom !== null)
+          .map((f) => f.codigo)
+          .sort(),
+      );
     }
   });
 });
-
-/** Quantas posições diferem entre dois nomes do mesmo tamanho. */
-function letrasDiferentes(a: string, b: string): number {
-  expect(a).toHaveLength(b.length);
-  return [...a].filter((c, i) => c !== b[i]).length;
-}
