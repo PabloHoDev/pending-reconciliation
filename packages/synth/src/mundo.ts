@@ -1,7 +1,14 @@
 import type { Equipe } from "@orvalia/db";
 import { criarAleatorio, type Aleatorio } from "./aleatorio.ts";
 import { existe } from "./existe.ts";
-import { chaveDeNome, nomeDeCidade, nomeDeParceiro, nomeDePessoa, nomeParecido } from "./nomes.ts";
+import {
+  chaveDeNome,
+  distanciaDeEdicao,
+  nomeDeCidade,
+  nomeDeParceiro,
+  nomeDePessoa,
+  nomeParecido,
+} from "./nomes.ts";
 
 /** Calibração do mundo (docs/negocio-orvalia.md, seção 6). */
 export const PARAMETROS_MUNDO = {
@@ -92,11 +99,22 @@ export function gerarMundo(semente: number): Mundo {
   const equipe = gerarEquipe(raiz.derivar("equipe"));
   const carteiraRascunho = gerarCarteira(raiz.derivar("carteira"), regioes, equipe, nomesUsados);
   const parecidos = gerarParecidos(raiz.derivar("parecidos"), carteiraRascunho, nomesUsados);
+  // RN-11: só os parecidos sorteados acima ficam a uma edição da carteira. Um parecido por acaso seria um aviso que
+  // o gabarito não conhece, e o motor seria punido por acertar.
+  const chavesDaCarteira = carteiraRascunho.map((p) => chaveDeNome(p.nome));
+  const longeDaCarteira = (nome: string) => {
+    const chave = chaveDeNome(nome);
+    // Tamanhos a mais de uma letra de distância já estão a mais de uma edição.
+    return chavesDaCarteira.every(
+      (c) => Math.abs(c.length - chave.length) > 1 || distanciaDeEdicao(chave, c) > 1,
+    );
+  };
   const outros = gerarNomesUnicos(
     raiz.derivar("fora"),
     PARAMETROS_MUNDO.parceirosFora - parecidos.length,
     nomeDeParceiro,
     nomesUsados,
+    longeDaCarteira,
   ).map((nome): ForaRascunho => ({ nome, parecidoComNome: null, conhecidoPelaCrp: false }));
   const foraRascunho = [...parecidos, ...outros];
 
@@ -199,8 +217,8 @@ function gerarCarteira(
 }
 
 /**
- * RN-11: dois parceiros de fora com nome muito parecido com um da carteira. A CRP já conhece o
- * primeiro (sem aviso); o segundo, não (o aviso deve aparecer).
+ * RN-11: dois parceiros de fora com nome muito parecido com um da carteira (um erro de digitação, `nomeParecido`).
+ * A CRP já conhece o primeiro (sem aviso); o segundo, não (o aviso deve aparecer).
  */
 function gerarParecidos(
   a: Aleatorio,
@@ -229,12 +247,16 @@ function gerarNomeUnico(a: Aleatorio, gerar: (a: Aleatorio) => string, usados: S
   return existe(gerarNomesUnicos(a, 1, gerar, usados)[0], "nome sorteado");
 }
 
-/** Sorteia `quantos` nomes cuja chave ainda não foi usada no mundo, e marca as chaves como usadas. */
+/**
+ * Sorteia `quantos` nomes cuja chave ainda não foi usada no mundo e que passam em `aceitar`, e marca as chaves como
+ * usadas.
+ */
 function gerarNomesUnicos(
   a: Aleatorio,
   quantos: number,
   gerar: (a: Aleatorio) => string,
   usados: Set<string>,
+  aceitar: (nome: string) => boolean = () => true,
 ): string[] {
   const nomes: string[] = [];
   let tentativas = 0;
@@ -244,7 +266,7 @@ function gerarNomesUnicos(
     }
     const nome = gerar(a);
     const chave = chaveDeNome(nome);
-    if (!usados.has(chave)) {
+    if (!usados.has(chave) && aceitar(nome)) {
       usados.add(chave);
       nomes.push(nome);
     }

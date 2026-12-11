@@ -55,7 +55,9 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
 - **Extrato com defeitos de propósito e gabarito.** O CSV diário traz linhas repetidas, datas e valores ilegíveis,
   campos em branco, um extrato filtrado e um velho por mês. O gabarito diz o que o motor deve fazer com cada linha,
   calculado pelo parceiro verdadeiro, que o arquivo não traz, e sem importar o motor
-  ([gabarito.ts](packages/synth/src/gabarito.ts)).
+  ([gabarito.ts](packages/synth/src/gabarito.ts)). Os nomes parecidos da RN-11 são erros de digitação plantados
+  (letra trocada, a mais, a menos ou invertida), e nenhum outro parceiro de fora fica a uma edição da carteira: o
+  gabarito conhece todos os avisos que existem ([nomes.ts](packages/synth/src/nomes.ts)).
 - **Qualidade de dados medida contra o gabarito.** O contrato Zod de cada linha do extrato converte o texto do ERP
   em tipos e aponta os problemas; o teste confere que o motor acha exatamente os defeitos que o gerador pôs, na linha
   certa, e nenhum outro ([extrato.test.ts](packages/engine/src/extrato.test.ts)).
