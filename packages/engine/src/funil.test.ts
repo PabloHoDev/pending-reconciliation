@@ -16,6 +16,7 @@ const CONTEXTO: ContextoDoFunil = {
   carteira: new Set(["TRANSLUZ CARGAS LTDA"]),
   anoDaBase: 2026,
   conhecidos: new Set(["RP-2026-0000900"]),
+  foraConhecidos: new Set(["TRANSLUZ CARGAS ME"]),
 };
 
 const tipada = (extra: Partial<LinhaTipada> = {}): LinhaTipada => ({
@@ -134,6 +135,60 @@ describe("aplicarFunil", () => {
     });
   });
 
+  describe("RN-11: parceiro parecido", () => {
+    const avisosDe = (...nomes: (string | null)[]) =>
+      aplicarFunil(
+        nomes.map((nome, i) =>
+          tipada({
+            linha: i + 1,
+            protocolo: `RP-2026-000010${i}`,
+            parceiro: nome,
+            parceiroNormalizado: nome === null ? null : normalizarNome(nome),
+          }),
+        ),
+        CONTEXTO,
+      ).avisos.parceiroParecido;
+
+    it("RN-11: nome a uma letra da carteira não entra e vira aviso, com o nome como veio", () => {
+      const funil = aplicarFunil(
+        [tipada({ parceiro: "Transluz Carga Ltda", parceiroNormalizado: "TRANSLUZ CARGA LTDA" })],
+        CONTEXTO,
+      );
+      expect(funil.linhas[0]?.resultado).toBe("parceiro_fora_da_carteira");
+      expect(funil.avisos.parceiroParecido).toEqual([
+        {
+          linha: 1,
+          protocolo: "RP-2026-0000001",
+          parceiro: "Transluz Carga Ltda",
+          parecidoCom: "TRANSLUZ CARGAS LTDA",
+          similaridade: 1 - 1 / 20,
+        },
+      ]);
+    });
+
+    it("RN-11: letras invertidas contam como um erro só", () => {
+      expect(avisosDe("TRANLSUZ CARGAS LTDA").map((a) => a.parecidoCom)).toEqual([
+        "TRANSLUZ CARGAS LTDA",
+      ]);
+    });
+
+    it("RN-11: parceiro de fora já conhecido da CRP não gera aviso", () => {
+      expect(avisosDe("TRANSLUZ CARGAS ME")).toEqual([]);
+    });
+
+    it("RN-11: nome da carteira, nome distante e nome em branco não geram aviso", () => {
+      expect(
+        avisosDe("Transluz Cargas Ltda.", "GRAVIA FRETES ME", "TRANSLUZ FRETES LTDA", null),
+      ).toEqual([]);
+    });
+
+    it("RN-11: avisa todas as linhas do nome, inclusive a do protocolo repetido", () => {
+      expect(avisosDe("TRANSLUS CARGAS LTDA", "TRANSLUS CARGAS LTDA").map((a) => a.linha)).toEqual([
+        1, 2,
+      ]);
+    });
+  });
+
   it("RN-01 item 6: se a primeira ocorrência não entrou, a cópia é julgada pelos mesmos filtros", () => {
     const funil = aplicarFunil(
       [tipada({ linha: 1, valorCentavos: null }), tipada({ linha: 2 })],
@@ -161,6 +216,9 @@ describe("contra o gabarito do gerador (semente 42)", () => {
       carteira: new Set(mundo.carteira.map((p) => normalizarNome(p.nome))),
       anoDaBase: 2026,
       conhecidos,
+      foraConhecidos: new Set(
+        mundo.fora.filter((p) => p.conhecidoPelaCrp).map((p) => normalizarNome(p.nome)),
+      ),
     };
     for (let i = 0; i < DIAS; i++) {
       const simulado = sim.avancar();
@@ -199,6 +257,18 @@ describe("contra o gabarito do gerador (semente 42)", () => {
     for (const { simulado, funil } of aceitos()) {
       expect(funil.avisos.anoSemBase, simulado.dia).toEqual(simulado.gabarito.avisos.anoSemBase);
     }
+  });
+
+  it("RN-11: avisa exatamente as linhas de parceiro parecido do gabarito, com o nome como veio", () => {
+    let avisos = 0;
+    for (const { simulado, funil } of aceitos()) {
+      expect(
+        funil.avisos.parceiroParecido.map(({ protocolo, parceiro }) => ({ protocolo, parceiro })),
+        simulado.dia,
+      ).toEqual(simulado.gabarito.avisos.parceiroParecido);
+      avisos += funil.avisos.parceiroParecido.length;
+    }
+    expect(avisos).toBeGreaterThan(0);
   });
 
   it("RN-01: o período testado passa por todos os motivos de descarte", () => {

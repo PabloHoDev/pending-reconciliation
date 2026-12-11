@@ -251,6 +251,9 @@ async function executar(
     carteira: new Set(carteira.map((c) => c.nome)),
     anoDaBase: ANO_DA_BASE,
     conhecidos: new Set(conhecidos.map((c) => c.protocolo)),
+    // RN-11: os parceiros de fora conhecidos chegam com `crp.parceiros_fora` (Etapa 3, parte 2). Até lá, todo nome
+    // parecido gera aviso.
+    foraConhecidos: new Set(),
   });
   relogio.etapa("funil");
   await tx
@@ -264,6 +267,7 @@ async function executar(
   );
   contagens["novos"] = resultado.novos.length;
   contagens["avisos_ano_sem_base"] = resultado.avisos.anoSemBase.length;
+  contagens["avisos_parceiro_parecido"] = resultado.avisos.parceiroParecido.length;
   relogio.etapa("gravacao");
 
   return terminar("simulada", null, resultado);

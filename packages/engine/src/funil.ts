@@ -1,5 +1,6 @@
 import { RESULTADOS_DO_FUNIL, type Area, type ResultadoDoFunil, type Status } from "@orvalia/db";
 import type { LinhaTipada } from "./extrato.ts";
+import { criarBuscaDeParecidos } from "./parecidos.ts";
 
 /**
  * O funil de protocolo novo (RN-01) sobre as linhas já tipadas pelo contrato. É puro: recebe o extrato lido e o que
@@ -31,6 +32,19 @@ export interface ContextoDoFunil {
   anoDaBase: number;
   /** Protocolos que já estão em algum destino: acompanhamento, arquivo ou devoluções (RN-01, item 5). */
   conhecidos: ReadonlySet<string>;
+  /** RN-11: parceiros de fora que a CRP já conhece, normalizados. O nome deles não gera aviso de parecido. */
+  foraConhecidos: ReadonlySet<string>;
+}
+
+/** RN-11: uma linha de parceiro de fora com nome muito parecido com um da carteira. */
+export interface AvisoDeParecido {
+  linha: number;
+  protocolo: string | null;
+  /** O nome como veio no extrato. */
+  parceiro: string;
+  /** O nome da carteira mais parecido, normalizado. */
+  parecidoCom: string;
+  similaridade: number;
 }
 
 export interface LinhaNoFunil {
@@ -49,6 +63,8 @@ export interface Funil {
   avisos: {
     /** RN-01, item 4: protocolos da carteira com depósito num ano que ainda não tem base. */
     anoSemBase: string[];
+    /** RN-11: linhas barradas no item 1 cujo nome é muito parecido com um da carteira. */
+    parceiroParecido: AvisoDeParecido[];
   };
 }
 
@@ -91,6 +107,8 @@ export function aplicarFunil(linhas: readonly LinhaTipada[], contexto: ContextoD
   const novos: LinhaTipada[] = [];
   const jaNovos = new Set<string>();
   const anoSemBase: string[] = [];
+  const parceiroParecido: AvisoDeParecido[] = [];
+  const buscarParecido = criarBuscaDeParecidos(contexto.carteira, contexto.foraConhecidos);
 
   const resultado = linhas.map((linha): LinhaNoFunil => {
     const r = classificarLinha(linha, contexto, jaNovos);
@@ -100,8 +118,24 @@ export function aplicarFunil(linhas: readonly LinhaTipada[], contexto: ContextoD
       jaNovos.add(linha.protocolo);
     }
     if (r === "ano_sem_base" && linha.protocolo !== null) anoSemBase.push(linha.protocolo);
+    // RN-01 item 1 e RN-11: o nome parecido não entra, mas vira aviso.
+    if (
+      r === "parceiro_fora_da_carteira" &&
+      linha.parceiro !== null &&
+      linha.parceiroNormalizado !== null
+    ) {
+      const parecido = buscarParecido(linha.parceiroNormalizado);
+      if (parecido !== null) {
+        parceiroParecido.push({
+          linha: linha.linha,
+          protocolo: linha.protocolo,
+          parceiro: linha.parceiro,
+          ...parecido,
+        });
+      }
+    }
     return { linha: linha.linha, protocolo: linha.protocolo, resultado: r };
   });
 
-  return { linhas: resultado, contagem, novos, avisos: { anoSemBase } };
+  return { linhas: resultado, contagem, novos, avisos: { anoSemBase, parceiroParecido } };
 }
