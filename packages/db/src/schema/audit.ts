@@ -6,17 +6,19 @@ import {
   integer,
   jsonb,
   pgSchema,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { MODOS_EXECUCAO, SITUACOES_EXECUCAO } from "./dominio.ts";
+import { MODOS_EXECUCAO, RESULTADOS_DO_FUNIL, SITUACOES_EXECUCAO } from "./dominio.ts";
 
 export const audit = pgSchema("audit");
 
 export const modoExecucaoEnum = audit.enum("modo_execucao", MODOS_EXECUCAO);
 export const situacaoExecucaoEnum = audit.enum("situacao_execucao", SITUACOES_EXECUCAO);
+export const resultadoFunilEnum = audit.enum("resultado_funil", RESULTADOS_DO_FUNIL);
 
 export const execucoes = audit.table(
   "execucoes",
@@ -52,5 +54,41 @@ export const execucoes = audit.table(
       "execucoes_termino_apos_inicio",
       sql`${t.terminadaEm} is null or ${t.terminadaEm} >= ${t.iniciadaEm}`,
     ),
+  ],
+);
+
+/** RN-01: quantas linhas de cada execução terminaram em cada resultado do funil. Fica para sempre. */
+export const funil = audit.table(
+  "funil",
+  {
+    execucaoId: uuid("execucao_id")
+      .notNull()
+      .references(() => execucoes.id),
+    resultado: resultadoFunilEnum("resultado").notNull(),
+    linhas: integer("linhas").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.execucaoId, t.resultado] }),
+    check("funil_linhas_nao_negativas", sql`${t.linhas} >= 0`),
+  ],
+);
+
+/**
+ * RN-01: o resultado de cada linha do extrato, inclusive `novo`. Fica só nos últimos 7 dias de negócio, como o
+ * `raw` e o `staging`; o resumo de sempre é `audit.funil`.
+ */
+export const funilLinhas = audit.table(
+  "funil_linhas",
+  {
+    execucaoId: uuid("execucao_id")
+      .notNull()
+      .references(() => execucoes.id),
+    linha: integer("linha").notNull(),
+    protocolo: text("protocolo"),
+    resultado: resultadoFunilEnum("resultado").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.execucaoId, t.linha] }),
+    index("funil_linhas_protocolo_idx").on(t.protocolo),
   ],
 );
