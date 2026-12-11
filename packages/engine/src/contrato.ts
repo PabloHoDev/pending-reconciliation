@@ -1,4 +1,4 @@
-import { AREAS, STATUS, type Area, type Status } from "@orvalia/db";
+import { AREAS, PROBLEMAS, STATUS, type Area, type Problema, type Status } from "@orvalia/db";
 import { z } from "zod";
 
 /**
@@ -8,21 +8,7 @@ import { z } from "zod";
  * seção 2). Quem decide o que fazer com ela é o funil.
  */
 
-export const PROBLEMAS = [
-  "protocolo_invalido",
-  "parceiro_em_branco",
-  "area_em_branco",
-  "area_desconhecida",
-  "status_em_branco",
-  "status_desconhecido",
-  "valor_ilegivel",
-  "valor_nao_positivo",
-  "data_deposito_invalida",
-  "data_entrada_invalida",
-  "repetido",
-] as const;
-
-export type Problema = (typeof PROBLEMAS)[number];
+export { PROBLEMAS, type Problema };
 
 /** Só a primeira falha de cada campo interessa: ela vira o código do problema. */
 function falhar(ctx: z.RefinementCtx, problema: Problema): typeof z.NEVER {

@@ -62,3 +62,42 @@ export const AREAS_RELACIONAMENTO = [
   "RELACIONAMENTO_PARCEIRO",
   "APOIO_RELACIONAMENTO",
 ] as const satisfies readonly Area[];
+
+/**
+ * Problemas de qualidade de uma linha do extrato (raw → staging, RN-08). O contrato do motor aponta; o código vai
+ * para `staging.problemas`.
+ */
+export const PROBLEMAS = [
+  "protocolo_invalido",
+  "parceiro_em_branco",
+  "area_em_branco",
+  "area_desconhecida",
+  "status_em_branco",
+  "status_desconhecido",
+  "valor_ilegivel",
+  "valor_nao_positivo",
+  "data_deposito_invalida",
+  "data_entrada_invalida",
+  "repetido",
+] as const;
+export type Problema = (typeof PROBLEMAS)[number];
+
+/**
+ * O destino de cada linha no funil de protocolo novo (RN-01), na ordem em que os filtros são aplicados: a linha
+ * recebe o primeiro motivo que a barra, e `novo` é a que passa por todos. Vai para `audit.funil` e
+ * `audit.funil_linhas`.
+ */
+export const RESULTADOS_DO_FUNIL = [
+  "parceiro_fora_da_carteira",
+  "area_fora_do_funil",
+  "status_fora_do_funil",
+  "data_deposito_invalida",
+  "backlog",
+  "ano_sem_base",
+  "protocolo_invalido",
+  "ja_acompanhado",
+  "repetido",
+  "valor_ilegivel",
+  "novo",
+] as const;
+export type ResultadoDoFunil = (typeof RESULTADOS_DO_FUNIL)[number];
