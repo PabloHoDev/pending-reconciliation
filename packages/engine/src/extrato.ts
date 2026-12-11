@@ -52,13 +52,21 @@ export class ExtratoInvalido extends Error {
  * errado de campos, mais de um dia de negócio) param a leitura. Falhas de uma linha viram problemas dela.
  */
 export function lerExtrato(texto: string): ExtratoLido {
-  let registros: string[][];
+  return tiparExtrato(lerRegistros(texto));
+}
+
+/** Só o CSV: cabeçalho e campos como texto, o que vai para o `raw`. Um CSV quebrado vira `ExtratoInvalido`. */
+export function lerRegistros(texto: string): string[][] {
   try {
-    registros = lerCsv(texto);
+    return lerCsv(texto);
   } catch (e) {
     if (e instanceof CsvInvalido) throw new ExtratoInvalido(e.message);
     throw e;
   }
+}
+
+/** Aplica o contrato aos registros já lidos do CSV (raw → staging). */
+export function tiparExtrato(registros: readonly (readonly string[])[]): ExtratoLido {
   const [cabecalho, ...dados] = registros;
   if (!cabecalho || dados.length === 0) throw new ExtratoInvalido("Extrato vazio");
 
