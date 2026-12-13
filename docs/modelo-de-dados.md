@@ -45,7 +45,7 @@ O ERP é a outra ponta do processo, e simulá-lo é o que faz o sistema "rodar d
 `npm run synth -- --start 2026-01-05 --days 60 --seed 42` gera o mundo, simula o período (cadeia de Markov de
 área e status por repasse, novos repasses com sazonalidade) e **exporta o EXR** de cada dia: um CSV com `;`, valores
 e datas no formato brasileiro. Os extratos e os gabaritos vão para `data/raw/synth/` (fora do Git) e o estado final do
-ERP vai para o schema `erp`. O motor **só conhece o CSV**, nunca lê `erp.*` diretamente, como numa integração real:
+ERP vai para o schema `erp`, gravado como `orv_synth`. O motor **só conhece o CSV**, nunca lê `erp.*` diretamente, como numa integração real:
 o papel dele nem tem permissão para isso. Avançar um dia a partir do estado gravado, que é o que o agendamento diário
 faz, chega com o deploy (Etapa 7).
 

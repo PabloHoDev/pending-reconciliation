@@ -1,11 +1,15 @@
 import { schema } from "@orvalia/db";
 import type { ConexaoPGlite } from "@orvalia/db/client";
+import { sql } from "drizzle-orm";
 import type { DefeitoDoDia } from "./defeitos.ts";
 import type { Erp } from "./erp.ts";
 import type { Gabarito } from "./gabarito.ts";
 import type { Mundo } from "./mundo.ts";
 
 type Banco = ConexaoPGlite["db"];
+
+/** O papel que grava o ERP simulado: lê, escreve e apaga em `erp.*` e não alcança mais nada (menor privilégio). */
+export const PAPEL_DO_SYNTH = "orv_synth";
 
 /** Linhas por `INSERT`: 4 mil repasses × 12 colunas fica longe do limite de 65 mil parâmetros do Postgres. */
 const LOTE = 4000;
@@ -26,11 +30,13 @@ export function centavosParaNumeric(centavos: number): string {
 
 /**
  * Grava o ERP simulado no schema `erp`, substituindo o que havia, numa transação só: ou o banco fica com o mundo
- * novo inteiro, ou com o antigo. Rodar duas vezes com a mesma semente e o mesmo período deixa o banco igual.
+ * novo inteiro, ou com o antigo. Rodar duas vezes com a mesma semente e o mesmo período deixa o banco igual. Grava
+ * como `orv_synth`, que não alcança `crp`, `audit`, `raw` nem `staging`.
  */
 export async function gravarErp(db: Banco, estado: EstadoParaGravar): Promise<void> {
   const { calendario, defeitosProgramados, gabaritos, parceirosErp, repasses } = schema;
   await db.transaction(async (tx) => {
+    await tx.execute(sql.raw(`set local role ${PAPEL_DO_SYNTH}`));
     // Os filhos antes do pai, por causa da chave estrangeira do repasse para o parceiro.
     await tx.delete(repasses);
     await tx.delete(parceirosErp);

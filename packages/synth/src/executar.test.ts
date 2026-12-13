@@ -6,7 +6,7 @@ import type { ConexaoPGlite } from "@orvalia/db/client";
 import { criarBancoDeTeste } from "@orvalia/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { executarSynth, validarOpcoes, type OpcoesSynth, type ResumoSynth } from "./executar.ts";
-import { centavosParaNumeric } from "./gravacao.ts";
+import { centavosParaNumeric, PAPEL_DO_SYNTH } from "./gravacao.ts";
 
 const TIMEOUT_MS = 180_000;
 
@@ -30,6 +30,14 @@ async function contagens() {
 
 beforeAll(async () => {
   conexao = await criarBancoDeTeste();
+  // Anota quem grava o calendário do ERP, para o teste do papel (o gatilho roda como quem fez o insert).
+  await conexao.client.exec(`
+    create table public.quem_gravou (usuario text not null);
+    grant insert on public.quem_gravou to ${PAPEL_DO_SYNTH};
+    create function public.anotar_quem_gravou() returns trigger language plpgsql as $$
+      begin insert into public.quem_gravou values (current_user); return new; end $$;
+    create trigger anotar after insert on erp.calendario
+      for each row execute function public.anotar_quem_gravou();`);
   saida = await mkdtemp(join(tmpdir(), "orv-synth-"));
   // 21 a 23/01/2026: pega o extrato filtrado de 22/01 da semente 42.
   opcoes = { inicio: "2026-01-21", dias: 3, semente: 42, saida };
@@ -84,6 +92,16 @@ describe("npm run synth", () => {
     );
     // 1.234,56 no extrato é 1234.56 no banco.
     expect(rows).toEqual([{ valor: valor!.replaceAll(".", "").replace(",", ".") }]);
+  });
+
+  it("grava o ERP como orv_synth, sem deixar o papel ligado na conexão", async () => {
+    const { rows } = await conexao.client.query<{ usuario: string }>(
+      "select usuario from public.quem_gravou",
+    );
+    expect(rows.map((r) => r.usuario)).toEqual([PAPEL_DO_SYNTH]);
+    const [u] = (await conexao.client.query<{ usuario: string }>("select current_user as usuario"))
+      .rows;
+    expect(u?.usuario).not.toBe(PAPEL_DO_SYNTH);
   });
 
   it(
