@@ -61,4 +61,7 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
   (padrão `data/raw/synth/extratos/`). Sai com 0 (simulada), 2 (recusada pelas travas) ou 1 (erro). O modo
   `gravacao` chega na Etapa 4. A execução fica em `@orvalia/engine/execucao` (lê arquivo e grava no banco); o índice
   do motor continua puro, porque a aplicação web o importa.
+- `npm run avaliar:matching -- --sementes 200`: avalia o aviso de parceiro parecido (RN-11) contra o gerador e imprime,
+  em Markdown, o resumo das medidas e a curva de precisão × revocação (~6 min com 200 sementes). A medida e o limiar do
+  motor ficam em `packages/engine/src/parecidos.ts`; mudou um dos dois, refaça a avaliação e atualize o ADR-0005.
 - Mudou uma regra de negócio: suba `VERSAO_REGRAS` (`packages/engine/src/versao.ts`).

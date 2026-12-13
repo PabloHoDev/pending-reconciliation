@@ -67,6 +67,11 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   ano sem base, já acompanhado, repetido, valor). Em 10 dias simulados, o motor cria exatamente os protocolos novos
   do gabarito, com a mesma contagem por motivo, guardando a própria memória do que já criou
   ([funil.test.ts](packages/engine/src/funil.test.ts)).
+- **Resolução de entidades escolhida por avaliação, não por palpite.** O nome de fora a um erro de digitação de um
+  parceiro da carteira vira aviso (RN-11). Quatro medidas foram comparadas em 200 mundos sintéticos (400 parecidos
+  e ~400 mil outros nomes): Damerau-Levenshtein normalizada, com limiar 0,94, teve precisão 0,973 e revocação
+  0,980, contra 0,735 de revocação da Levenshtein, que conta a inversão de letras como dois erros. A curva sai de
+  `npm run avaliar:matching`, e a escolha está no [ADR-0005](docs/adr/0005-matching-de-parceiro-parecido.md).
 - **Implantação com menor privilégio e sem destruir nada.** A carga inicial da CRP é gravada como `orv_engine`, que
   não pode apagar: num banco que já tem dados, a implantação recusa sem mexer em nada. O destino de cada protocolo
   é decidido pelo gerador e conferido contra a fase que o próprio banco calcula
@@ -116,8 +121,11 @@ A Etapa 2 também está pronta. `npm run implantar` grava a CRP inicial (o cadas
 concluídos no arquivo), e `npm run engine -- --date 2026-01-05` roda o motor em simulação: carrega o extrato do dia
 em `raw`, aplica o contrato (Zod) em `staging`, com os problemas de qualidade de cada linha, e passa tudo pelo funil
 da RN-01, gravando a contagem e o motivo de cada linha em `audit`. Extrato de outro dia ou filtrado é recusado. Os
-testes conferem contra o gabarito os defeitos achados, o funil e os protocolos novos. A Etapa 3 mede o matching dos
-nomes e fecha a `v0.2.0`.
+testes conferem contra o gabarito os defeitos achados, o funil e os protocolos novos.
+
+A Etapa 3 está em andamento. O funil já avisa o parceiro de nome parecido (RN-11), com a medida e o limiar escolhidos
+pela avaliação do [ADR-0005](docs/adr/0005-matching-de-parceiro-parecido.md). Falta a CRP guardar os parceiros de
+fora que já conhece, para calar o aviso deles, e os avisos de cada execução. Com isso sai a `v0.2.0`.
 
 ## Stack
 
@@ -132,12 +140,13 @@ nomes e fecha a `v0.2.0`.
 
 ## Decisões de arquitetura
 
-| ADR                                                       | Decisão                                                                                          |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| [0001](docs/adr/0001-stack-nextjs-typescript-monorepo.md) | Uma linguagem do gerador à tela: TypeScript, Next.js e monorepo                                  |
-| [0002](docs/adr/0002-postgres-pglite-local-neon-no-ar.md) | Postgres em todos os ambientes: PGlite no local e nos testes, Neon no ar                         |
-| [0003](docs/adr/0003-destino-unico-por-protocolo.md)      | Um destino por protocolo, garantido pela chave primária em vez de por código                     |
-| [0004](docs/adr/0004-seguranca-do-demo-publico.md)        | Segurança do demo aberto: limite de taxa no Postgres, sessão selada e operador pelo ID do GitHub |
+| ADR                                                       | Decisão                                                                                              |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| [0001](docs/adr/0001-stack-nextjs-typescript-monorepo.md) | Uma linguagem do gerador à tela: TypeScript, Next.js e monorepo                                      |
+| [0002](docs/adr/0002-postgres-pglite-local-neon-no-ar.md) | Postgres em todos os ambientes: PGlite no local e nos testes, Neon no ar                             |
+| [0003](docs/adr/0003-destino-unico-por-protocolo.md)      | Um destino por protocolo, garantido pela chave primária em vez de por código                         |
+| [0004](docs/adr/0004-seguranca-do-demo-publico.md)        | Segurança do demo aberto: limite de taxa no Postgres, sessão selada e operador pelo ID do GitHub     |
+| [0005](docs/adr/0005-matching-de-parceiro-parecido.md)    | Aviso de parceiro parecido por Damerau-Levenshtein normalizada, limiar 0,94, escolhido por avaliação |
 
 ## Estrutura
 
@@ -160,6 +169,7 @@ npm run db:migrate  # cria o banco local em .pglite/ com o esquema atual
 npm run synth -- --start 2026-01-05 --days 60 --seed 42  # mundo, ERP e extratos (~600 MB em data/raw/synth/)
 npm run implantar   # implantação da CRP: cadastro e carga inicial em crp, uma vez só
 npm run engine -- --date 2026-01-05  # motor em simulação sobre o extrato do dia
+npm run avaliar:matching -- --sementes 200  # precisão × revocação do aviso de nome parecido (RN-11)
 npm run dev         # aplicação web em http://localhost:3000
 npm run build       # build de produção da aplicação, igual ao CI
 ```
