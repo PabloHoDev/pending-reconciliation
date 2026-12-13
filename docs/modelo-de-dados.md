@@ -178,15 +178,18 @@ garante a segunda camada: mesmo com um bug na aplicação, o papel `orv_web` nã
   criado no deploy (Etapa 7) e só recebe a participação no grupo (`GRANT orv_web TO …`).
 - Não há `ALTER DEFAULT PRIVILEGES`: **cada migration que cria tabela ou schema concede, ali mesmo**, o que cada
   papel pode fazer nela. Por isso a tabela acima mostra o destino; hoje valem as permissões sobre `crp`,
-  `audit`, `raw` e `staging` (migrations `0001`, `0003` e `0004`), e as do `orv_synth` sobre `erp` (lê, escreve e apaga).
+  `audit`, `raw` e `staging` (migrations `0001`, `0003`, `0004` e `0005`), e as do `orv_synth` sobre `erp` (lê, escreve e apaga).
   `audit.alteracoes` (Etapa 4) e `analytics` (Etapa 5) trazem as suas quando forem criados; até lá `orv_readonly`
   não alcança nada. `raw` e `staging` são só do motor: nem a aplicação lê.
 - `orv_engine` tem `SELECT`, `INSERT` e `UPDATE`, sem `DELETE` nem `TRUNCATE`: protocolo não some, muda de destino.
+  Em `audit`, o `UPDATE` vale só para `audit.execucoes`, que é aberta e fechada; `audit.funil`, `audit.funil_linhas`
+  e `audit.avisos` só recebem insert, e nem o motor reescreve a trilha de uma execução passada (migration `0005`).
   A limpeza dos últimos 7 dias tem `DELETE` só em `raw`, `staging` e `audit.funil_linhas`; apagar o extrato leva
   junto, em cascata, as linhas, o staging e os problemas dele.
 - `packages/db/src/papeis.test.ts` roda no PGlite com `SET ROLE` e confere tudo isso, inclusive que **toda** tabela
-  de `crp` e `audit` tem permissão para o motor e para a aplicação, e que o `UPDATE` do `orv_web` vale exatamente
-  para as seis colunas das equipes. O PGlite suporta papéis, permissão por coluna e gatilhos como o Postgres.
+  de `crp` e `audit` tem permissão para o motor e para a aplicação, que o motor só altera `audit.execucoes` em
+  `audit`, e que o `UPDATE` do `orv_web` vale exatamente para as seis colunas das equipes. O PGlite suporta papéis,
+  permissão por coluna e gatilhos como o Postgres.
 
 ## 6. `analytics` · o que o painel lê
 
