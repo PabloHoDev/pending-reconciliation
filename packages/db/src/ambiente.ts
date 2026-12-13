@@ -5,7 +5,8 @@
  * - Sem `DATABASE_URL`: PGlite local (`PGLITE_DIR` ou a pasta padrão).
  * - Com `DATABASE_URL`: o processo diz onde está, com `ORV_AMBIENTE` = `preview` ou `producao`.
  * - `producao` só vale com `NODE_ENV=production`.
- * - Uma URL que aponta para `ORV_HOST_PRODUCAO` só vale em produção.
+ * - Com `DATABASE_URL`, `ORV_HOST_PRODUCAO` é obrigatória: sem ela não dá para saber se a URL é a de produção.
+ * - Uma URL que aponta para `ORV_HOST_PRODUCAO` só vale em produção, e produção só vale com essa URL.
  * - Em teste (`NODE_ENV=test`), nenhuma `DATABASE_URL` é aceita.
  *
  * Nenhuma mensagem mostra a URL: ela carrega a senha.
@@ -72,9 +73,20 @@ export function decidirConexao(env: Ambiente): Conexao {
   if (host === "") throw new ConexaoRecusada("DATABASE_URL sem host.");
 
   const hostProducao = valor(env, "ORV_HOST_PRODUCAO")?.toLowerCase();
-  if (hostProducao !== undefined && host === hostProducao && remoto !== "producao") {
+  if (hostProducao === undefined) {
+    throw new ConexaoRecusada(
+      "DATABASE_URL definida sem ORV_HOST_PRODUCAO. Sem o host de produção não dá para garantir que a URL " +
+        "não é a de produção.",
+    );
+  }
+  if (host === hostProducao && remoto !== "producao") {
     throw new ConexaoRecusada(
       `DATABASE_URL aponta para o banco de produção (${host}), mas ORV_AMBIENTE=${remoto}.`,
+    );
+  }
+  if (host !== hostProducao && remoto === "producao") {
+    throw new ConexaoRecusada(
+      `ORV_AMBIENTE=producao, mas a DATABASE_URL aponta para ${host}, não para o banco de produção.`,
     );
   }
 
