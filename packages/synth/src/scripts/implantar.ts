@@ -25,7 +25,7 @@ try {
     console.log(
       [
         `CRP implantada em ${r.dia} (dia útil anterior ao primeiro extrato, ${calendario.inicio}).`,
-        `Cadastro: ${r.regioes} regiões, ${r.filiais} filiais, ${r.equipe} analistas, ${r.carteira} parceiros na carteira.`,
+        `Cadastro: ${r.regioes} regiões, ${r.filiais} filiais, ${r.equipe} analistas, ${r.carteira} parceiros na carteira e ${r.parceirosFora} de fora já conhecidos.`,
         `Carga inicial: ${r.acompanhamento} no acompanhamento e ${r.arquivo} no arquivo. ${segundos} s.`,
       ].join("\n"),
     );
