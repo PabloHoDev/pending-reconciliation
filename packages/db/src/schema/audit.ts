@@ -12,13 +12,19 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { MODOS_EXECUCAO, RESULTADOS_DO_FUNIL, SITUACOES_EXECUCAO } from "./dominio.ts";
+import {
+  MODOS_EXECUCAO,
+  RESULTADOS_DO_FUNIL,
+  SITUACOES_EXECUCAO,
+  TIPOS_DE_AVISO,
+} from "./dominio.ts";
 
 export const audit = pgSchema("audit");
 
 export const modoExecucaoEnum = audit.enum("modo_execucao", MODOS_EXECUCAO);
 export const situacaoExecucaoEnum = audit.enum("situacao_execucao", SITUACOES_EXECUCAO);
 export const resultadoFunilEnum = audit.enum("resultado_funil", RESULTADOS_DO_FUNIL);
+export const tipoAvisoEnum = audit.enum("tipo_aviso", TIPOS_DE_AVISO);
 
 export const execucoes = audit.table(
   "execucoes",
@@ -90,5 +96,27 @@ export const funilLinhas = audit.table(
   (t) => [
     primaryKey({ columns: [t.execucaoId, t.linha] }),
     index("funil_linhas_protocolo_idx").on(t.protocolo),
+  ],
+);
+
+/**
+ * Os avisos de cada execução, um por linha do extrato e tipo. Ficam para sempre, como `audit.funil`: são poucos por
+ * dia, e a linha aponta para o `raw` só enquanto ele está na janela de 7 dias.
+ */
+export const avisos = audit.table(
+  "avisos",
+  {
+    execucaoId: uuid("execucao_id")
+      .notNull()
+      .references(() => execucoes.id),
+    linha: integer("linha").notNull(),
+    tipo: tipoAvisoEnum("tipo").notNull(),
+    protocolo: text("protocolo"),
+    /** O que o aviso precisa mostrar: no parceiro parecido, o nome como veio, o da carteira e a similaridade. */
+    detalhe: jsonb("detalhe").$type<Record<string, unknown>>().notNull().default({}),
+  },
+  (t) => [
+    primaryKey({ columns: [t.execucaoId, t.linha, t.tipo] }),
+    index("avisos_tipo_idx").on(t.tipo),
   ],
 );
