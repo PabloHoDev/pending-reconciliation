@@ -70,6 +70,17 @@ export const parceirosCarteira = crp.table("parceiros_carteira", {
 });
 
 /**
+ * RN-11: parceiros de fora da carteira que a CRP já conhece. O nome deles não gera aviso de parecido, por mais
+ * parecido que seja com um da carteira. A implantação traz os que as planilhas já conheciam.
+ */
+export const parceirosFora = crp.table("parceiros_fora", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  nome: text("nome").notNull(),
+  /** RN-01: a mesma normalização da carteira (`normalizarNome`). */
+  nomeNormalizado: text("nome_normalizado").notNull().unique(),
+});
+
+/**
  * RN-04: a fase é coluna gerada pelo banco. A mesma regra existe em
  * `@orvalia/engine` (derivarFase) e um teste garante que as duas concordam.
  */

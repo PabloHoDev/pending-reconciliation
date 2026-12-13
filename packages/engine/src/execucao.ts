@@ -124,8 +124,16 @@ async function executar(
   execucaoId: string,
   entrada: EntradaDaExecucao,
 ): Promise<ResultadoDaExecucao> {
-  const { execucoes, extratos, extratoLinhas, extratoStaging, problemas, funil, funilLinhas } =
-    schema;
+  const {
+    execucoes,
+    extratos,
+    extratoLinhas,
+    extratoStaging,
+    problemas,
+    funil,
+    funilLinhas,
+    avisos,
+  } = schema;
   const relogio = cronometro();
   const sha256 = createHash("sha256").update(entrada.texto).digest("hex");
   const contagens: Record<string, number> = {};
@@ -220,6 +228,9 @@ async function executar(
   const conhecidos = await tx
     .select({ protocolo: schema.protocolos.protocolo })
     .from(schema.protocolos);
+  const foraConhecidos = await tx
+    .select({ nome: schema.parceirosFora.nomeNormalizado })
+    .from(schema.parceirosFora);
 
   // staging: os campos tipados e os problemas de cada linha.
   await emLotes(
@@ -251,9 +262,7 @@ async function executar(
     carteira: new Set(carteira.map((c) => c.nome)),
     anoDaBase: ANO_DA_BASE,
     conhecidos: new Set(conhecidos.map((c) => c.protocolo)),
-    // RN-11: os parceiros de fora conhecidos chegam com `crp.parceiros_fora` (Etapa 3, parte 2). Até lá, todo nome
-    // parecido gera aviso.
-    foraConhecidos: new Set(),
+    foraConhecidos: new Set(foraConhecidos.map((p) => p.nome)),
   });
   relogio.etapa("funil");
   await tx
@@ -265,6 +274,27 @@ async function executar(
     resultado.linhas.map((l) => ({ execucaoId, ...l })),
     (lote) => tx.insert(funilLinhas).values(lote),
   );
+  // Os avisos da execução: o parceiro parecido (RN-11) e o depósito em ano sem base (RN-01, item 4).
+  await emLotes(
+    [
+      ...resultado.avisos.parceiroParecido.map((a) => ({
+        execucaoId,
+        linha: a.linha,
+        tipo: "parceiro_parecido" as const,
+        protocolo: a.protocolo,
+        detalhe: { parceiro: a.parceiro, parecidoCom: a.parecidoCom, similaridade: a.similaridade },
+      })),
+      ...resultado.linhas
+        .filter((l) => l.resultado === "ano_sem_base")
+        .map((l) => ({
+          execucaoId,
+          linha: l.linha,
+          tipo: "ano_sem_base" as const,
+          protocolo: l.protocolo,
+        })),
+    ],
+    (lote) => tx.insert(avisos).values(lote),
+  );
   contagens["novos"] = resultado.novos.length;
   contagens["avisos_ano_sem_base"] = resultado.avisos.anoSemBase.length;
   contagens["avisos_parceiro_parecido"] = resultado.avisos.parceiroParecido.length;
@@ -275,7 +305,8 @@ async function executar(
 
 /**
  * Deixa em raw, staging e audit.funil_linhas só os últimos 7 dias de negócio que têm dados. Apagar o extrato leva
- * junto, em cascata, as linhas, o staging e os problemas. `audit.execucoes` e `audit.funil` ficam para sempre.
+ * junto, em cascata, as linhas, o staging e os problemas. `audit.execucoes`, `audit.funil` e `audit.avisos` ficam
+ * para sempre.
  */
 async function limparJanela(tx: Transacao): Promise<void> {
   await tx.execute(sql`

@@ -50,7 +50,7 @@ o papel dele nem tem permissão para isso. Avançar um dia a partir do estado gr
 faz, chega com o deploy (Etapa 7).
 
 **Implantação da CRP.** `npm run implantar` é a migração das planilhas antigas: grava em `crp` as regiões, filiais,
-equipe e carteira do mundo e os protocolos da carteira que já estavam no ERP antes do primeiro extrato (a carga
+equipe e carteira do mundo, os parceiros de fora que as planilhas já conheciam (RN-11) e os protocolos da carteira que já estavam no ERP antes do primeiro extrato (a carga
 inicial). O legado é reconstruído pela semente e pelo início de `erp.calendario`, sem ler arquivo, e fica datado no
 dia útil anterior ao primeiro extrato. Os concluídos vão para o arquivo do ano (RN-06), com a conclusão nesse dia,
 porque as planilhas antigas não guardavam a data; os outros vão para o acompanhamento. A base sai do ano do depósito
@@ -83,8 +83,8 @@ exato continua em `staging.problemas`.
 **A execução em simulação** (`npm run engine`, `packages/engine/src/execucao.ts`) registra a execução em
 `audit.execucoes` e, numa transação como `orv_engine`: carrega o CSV em `raw`, aplica o contrato e as travas da
 seção 4 do negócio (o `DATA_EXTRATO` tem que ser o dia da execução e o extrato precisa de 20 mil linhas ou mais),
-grava `staging` e roda o funil contra a carteira e os protocolos da CRP, gravando `audit.funil` e
-`audit.funil_linhas`. Uma recusa também é gravada, com o motivo e o `raw` para conferência; um erro desfaz tudo e
+grava `staging` e roda o funil contra a carteira, os parceiros de fora conhecidos e os protocolos da CRP, gravando
+`audit.funil`, `audit.funil_linhas` e os avisos em `audit.avisos`. Uma recusa também é gravada, com o motivo e o `raw` para conferência; um erro desfaz tudo e
 fica registrado na execução. No fim, a limpeza deixa em `raw`, `staging` e `audit.funil_linhas` só os 7 dias de
 negócio mais recentes que têm dados. A simulação não mexe na CRP: rodar dias seguidos repete como novos os
 protocolos que ainda não foram gravados.
@@ -123,15 +123,15 @@ erDiagram
   }
 ```
 
-| Tabela                               | Observação                                                                                                                   |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `crp.regioes`, `crp.filiais`         | R01…R13 e F001…, com cidade e hub                                                                                            |
-| `crp.parceiros_carteira`             | ~20 parceiros acompanhados, com região, cidade, hub e analistas responsáveis                                                 |
-| `crp.parceiros_fora` (Etapa 3)       | Parceiros conhecidos de fora da carteira, para calar o aviso de nome parecido (RN-11)                                        |
-| `crp.parceiro_aliases` (Etapa 6)     | Grafias já vistas → parceiro. Alimentado pela revisão dos avisos                                                             |
-| `crp.equipe`                         | Analistas do hub e da Central, com `ativo`                                                                                   |
-| `crp.protocolos`                     | **Um destino por protocolo** (ADR-0003). Views `crp.v_acompanhamento`, `crp.v_arquivo`, `crp.v_devolucoes`                   |
-| `crp.protocolos_historico` (Etapa 4) | SCD tipo 2 de `area`, `status`, `fase` e `destino`: `valido_de`, `valido_ate`, `execucao_id`. É a base do lead time por fase |
+| Tabela                               | Observação                                                                                                                                                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `crp.regioes`, `crp.filiais`         | R01…R13 e F001…, com cidade e hub                                                                                                                                        |
+| `crp.parceiros_carteira`             | ~20 parceiros acompanhados, com região, cidade, hub e analistas responsáveis                                                                                             |
+| `crp.parceiros_fora`                 | Parceiros conhecidos de fora da carteira, com `nome_normalizado` único, para calar o aviso de nome parecido (RN-11). A implantação traz os que as planilhas já conheciam |
+| `crp.parceiro_aliases` (Etapa 6)     | Grafias já vistas → parceiro. Alimentado pela revisão dos avisos                                                                                                         |
+| `crp.equipe`                         | Analistas do hub e da Central, com `ativo`                                                                                                                               |
+| `crp.protocolos`                     | **Um destino por protocolo** (ADR-0003). Views `crp.v_acompanhamento`, `crp.v_arquivo`, `crp.v_devolucoes`                                                               |
+| `crp.protocolos_historico` (Etapa 4) | SCD tipo 2 de `area`, `status`, `fase` e `destino`: `valido_de`, `valido_ate`, `execucao_id`. É a base do lead time por fase                                             |
 
 **Restrições que carregam regra de negócio:**
 
@@ -152,7 +152,7 @@ erDiagram
 | `audit.execucoes`               | `id` (o `execucao_id` das outras tabelas), `dia_negocio`, `modo` (`simulacao` / `gravacao`), início, fim, situação, código de saída, `extrato_sha256` (fica depois da limpeza de `raw.extratos`), linhas do extrato, versões do motor e das regras, contagens (`jsonb`), tempo por etapa (`jsonb`), mensagem; score de anomalia na Etapa 5 |
 | `audit.funil`                   | Por execução e resultado do funil (enum `audit.resultado_funil`): quantas linhas terminaram em cada um (RN-01)                                                                                                                                                                                                                             |
 | `audit.funil_linhas`            | O resultado **de cada linha**, inclusive `novo`, só dos últimos 7 dias de negócio                                                                                                                                                                                                                                                          |
-| `audit.avisos` (Etapa 3)        | Avisos da execução (nome parecido, reaberto, repetido, ano sem base…)                                                                                                                                                                                                                                                                      |
+| `audit.avisos`                  | Um aviso por linha do extrato e tipo (enum `audit.tipo_aviso`): `parceiro_parecido` (RN-11, com o nome como veio, o da carteira e a similaridade em `detalhe`) e `ano_sem_base` (RN-01, item 4). Reaberto e repetido chegam na Etapa 4. Fica para sempre                                                                                   |
 | `audit.quebras_regra` (Etapa 4) | Protocolos com campo obrigatório em branco (RN-08)                                                                                                                                                                                                                                                                                         |
 | `audit.alteracoes` (Etapa 4)    | `execucao_id` ou usuário, protocolo, campo, antes, depois, `origem` (`motor` / `usuario`), quando                                                                                                                                                                                                                                          |
 
@@ -178,7 +178,7 @@ garante a segunda camada: mesmo com um bug na aplicação, o papel `orv_web` nã
   criado no deploy (Etapa 7) e só recebe a participação no grupo (`GRANT orv_web TO …`).
 - Não há `ALTER DEFAULT PRIVILEGES`: **cada migration que cria tabela ou schema concede, ali mesmo**, o que cada
   papel pode fazer nela. Por isso a tabela acima mostra o destino; hoje valem as permissões sobre `crp`,
-  `audit`, `raw` e `staging` (migration `0003`), e as do `orv_synth` sobre `erp` (lê, escreve e apaga).
+  `audit`, `raw` e `staging` (migrations `0001`, `0003` e `0004`), e as do `orv_synth` sobre `erp` (lê, escreve e apaga).
   `audit.alteracoes` (Etapa 4) e `analytics` (Etapa 5) trazem as suas quando forem criados; até lá `orv_readonly`
   não alcança nada. `raw` e `staging` são só do motor: nem a aplicação lê.
 - `orv_engine` tem `SELECT`, `INSERT` e `UPDATE`, sem `DELETE` nem `TRUNCATE`: protocolo não some, muda de destino.

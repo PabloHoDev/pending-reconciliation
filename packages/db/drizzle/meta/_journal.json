@@ -29,6 +29,13 @@
       "when": 1796991406603,
       "tag": "0003_schemas_raw_staging_funil",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797197661800,
+      "tag": "0004_parceiros_fora_e_avisos",
+      "breakpoints": true
     }
   ]
 }

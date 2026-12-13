@@ -42,6 +42,8 @@ export interface ResumoImplantacao {
   filiais: number;
   equipe: number;
   carteira: number;
+  /** RN-11: parceiros de fora que as planilhas já conheciam (`crp.parceiros_fora`). */
+  parceirosFora: number;
   acompanhamento: number;
   arquivo: number;
 }
@@ -94,13 +96,13 @@ export function estagiosDoArquivo(repasse: Pick<Repasse, "area" | "status">): {
 }
 
 /**
- * Grava a implantação da CRP (a migração das planilhas antigas): regiões, filiais, equipe, carteira e os protocolos
- * da carga inicial. Os concluídos vão para o arquivo do ano (RN-06) com a conclusão no dia da implantação, porque as
+ * Grava a implantação da CRP (a migração das planilhas antigas): regiões, filiais, equipe, carteira, os parceiros
+ * de fora já conhecidos (RN-11) e os protocolos da carga inicial. Os concluídos vão para o arquivo do ano (RN-06) com a conclusão no dia da implantação, porque as
  * planilhas antigas não guardavam a data; os outros, para o acompanhamento. Tudo numa transação, como
  * `orv_engine`: se a CRP já tem dados, recusa sem mexer em nada.
  */
 export async function implantarCrp(db: Banco, legado: Legado): Promise<ResumoImplantacao> {
-  const { regioes, filiais, membrosEquipe, parceirosCarteira, protocolos } = schema;
+  const { regioes, filiais, membrosEquipe, parceirosCarteira, parceirosFora, protocolos } = schema;
   const { mundo, dia, carga } = legado;
 
   return db.transaction(async (tx) => {
@@ -109,6 +111,7 @@ export async function implantarCrp(db: Banco, legado: Legado): Promise<ResumoImp
       select 'regioes' as tabela from crp.regioes
       union all select 'equipe' from crp.equipe
       union all select 'parceiros_carteira' from crp.parceiros_carteira
+      union all select 'parceiros_fora' from crp.parceiros_fora
       union all select 'protocolos' from crp.protocolos
       limit 1`);
     if (ocupadas.rows.length > 0) {
@@ -142,6 +145,12 @@ export async function implantarCrp(db: Banco, legado: Legado): Promise<ResumoImp
       )
       .returning({ id: parceirosCarteira.id, nome: parceirosCarteira.nome });
     const idDoParceiro = new Map(carteira.map((p) => [p.nome, p.id]));
+    const conhecidos = mundo.fora.filter((p) => p.conhecidoPelaCrp);
+    if (conhecidos.length > 0) {
+      await tx
+        .insert(parceirosFora)
+        .values(conhecidos.map((p) => ({ nome: p.nome, nomeNormalizado: normalizarNome(p.nome) })));
+    }
     const parceiroDoCodigo = new Map(mundo.carteira.map((p) => [p.codigo, p]));
 
     let arquivo = 0;
@@ -178,6 +187,7 @@ export async function implantarCrp(db: Banco, legado: Legado): Promise<ResumoImp
       filiais: mundo.filiais.length,
       equipe: mundo.equipe.length,
       carteira: mundo.carteira.length,
+      parceirosFora: conhecidos.length,
       acompanhamento: linhas.length - arquivo,
       arquivo,
     };

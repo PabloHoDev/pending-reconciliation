@@ -8,9 +8,9 @@ Motor de conciliação diária de repasses pendentes da **Orvalia Distribuição
 dados e aplicação web para operar o processo de ponta a ponta. Tudo roda com **dados sintéticos** gerados por
 semente.
 
-> **Situação:** em construção, na Etapa 3 de um roteiro que vai da 0 à 8. A fundação, o gerador do mundo sintético
-> e o funil de regras com qualidade de dados estão prontos; agora vem a resolução de entidades dos nomes dos
-> parceiros. Veja o [status por etapa](#status) e o [roteiro](docs/roadmap.md).
+> **Situação:** em construção, na Etapa 4 de um roteiro que vai da 0 à 8. A fundação, o gerador do mundo sintético,
+> o funil de regras com qualidade de dados e a resolução de entidades dos nomes dos parceiros estão prontos; agora
+> vêm os estados, os destinos, o histórico e a auditoria dos protocolos. Veja o [status por etapa](#status) e o [roteiro](docs/roadmap.md).
 
 ## O problema
 
@@ -78,7 +78,8 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   ([implantacao.test.ts](packages/synth/src/implantacao.test.ts)).
 - **Execução auditável, em camadas.** Cada execução do motor fica em `audit.execucoes` com o SHA-256 do extrato, as
   versões do motor e das regras e o tempo de cada etapa; o extrato passa por `raw` (texto como veio), `staging`
-  (tipado, com os problemas ao lado) e o funil, numa transação só. As travas recusam o extrato velho e o filtrado, e
+  (tipado, com os problemas ao lado) e o funil, numa transação só, com os avisos de nome parecido e de ano sem base
+  em `audit.avisos`. As travas recusam o extrato velho e o filtrado, e
   só os últimos 7 dias de detalhe ficam no banco ([execucao.test.ts](packages/engine/src/execucao.test.ts)).
 - **Testes com o ID da regra no nome** (`RN-04: o banco deriva a fase de área + status`), rodando num Postgres de
   verdade (PGlite), sem Docker.
@@ -101,17 +102,17 @@ flowchart LR
 
 ## Status
 
-| Etapa | Entrega                                                | Status          |
-| ----- | ------------------------------------------------------ | --------------- |
-| 0     | Fundação: monorepo, Drizzle, PGlite e CI completo      | ✅ pronta       |
-| 1     | Gerador sintético do mundo e do ERP diário (`v0.1.0`)  | ✅ pronta       |
-| 2     | Qualidade de dados e funil de regras                   | ✅ pronta       |
-| 3     | Resolução de entidades avaliada (`v0.2.0`)             | 🔄 em andamento |
-| 4     | Estados, destinos, SCD2, auditoria e travas (`v0.3.0`) | ⏳ planejada    |
-| 5     | Camada analítica, anomalias e previsão (`v0.4.0`)      | ⏳ planejada    |
-| 6     | Interface web com personas (`v0.5.0`)                  | ⏳ planejada    |
-| 7     | Deploy, cron diário e restauração do demo (`v0.9.0`)   | ⏳ planejada    |
-| 8     | README final, resultados e release (`v1.0.0`)          | ⏳ planejada    |
+| Etapa | Entrega                                                | Status       |
+| ----- | ------------------------------------------------------ | ------------ |
+| 0     | Fundação: monorepo, Drizzle, PGlite e CI completo      | ✅ pronta    |
+| 1     | Gerador sintético do mundo e do ERP diário (`v0.1.0`)  | ✅ pronta    |
+| 2     | Qualidade de dados e funil de regras                   | ✅ pronta    |
+| 3     | Resolução de entidades avaliada (`v0.2.0`)             | ✅ pronta    |
+| 4     | Estados, destinos, SCD2, auditoria e travas (`v0.3.0`) | ⏳ planejada |
+| 5     | Camada analítica, anomalias e previsão (`v0.4.0`)      | ⏳ planejada |
+| 6     | Interface web com personas (`v0.5.0`)                  | ⏳ planejada |
+| 7     | Deploy, cron diário e restauração do demo (`v0.9.0`)   | ⏳ planejada |
+| 8     | README final, resultados e release (`v1.0.0`)          | ⏳ planejada |
 
 A Etapa 1 está pronta: `npm run synth` gera o mundo (regiões, filiais, equipe e parceiros, com os nomes parecidos
 da RN-11), simula o ERP dia a dia por uma cadeia de Markov e entrega um extrato EXR em CSV por dia útil, com defeitos
@@ -123,9 +124,10 @@ em `raw`, aplica o contrato (Zod) em `staging`, com os problemas de qualidade de
 da RN-01, gravando a contagem e o motivo de cada linha em `audit`. Extrato de outro dia ou filtrado é recusado. Os
 testes conferem contra o gabarito os defeitos achados, o funil e os protocolos novos.
 
-A Etapa 3 está em andamento. O funil já avisa o parceiro de nome parecido (RN-11), com a medida e o limiar escolhidos
-pela avaliação do [ADR-0005](docs/adr/0005-matching-de-parceiro-parecido.md). Falta a CRP guardar os parceiros de
-fora que já conhece, para calar o aviso deles, e os avisos de cada execução. Com isso sai a `v0.2.0`.
+A Etapa 3 também está pronta. O funil avisa o parceiro de nome parecido (RN-11), com a medida e o limiar escolhidos
+pela avaliação do [ADR-0005](docs/adr/0005-matching-de-parceiro-parecido.md). A CRP guarda os parceiros de fora
+que já conhece (`crp.parceiros_fora`, trazidos pela implantação), que não geram aviso, e cada execução grava os
+avisos em `audit.avisos`. As Etapas 2 e 3 fecham a `v0.2.0`.
 
 ## Stack
 
@@ -167,7 +169,7 @@ npm install
 npm run check       # format, lint, typecheck e testes, igual ao CI
 npm run db:migrate  # cria o banco local em .pglite/ com o esquema atual
 npm run synth -- --start 2026-01-05 --days 60 --seed 42  # mundo, ERP e extratos (~600 MB em data/raw/synth/)
-npm run implantar   # implantação da CRP: cadastro e carga inicial em crp, uma vez só
+npm run implantar   # implantação da CRP: cadastro, parceiros de fora conhecidos e carga inicial, uma vez só
 npm run engine -- --date 2026-01-05  # motor em simulação sobre o extrato do dia
 npm run avaliar:matching -- --sementes 200  # precisão × revocação do aviso de nome parecido (RN-11)
 npm run dev         # aplicação web em http://localhost:3000

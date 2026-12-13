@@ -101,3 +101,10 @@ export const RESULTADOS_DO_FUNIL = [
   "novo",
 ] as const;
 export type ResultadoDoFunil = (typeof RESULTADOS_DO_FUNIL)[number];
+
+/**
+ * Os avisos de uma execução (`audit.avisos`): pedem atenção, mas não mudam o resultado da linha. Parceiro parecido
+ * (RN-11) e depósito num ano que ainda não tem base (RN-01, item 4). Reaberto e repetido chegam com a Etapa 4.
+ */
+export const TIPOS_DE_AVISO = ["parceiro_parecido", "ano_sem_base"] as const;
+export type TipoDeAviso = (typeof TIPOS_DE_AVISO)[number];

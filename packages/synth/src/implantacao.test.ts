@@ -78,12 +78,14 @@ describe("implantarCrp (semente 42, primeiro extrato em 05/01/2026)", () => {
       (select count(*)::int from crp.filiais) as filiais,
       (select count(*)::int from crp.equipe) as equipe,
       (select count(*)::int from crp.parceiros_carteira) as carteira,
+      (select count(*)::int from crp.parceiros_fora) as fora,
       (select count(*)::int from crp.protocolos) as protocolos`);
     expect(n).toEqual({
       regioes: legado.mundo.regioes.length,
       filiais: legado.mundo.filiais.length,
       equipe: legado.mundo.equipe.length,
       carteira: legado.mundo.carteira.length,
+      fora: 1,
       protocolos: legado.carga.length,
     });
     expect(resumo.dia).toBe("2026-01-02");
@@ -97,6 +99,16 @@ describe("implantarCrp (semente 42, primeiro extrato em 05/01/2026)", () => {
       "select nome, nome_normalizado from crp.parceiros_carteira",
     );
     for (const l of linhas) expect(l.nome_normalizado).toBe(normalizarNome(l.nome));
+  });
+
+  it("RN-11: grava só os parceiros de fora que a CRP já conhece, com o nome normalizado do motor", async () => {
+    const linhas = await consultar<{ nome: string; nome_normalizado: string }>(
+      "select nome, nome_normalizado from crp.parceiros_fora",
+    );
+    const conhecidos = legado.mundo.fora.filter((p) => p.conhecidoPelaCrp).map((p) => p.nome);
+    expect(linhas.map((l) => l.nome)).toEqual(conhecidos);
+    for (const l of linhas) expect(l.nome_normalizado).toBe(normalizarNome(l.nome));
+    expect(resumo.parceirosFora).toBe(conhecidos.length);
   });
 
   it("RN-01: região, praça e analistas do protocolo vêm do cadastro do parceiro", async () => {

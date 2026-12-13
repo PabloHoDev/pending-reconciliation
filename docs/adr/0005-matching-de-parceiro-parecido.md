@@ -84,5 +84,5 @@ parceiros diferentes com o mesmo sufixo como parecidos, e um erro na raiz derrub
   (`crp.parceiro_aliases`), esses avisos revisados viram a régua real, e esta avaliação deve ser refeita com eles.
 - Mudar a medida, o limiar ou os erros do gerador exige refazer a avaliação e atualizar este ADR. O `CLAUDE.md`
   registra o comando.
-- Até a Etapa 3, parte 2, a execução não lê os parceiros de fora conhecidos (`crp.parceiros_fora`): todo nome
-  parecido gera aviso na simulação.
+- A execução lê os parceiros de fora conhecidos de `crp.parceiros_fora`, que a implantação preenche, e grava os
+  avisos em `audit.avisos`, com o nome como veio, o da carteira e a similaridade, para a revisão do cadastro.
