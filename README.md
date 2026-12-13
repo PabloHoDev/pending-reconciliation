@@ -127,7 +127,8 @@ testes conferem contra o gabarito os defeitos achados, o funil e os protocolos n
 A Etapa 3 também está pronta. O funil avisa o parceiro de nome parecido (RN-11), com a medida e o limiar escolhidos
 pela avaliação do [ADR-0005](docs/adr/0005-matching-de-parceiro-parecido.md). A CRP guarda os parceiros de fora
 que já conhece (`crp.parceiros_fora`, trazidos pela implantação), que não geram aviso, e cada execução grava os
-avisos em `audit.avisos`. As Etapas 2 e 3 fecham a `v0.2.0`.
+avisos em `audit.avisos`. As Etapas 2 e 3 fecham a release
+[`v0.2.0`](https://github.com/PabloHoDev/pending-reconciliation/releases/tag/v0.2.0).
 
 ## Stack
 
