@@ -44,10 +44,12 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   ([audit.ts](packages/db/src/schema/audit.ts)).
 - **Permissão por coluna no banco (RN-09).** Quatro papéis com menor privilégio: o da aplicação só consegue alterar
   os campos das equipes no protocolo, mesmo com um bug no código. Um gatilho sobe a versão a cada alteração, para o
-  controle otimista funcionar sem a aplicação escrever nela. Tudo testado com `SET ROLE`
+  controle otimista funcionar sem a aplicação escrever nela. A trilha de auditoria só recebe insert: nem o papel do
+  motor reescreve o funil ou os avisos de uma execução passada. Tudo testado com `SET ROLE`
   ([papeis.test.ts](packages/db/src/papeis.test.ts)).
 - **Produção protegida por construção.** Todo script abre o banco por `abrirBanco()`, que recusa a URL de produção
-  fora de produção e nunca mostra a senha numa mensagem ([ambiente.ts](packages/db/src/ambiente.ts),
+  fora de produção (e qualquer outra URL em produção), exige saber qual é o host de produção antes de conectar e
+  nunca mostra a senha numa mensagem ([ambiente.ts](packages/db/src/ambiente.ts),
   [ADR-0002](docs/adr/0002-postgres-pglite-local-neon-no-ar.md)).
 - **Um ERP simulado, reprodutível por semente.** Um mundo de 13 regiões e ~2 mil parceiros e um ERP de ~40 mil
   repasses que muda todo dia por uma cadeia de Markov de área e status ([ciclo.ts](packages/synth/src/ciclo.ts)), com
