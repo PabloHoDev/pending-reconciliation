@@ -59,12 +59,12 @@ num `crp` vazio e recusa o resto.
 
 ## 2. `raw` e `staging` · o extrato do dia
 
-| Tabela               | Chave                             | Conteúdo                                                                                                                     |
-| -------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `raw.extratos`       | `extrato_id`                      | `execucao_id` (um por execução), `dia_negocio`, nome do arquivo, `sha256`, `cabecalho`, `linhas`, `carregado_em`             |
-| `raw.extrato_linhas` | (`extrato_id`, `linha`)           | Os campos como **texto** (`text[]`, na ordem do cabeçalho), sem nenhuma conversão                                            |
-| `staging.extrato`    | (`extrato_id`, `linha`)           | Colunas tipadas (`numeric(14,2)`, `date`, enums) e `parceiro_normalizado`; `parceiro_id_resolvido` chega com o matching (#6) |
-| `staging.problemas`  | (`extrato_id`, `linha`, `codigo`) | Problemas de qualidade (enum `staging.problema`): data inválida, valor ilegível, área/status em branco, repetido             |
+| Tabela               | Chave                             | Conteúdo                                                                                                                            |
+| -------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `raw.extratos`       | `extrato_id`                      | `execucao_id` (um por execução), `dia_negocio`, nome do arquivo, `sha256`, `cabecalho`, `linhas`, `carregado_em`                    |
+| `raw.extrato_linhas` | (`extrato_id`, `linha`)           | Os campos como **texto** (`text[]`, na ordem do cabeçalho), sem nenhuma conversão                                                   |
+| `staging.extrato`    | (`extrato_id`, `linha`)           | Colunas tipadas (`numeric(14,2)`, `date`, enums) e `parceiro_normalizado`, o nome que o funil compara com a carteira (RN-01, RN-11) |
+| `staging.problemas`  | (`extrato_id`, `linha`, `codigo`) | Problemas de qualidade (enum `staging.problema`): data inválida, valor ilegível, área/status em branco, repetido                    |
 
 Os contratos de esquema (Zod, em `packages/engine/src/contrato.ts`) validam cada linha de `raw` para `staging`. Uma
 linha com problema **não some**: ela segue com o problema anotado e o campo ruim nulo, e o funil decide o que fazer.

@@ -170,6 +170,11 @@ alimenta o Painel CRP. Uma falha nessa etapa **não desfaz** o que já foi grava
 Um nome do extrato que não bate com a carteira, mas é muito parecido com um parceiro dela, vira aviso para revisão
 do cadastro. Se o nome for de um parceiro conhecido de fora da carteira, o aviso não aparece.
 
+"Muito parecido" é medido entre os nomes já normalizados (RN-01, item 1): similaridade de Damerau-Levenshtein
+(edições pelo tamanho do nome maior, com a inversão de duas letras vizinhas contando como uma edição) de pelo menos
+0,94. A medida e o limiar saíram da avaliação contra o gabarito ([ADR-0005](adr/0005-matching-de-parceiro-parecido.md)).
+A linha continua fora da carteira: o aviso não faz o protocolo nascer.
+
 ## 4. Travas e operação
 
 - **Simulação por padrão.** Toda execução calcula tudo e mostra o resultado. Gravar exige o modo de gravação, que só
