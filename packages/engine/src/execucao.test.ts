@@ -103,6 +103,36 @@ describe("simular, no primeiro dia depois da implantação (semente 42)", () => 
     expect(novos.map((n) => n.protocolo)).toEqual(dia.gabarito.novos);
   });
 
+  it("RN-11: grava os avisos de parceiro parecido do gabarito, com o nome como veio", async () => {
+    const avisos = await consultar<{ protocolo: string; parceiro: string; parecido_com: string }>(
+      `select protocolo, detalhe->>'parceiro' as parceiro, detalhe->>'parecidoCom' as parecido_com
+       from audit.avisos where execucao_id = $1 and tipo = 'parceiro_parecido' order by linha`,
+      [resultado.execucaoId],
+    );
+    expect(dia.gabarito.avisos.parceiroParecido.length).toBeGreaterThan(0);
+    expect(avisos.map(({ protocolo, parceiro }) => ({ protocolo, parceiro }))).toEqual(
+      dia.gabarito.avisos.parceiroParecido,
+    );
+  });
+
+  it("RN-11: o parceiro de fora que a implantação gravou como conhecido não gera aviso", async () => {
+    const [conhecido] = await consultar<{ nome: string }>("select nome from crp.parceiros_fora");
+    expect(conhecido).toBeDefined();
+    expect(dia.csv).toContain(conhecido!.nome);
+    const avisados = await consultar<{ parceiro: string }>(
+      "select distinct detalhe->>'parceiro' as parceiro from audit.avisos where tipo = 'parceiro_parecido'",
+    );
+    expect(avisados.map((a) => a.parceiro)).not.toContain(conhecido!.nome);
+  });
+
+  it("RN-01 item 4: grava os avisos de ano sem base do gabarito", async () => {
+    const avisos = await consultar<{ protocolo: string }>(
+      `select protocolo from audit.avisos where execucao_id = $1 and tipo = 'ano_sem_base' order by linha`,
+      [resultado.execucaoId],
+    );
+    expect(avisos.map((a) => a.protocolo)).toEqual(dia.gabarito.avisos.anoSemBase);
+  });
+
   it("simulação não mexe na CRP", async () => {
     expect(await contar("crp.protocolos")).toBe(protocolosNaCrp);
   });
