@@ -9,8 +9,8 @@ import {
   PARAMETROS_EQUIPES,
   type ProtocoloDaEquipe,
 } from "./equipes.ts";
-import { reconstruirLegado, implantarCrp } from "./implantacao.ts";
-import { gerarMundo } from "./mundo.ts";
+import { implantarCrp } from "./implantacao.ts";
+import { simulacaoDeReferencia } from "./testing.ts";
 
 const protocolo = (n: number, extra: Partial<ProtocoloDaEquipe> = {}): ProtocoloDaEquipe => ({
   protocolo: `RP-2026-${String(n).padStart(7, "0")}`,
@@ -104,7 +104,7 @@ describe("editarCrp na CRP implantada (semente 42)", () => {
 
   beforeAll(async () => {
     conexao = await criarBancoDeTeste();
-    await implantarCrp(conexao.db, reconstruirLegado(gerarMundo(42), "2026-01-05"));
+    await implantarCrp(conexao.db, simulacaoDeReferencia(0).legado);
   }, TIMEOUT_BANCO_MS * 4);
 
   afterAll(() => conexao?.fechar());
