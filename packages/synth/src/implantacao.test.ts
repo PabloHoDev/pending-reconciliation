@@ -159,6 +159,23 @@ describe("implantarCrp (semente 42, primeiro extrato em 05/01/2026)", () => {
     expect(bases.map((b) => b.base)).toEqual(["2024_2025", "2026"]);
   });
 
+  it("SCD2: cada protocolo tem um período aberto no dia da implantação, igual ao estado dele", async () => {
+    const [r] = await consultar<{
+      periodos: number;
+      diferentes: number;
+      abertos_outro_dia: number;
+    }>(
+      `select count(*)::int as periodos,
+         count(*) filter (where h.area is distinct from p.area or h.status is distinct from p.status
+           or h.fase <> p.fase or h.destino <> p.destino)::int as diferentes,
+         count(*) filter (where h.valido_ate is not null or h.valido_de <> $1
+           or h.execucao_id is not null)::int as abertos_outro_dia
+       from crp.protocolos p join crp.protocolos_historico h using (protocolo)`,
+      [legado.dia],
+    );
+    expect(r).toEqual({ periodos: legado.carga.length, diferentes: 0, abertos_outro_dia: 0 });
+  });
+
   it("começa a versão em 1: nada foi atualizado depois de gravado", async () => {
     const [v] = await consultar<{ maior: number }>(
       "select max(versao)::int as maior from crp.protocolos",

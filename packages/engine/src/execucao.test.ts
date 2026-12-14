@@ -178,6 +178,7 @@ describe("estados dos protocolos da CRP no primeiro dia, contra os eventos do ER
     const crp = await daCrp();
     const branco = emBranco();
     const esperados = dia.eventos.reabertos.filter((p) => crp.has(p) && !branco.has(p));
+    expect(esperados.length).toBeGreaterThan(0);
     expect(ordenar(resultado.estados!.avisos.reaberto.map((a) => a.protocolo))).toEqual(
       ordenar(esperados),
     );
@@ -199,6 +200,37 @@ describe("estados dos protocolos da CRP no primeiro dia, contra os eventos do ER
     );
   });
 
+  it("RN-08: grava em audit.quebras_regra cada quebra, com a linha que veio em branco", async () => {
+    const gravadas = await consultar<{
+      protocolo: string;
+      campo: string;
+      origem: string;
+      linha: number;
+    }>(
+      `select protocolo, campo::text, origem::text, linha from audit.quebras_regra
+       where execucao_id = $1 order by linha, campo`,
+      [resultado.execucaoId],
+    );
+    const esperadas = [...resultado.estados!.quebras].sort(
+      (a, b) => a.linha! - b.linha! || a.campo.localeCompare(b.campo),
+    );
+    expect(gravadas).toEqual(esperadas);
+  });
+
+  it("RN-03 e RN-05: grava os avisos de repetido e de reaberto na linha do extrato", async () => {
+    const gravados = await consultar<{ tipo: string; protocolo: string; linha: number }>(
+      `select tipo::text, protocolo, linha from audit.avisos
+       where execucao_id = $1 and tipo in ('repetido', 'reaberto') order by tipo, linha`,
+      [resultado.execucaoId],
+    );
+    const { reaberto, repetido } = resultado.estados!.avisos;
+    const esperados = [
+      ...reaberto.map((a) => ({ tipo: "reaberto", protocolo: a.protocolo, linha: a.linha })),
+      ...repetido.map((a) => ({ tipo: "repetido", protocolo: a.protocolo, linha: a.linha })),
+    ].sort((a, b) => a.tipo.localeCompare(b.tipo) || a.linha - b.linha);
+    expect(gravados).toEqual(esperados);
+  });
+
   it("RN-03: o protocolo repetido no extrato vira aviso", async () => {
     const crp = await daCrp();
     const repetidos = new Set(
@@ -210,6 +242,60 @@ describe("estados dos protocolos da CRP no primeiro dia, contra os eventos do ER
       ordenar(repetidos),
     );
   });
+});
+
+describe("repetido e quebra de regra num protocolo da CRP", () => {
+  // No primeiro dia da semente 42, os defeitos caem nos protocolos que nascem: este extrato põe os dois na CRP.
+  it(
+    "RN-03 e RN-08: a segunda ocorrência em branco não apaga, vira quebra e o repetido vira aviso",
+    async () => {
+      const [p] = await consultar<{ protocolo: string; area: string; status: string }>(
+        `select protocolo, area::text, status::text from crp.protocolos
+         where destino = 'acompanhamento' and area = 'TRIAGEM_FINANCEIRA' order by protocolo limit 1`,
+      );
+      const linha = (area: string) =>
+        [
+          p!.protocolo,
+          parceiro,
+          area,
+          p!.status,
+          "812,40",
+          "03/01/2026",
+          "05/01/2026",
+          "06/01/2026",
+        ].join(";");
+      const texto = [
+        "PROTOCOLO;PARCEIRO;AREA;STATUS;VALOR;DATA_DEPOSITO;DATA_ENTRADA;DATA_EXTRATO",
+        linha("AUDITORIA"),
+        linha(""),
+        "",
+      ].join("\r\n");
+      const r = await simular(conexao.db, {
+        dia: "2026-01-06",
+        arquivo: "EXR_20260106.csv",
+        texto,
+        minimoDeLinhas: 1,
+      });
+      expect(r.situacao).toBe("simulada");
+      expect(r.estados!.mudancas.find((m) => m.protocolo === p!.protocolo)?.depois.area).toBe(
+        "AUDITORIA",
+      );
+      expect(
+        await consultar(
+          "select protocolo, campo::text, origem::text, linha from audit.quebras_regra where execucao_id = $1",
+          [r.execucaoId],
+        ),
+      ).toEqual([{ protocolo: p!.protocolo, campo: "area", origem: "extrato", linha: 2 }]);
+      expect(
+        await consultar(
+          `select protocolo, linha, detalhe from audit.avisos
+           where execucao_id = $1 and tipo = 'repetido'`,
+          [r.execucaoId],
+        ),
+      ).toEqual([{ protocolo: p!.protocolo, linha: 1, detalhe: { linhas: [1, 2] } }]);
+    },
+    TIMEOUT_MS,
+  );
 });
 
 describe("travas da seção 4", () => {

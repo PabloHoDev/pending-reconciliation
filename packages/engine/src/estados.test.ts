@@ -99,7 +99,7 @@ describe("atualizarEstados · área e status", () => {
   it("RN-03: repetido no extrato atualiza em todas as ocorrências, na ordem do arquivo, com aviso", () => {
     const r = um({}, { linha: 3, area: "AUDITORIA" }, { linha: 9, area: null, status: "RECUSADO" });
     expect(r.mudancas[0]?.depois).toMatchObject({ area: "AUDITORIA", status: "RECUSADO" });
-    expect(r.avisos.repetido).toEqual([{ protocolo: "RP-2026-0000001", linhas: [3, 9] }]);
+    expect(r.avisos.repetido).toEqual([{ protocolo: "RP-2026-0000001", linha: 3, linhas: [3, 9] }]);
   });
 
   it("RN-03: uma linha sem protocolo não alcança ninguém", () => {
@@ -168,7 +168,12 @@ describe("atualizarEstados · conclusão e arquivo", () => {
     );
     expect(r.mudancas[0]?.depois.dataConclusao).toBeNull();
     expect(r.avisos.reaberto).toEqual([
-      { protocolo: "RP-2026-0000001", destino: "devolucao", dataConclusao: "2026-02-02" },
+      {
+        protocolo: "RP-2026-0000001",
+        linha: 1,
+        destino: "devolucao",
+        dataConclusao: "2026-02-02",
+      },
     ]);
     expect(r.contagem.reabertos).toBe(1);
   });

@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   check,
   date,
   index,
@@ -13,7 +14,10 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import {
+  CAMPOS_OBRIGATORIOS,
   MODOS_EXECUCAO,
+  ORIGENS_DE_ALTERACAO,
+  ORIGENS_DE_QUEBRA,
   RESULTADOS_DO_FUNIL,
   SITUACOES_EXECUCAO,
   TIPOS_DE_AVISO,
@@ -25,6 +29,9 @@ export const modoExecucaoEnum = audit.enum("modo_execucao", MODOS_EXECUCAO);
 export const situacaoExecucaoEnum = audit.enum("situacao_execucao", SITUACOES_EXECUCAO);
 export const resultadoFunilEnum = audit.enum("resultado_funil", RESULTADOS_DO_FUNIL);
 export const tipoAvisoEnum = audit.enum("tipo_aviso", TIPOS_DE_AVISO);
+export const origemAlteracaoEnum = audit.enum("origem_alteracao", ORIGENS_DE_ALTERACAO);
+export const campoObrigatorioEnum = audit.enum("campo_obrigatorio", CAMPOS_OBRIGATORIOS);
+export const origemQuebraEnum = audit.enum("origem_quebra", ORIGENS_DE_QUEBRA);
 
 export const execucoes = audit.table(
   "execucoes",
@@ -118,5 +125,63 @@ export const avisos = audit.table(
   (t) => [
     primaryKey({ columns: [t.execucaoId, t.linha, t.tipo] }),
     index("avisos_tipo_idx").on(t.tipo),
+  ],
+);
+
+/**
+ * RN-08: os protocolos com campo obrigatório em branco em cada execução. O motor aponta e nunca preenche. Fica para
+ * sempre, como os avisos. `protocolo` não tem chave estrangeira, como em `audit.avisos`: a trilha não depende da CRP.
+ */
+export const quebrasRegra = audit.table(
+  "quebras_regra",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    execucaoId: uuid("execucao_id")
+      .notNull()
+      .references(() => execucoes.id),
+    protocolo: text("protocolo").notNull(),
+    campo: campoObrigatorioEnum("campo").notNull(),
+    origem: origemQuebraEnum("origem").notNull(),
+    /** A linha do extrato que veio em branco; só na origem `extrato`. */
+    linha: integer("linha"),
+  },
+  (t) => [
+    index("quebras_regra_execucao_idx").on(t.execucaoId),
+    index("quebras_regra_protocolo_idx").on(t.protocolo),
+    check(
+      "quebras_regra_linha_do_extrato",
+      sql`(${t.origem} = 'extrato') = (${t.linha} is not null)`,
+    ),
+  ],
+);
+
+/**
+ * Cada campo alterado de um protocolo, com o valor de antes e o de depois, como texto. O motor grava as suas numa
+ * execução; as das equipes chegam com a aplicação (Etapa 6). Só recebe insert: a trilha não se reescreve.
+ */
+export const alteracoes = audit.table(
+  "alteracoes",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    origem: origemAlteracaoEnum("origem").notNull(),
+    execucaoId: uuid("execucao_id").references(() => execucoes.id),
+    /** Quem editou, quando a origem é `usuario`. */
+    usuario: text("usuario"),
+    protocolo: text("protocolo").notNull(),
+    /** O nome da coluna em `crp.protocolos` (`area`, `data_conclusao`, `estagio_hub`…). */
+    campo: text("campo").notNull(),
+    antes: text("antes"),
+    depois: text("depois"),
+    em: timestamp("em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("alteracoes_protocolo_idx").on(t.protocolo, t.em),
+    index("alteracoes_execucao_idx").on(t.execucaoId),
+    check(
+      "alteracoes_quem_alterou",
+      sql`(${t.origem} = 'motor' and ${t.execucaoId} is not null and ${t.usuario} is null)
+        or (${t.origem} = 'usuario' and ${t.usuario} is not null and ${t.execucaoId} is null)`,
+    ),
+    check("alteracoes_mudou_algo", sql`${t.antes} is distinct from ${t.depois}`),
   ],
 );

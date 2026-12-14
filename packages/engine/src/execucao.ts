@@ -319,6 +319,30 @@ async function executar(
   // Estados e destinos dos que a CRP já tem. Os novos de hoje nascem na triagem ou no relacionamento, abertos ou
   // recusados (RN-01), e não têm o que atualizar no dia em que nascem.
   const estados = atualizarEstados(naCrp, lido.linhas, entrada.dia);
+  await emLotes(
+    [
+      ...estados.avisos.reaberto.map((a) => ({
+        execucaoId,
+        linha: a.linha,
+        tipo: "reaberto" as const,
+        protocolo: a.protocolo,
+        detalhe: { destino: a.destino, dataConclusao: a.dataConclusao },
+      })),
+      // O aviso fica na primeira linha; todas vão no detalhe.
+      ...estados.avisos.repetido.map((a) => ({
+        execucaoId,
+        linha: a.linha,
+        tipo: "repetido" as const,
+        protocolo: a.protocolo,
+        detalhe: { linhas: a.linhas },
+      })),
+    ],
+    (lote) => tx.insert(avisos).values(lote),
+  );
+  await emLotes(
+    estados.quebras.map((q) => ({ execucaoId, ...q })),
+    (lote) => tx.insert(schema.quebrasRegra).values(lote),
+  );
   for (const [chave, n] of Object.entries(estados.contagem)) {
     contagens[`estados_${chave.replace(/[A-Z]/g, (l) => `_${l.toLowerCase()}`)}`] = n;
   }

@@ -7,10 +7,13 @@ import {
   index,
   integer,
   numeric,
+  uniqueIndex,
+  uuid,
   pgSchema,
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
+import { execucoes } from "./audit.ts";
 import { AREAS, BASES, DESTINOS, EQUIPES, FASES, STATUS } from "./dominio.ts";
 
 export const crp = pgSchema("crp");
@@ -147,6 +150,41 @@ export const protocolos = crp.table(
     check(
       "protocolos_conclusao_apos_inicio",
       sql`${t.dataConclusao} is null or ${t.dataConclusao} >= ${t.dataInicio}`,
+    ),
+  ],
+);
+
+/**
+ * SCD tipo 2 de área, status, fase e destino: cada linha é um período do protocolo, de `valido_de` (incluído) até
+ * `valido_ate` (excluído), e o período aberto tem `valido_ate` nulo. É a base do lead time por fase (Etapa 5). O
+ * período aberto de cada protocolo é igual ao estado dele em `crp.protocolos`. A implantação abre o primeiro período
+ * sem execução; depois, cada execução gravada fecha o período de quem mudou e abre outro.
+ */
+export const protocolosHistorico = crp.table(
+  "protocolos_historico",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    protocolo: text("protocolo")
+      .notNull()
+      .references(() => protocolos.protocolo),
+    area: areaEnum("area"),
+    status: statusEnum("status"),
+    /** RN-04: a mesma coluna gerada de `crp.protocolos`. */
+    fase: faseEnum("fase").notNull().generatedAlwaysAs(FASE_SQL),
+    destino: destinoEnum("destino").notNull(),
+    validoDe: date("valido_de").notNull(),
+    validoAte: date("valido_ate"),
+    /** A execução que abriu o período; nula no período aberto pela implantação. */
+    execucaoId: uuid("execucao_id").references(() => execucoes.id),
+  },
+  (t) => [
+    uniqueIndex("protocolos_historico_um_periodo_aberto")
+      .on(t.protocolo)
+      .where(sql`${t.validoAte} is null`),
+    index("protocolos_historico_protocolo_idx").on(t.protocolo, t.validoDe),
+    check(
+      "protocolos_historico_periodo_valido",
+      sql`${t.validoAte} is null or ${t.validoAte} > ${t.validoDe}`,
     ),
   ],
 );
