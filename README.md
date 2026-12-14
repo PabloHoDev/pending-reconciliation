@@ -88,6 +88,10 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   antes do arquivo e quebras de regra apontadas. O teste compara as conclusões e reaberturas do motor com os eventos
   que o gerador simulou no ERP ([estados.ts](packages/engine/src/estados.ts),
   [execucao.test.ts](packages/engine/src/execucao.test.ts)).
+- **Histórico e trilha com as regras no banco.** O histórico de fases é SCD tipo 2 com um período aberto por
+  protocolo, garantido por índice único parcial, e a fase gerada pela mesma expressão do protocolo. A trilha de
+  alterações exige a execução quando o autor é o motor e o usuário quando é uma pessoa, e recusa registro que não
+  mudou nada ([crp.ts](packages/db/src/schema/crp.ts), [audit.ts](packages/db/src/schema/audit.ts)).
 - **Histórico da `main` conferido no PR.** O título do PR vira o commit do _Squash and merge_, então um check
   recusa título fora de Conventional Commits, template sem preencher e `Closes #` sem número
   ([pr.ts](scripts/pr.ts)).
