@@ -231,3 +231,19 @@ O refresh roda depois da gravação, **fora** da transação da execução (RN-1
 **Orçamento de armazenamento (plano gratuito):** o extrato bruto ocupa a maior parte. Por isso `raw.*`,
 `staging.*` e `audit.funil_linhas` ficam só com os últimos 7 dias de negócio (limpeza no fim de cada execução).
 As tabelas do domínio, o histórico SCD2 e as contagens por execução crescem devagar e ficam para sempre.
+
+Medido com `npm run seed` (semente 42, 60 dias úteis, 54 gravados e 6 recusados pelas travas), depois do `VACUUM FULL`:
+
+| Schema    |      Tamanho | Maior tabela                       |
+| --------- | -----------: | ---------------------------------- |
+| `raw`     |     138,6 MB | `raw.extrato_linhas`, 138,5 MB     |
+| `staging` |      43,5 MB | `staging.extrato`, 43,5 MB         |
+| `audit`   |      39,0 MB | `audit.funil_linhas`, 33,9 MB      |
+| `erp`     |       7,4 MB | `erp.repasses`, 6,9 MB             |
+| `crp`     |       5,2 MB | `crp.protocolos_historico`, 3,3 MB |
+| **Total** | **233,7 MB** | 46 % de 0,5 GB                     |
+
+A janela de 7 dias é ~92 % do banco; 60 dias de domínio e de trilha (`crp`, `audit.alteracoes`, `audit.execucoes`)
+somam menos de 15 MB. Apagar a janela, porém, não devolve espaço: sem compactar, os mesmos 60 dias ocupavam
+1.982 MB, quase tudo linha apagada. O PGlite não roda o autovacuum, e na Neon ele só reaproveita o espaço. Devolver o
+espaço da limpeza diária é a #96.

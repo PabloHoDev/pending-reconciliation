@@ -89,6 +89,9 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   num parâmetro JSON só, desmontado pelo próprio banco: a gravação do dia caiu de 12,9 s para 5,7 s no PGlite
   (mediana de 7 repetições, `npm run medir:execucao`). Um hash de todas as tabelas depois de 3 dias gravados prova que
   o resultado não mudou ([ADR-0006](docs/adr/0006-carga-em-massa-por-json.md)).
+- **Orçamento de armazenamento medido, não suposto.** `npm run seed` grava os 60 dias úteis da semente 42 com as
+  equipes simuladas, como o demo vai nascer, e mede cada tabela. O banco fica com 234 MB, 46 % do plano gratuito.
+  A medida mostrou que apagar a janela de 7 dias não devolvia espaço: sem compactar, eram 1,98 GB (#96).
 - **Estados e destinos calculados por regra, conferidos contra o ERP simulado.** Uma função pura aplica o extrato
   aos protocolos da CRP: área e status sem apagar com vazio, data de conclusão fixa, reaberto com aviso, devolução
   antes do arquivo e quebras de regra apontadas. O teste compara as conclusões e reaberturas do motor com os eventos
@@ -211,6 +214,7 @@ npm run implantar   # implantação da CRP: cadastro, parceiros de fora conhecid
 npm run engine -- --date 2026-01-05  # motor em simulação sobre o extrato do dia
 npm run engine -- --date 2026-01-05 --mode gravacao  # grava o dia na CRP (um por vez, em ordem)
 npm run equipes -- --date 2026-01-05  # as equipes editam o acompanhamento (DEVOLVIDO da RN-07)
+npm run seed -- --start 2026-01-05 --days 60 --seed 42  # num banco vazio: tudo acima, 60 dias gravados (~6 min)
 npm run avaliar:matching -- --sementes 200  # precisão × revocação do aviso de nome parecido (RN-11)
 npm run medir:execucao -- --repeticoes 7    # tempo de cada etapa da gravação de um dia (ADR-0006)
 npm run dev         # aplicação web em http://localhost:3000

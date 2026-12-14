@@ -66,6 +66,10 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
 - `npm run equipes -- --date AAAA-MM-DD`: as equipes simuladas editam o acompanhamento no dia, como `orv_web` (só os
   campos delas), e o gabarito da RN-07 da gravação seguinte vai para `data/raw/synth/equipes/`. Rode depois da
   gravação do dia.
+- `npm run seed -- --start 2026-01-05 --days 60 --seed 42`: num banco vazio, implanta a CRP e grava os dias com as
+  equipes simuladas entre um e outro, tudo em memória (sem `data/raw/synth/`). Termina com `VACUUM FULL` e imprime o
+  tamanho de cada schema e das maiores tabelas. Sai com 2 se o banco já tiver CRP ou ERP. Mexeu no que a execução
+  grava, rode o seed de novo e atualize o orçamento no `modelo-de-dados.md`.
 - `normalizarNome` fica no `@orvalia/db`: define o `nome_normalizado` de `crp.parceiros_carteira` e
   `crp.parceiros_fora`, então a implantação e o motor usam a mesma função.
 - `npm run engine -- --date AAAA-MM-DD [--mode simulacao|gravacao] [--in pasta]`: roda o motor sobre
