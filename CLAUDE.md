@@ -50,6 +50,9 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
 - `npm run db:migrate`: aplica as migrations no banco local (`.pglite/`, ou `PGLITE_DIR`).
 - Testes com banco usam `criarBancoDeTeste()` (PGlite em memória, já migrado) e `TIMEOUT_BANCO_MS` em hooks/testes
   que abrem banco.
+- A suíte roda no máximo um processo a cada 3 GB de memória (`vitest.config.ts`), porque um processo de teste passa de
+  1,5 GB. Os tempos limite (60 s por teste, 120 s por gancho) só pegam teste travado: não ponha tempo curto para medir
+  desempenho, use `npm run medir:execucao`. Para forçar outro número de processos, `npx vitest run --maxWorkers N`.
 - Teste que precisa da semente 42 a partir de 05/01/2026 usa `simulacaoDeReferencia(dias)` (`@orvalia/synth/testing`):
   o `globalSetup` gera o mundo, o legado e os 10 primeiros dias uma vez por rodada, em segundo plano, numa pasta
   temporária, e cada arquivo espera a pasta e lê só o que precisa. No modo watch, cada teste calcula na hora. O teste do gerador em si continua simulando.
