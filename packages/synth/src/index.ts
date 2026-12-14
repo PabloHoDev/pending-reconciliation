@@ -54,6 +54,8 @@ export {
   type Legado,
   type ResumoImplantacao,
 } from "./implantacao.ts";
+export { LIMITE_DE_DIAS, validarOpcoes, type OpcoesSynth } from "./executar.ts";
+export { gravarErp, PAPEL_DO_SYNTH } from "./gravacao.ts";
 export { chaveDeNome } from "./nomes.ts";
 export { criarSimulacao, type DiaSimulado, type Simulacao } from "./simulacao.ts";
 export {

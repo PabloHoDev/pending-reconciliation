@@ -53,7 +53,9 @@ O banco é o centro do projeto: substitui as planilhas compartilhadas e guarda a
 - O mesmo SQL roda no teste e no ar. Um bug de dialeto aparece no CI, não em produção.
 - O plano gratuito da Neon tem limite de armazenamento (na casa de 0,5 GB). Por isso **não se guarda todo extrato
   bruto para sempre**: a camada `raw` mantém só os últimos 7 dias de negócio. O histórico vive nas tabelas do
-  domínio, no histórico de fases e nas contagens por execução (`modelo-de-dados.md`, seção 6).
+  domínio, no histórico de fases e nas contagens por execução (`modelo-de-dados.md`, seção 6). Medido com o seed do
+  demo (#91): 60 dias ocupam 234 MB compactados, ~92 % disso na janela de 7 dias. Sem `VACUUM`, apagar a janela não
+  devolve espaço, e o banco chegou a 1,98 GB (#96).
 - O PGlite roda num processo só. É suficiente para desenvolvimento e testes, mas não para carga concorrente, o que
   não é necessário fora do ar.
 - O cliente Neon serverless faz uma conexão HTTP/WebSocket por requisição. Consultas pesadas do painel leem views
