@@ -61,6 +61,18 @@ try {
       ].join("\n"),
     );
   }
+  if (r.estados) {
+    const c = r.estados.contagem;
+    console.log(
+      [
+        `Protocolos da CRP no extrato: ${c.noExtrato}. Área ou status atualizados: ${c.atualizados}.`,
+        `Concluídos hoje: ${c.concluidos}. Para o arquivo: ${c.paraArquivo}. Para devolução: ${c.paraDevolucao}` +
+          ` (DEVOLVIDO em um estágio só: ${c.devolucaoParcial}).`,
+        `Reabertos: ${c.reabertos}. Repetidos no extrato: ${r.estados.avisos.repetido.length}.` +
+          ` Com quebra de regra: ${c.quebras}.`,
+      ].join("\n"),
+    );
+  }
   console.log(`${(total / 1000).toFixed(1)} s (${JSON.stringify(r.temposMs)}).`);
   process.exitCode = CODIGOS_DE_SAIDA[r.situacao];
 } finally {

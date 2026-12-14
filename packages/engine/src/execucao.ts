@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { schema } from "@orvalia/db";
 import type { ConexaoPGlite } from "@orvalia/db/client";
 import { eq, sql } from "drizzle-orm";
+import { atualizarEstados, type ResultadoDosEstados } from "./estados.ts";
 import { ExtratoInvalido, lerRegistros, tiparExtrato, type ExtratoLido } from "./extrato.ts";
 import { aplicarFunil, RESULTADOS_DO_FUNIL, type Funil } from "./funil.ts";
 import { VERSAO_REGRAS } from "./versao.ts";
@@ -51,6 +52,8 @@ export interface ResultadoDaExecucao {
   mensagem: string | null;
   /** O funil do dia; `null` quando a execução foi recusada antes dele. */
   funil: Funil | null;
+  /** O que o dia faria com os protocolos da CRP (RN-03 a RN-08); `null` quando a execução foi recusada antes. */
+  estados: ResultadoDosEstados | null;
   contagens: Record<string, number>;
   temposMs: Record<string, number>;
 }
@@ -80,7 +83,7 @@ function cronometro() {
 
 /**
  * Roda o motor em modo **simulação** (seção 4): carrega o extrato em `raw`, aplica o contrato (`staging`) e o funil
- * da RN-01 (`audit.funil`), sem mexer na CRP. Tudo o que a execução grava entra numa transação, como `orv_engine`.
+ * da RN-01 (`audit.funil`) e calcula o que o dia faria com os protocolos da CRP (RN-03 a RN-08), sem mexer na CRP. Tudo o que a execução grava entra numa transação, como `orv_engine`.
  * Uma execução recusada pelas travas também é gravada, com o motivo; um erro inesperado desfaz tudo e fica registrado
  * na própria execução, e o erro segue para quem chamou.
  */
@@ -142,6 +145,7 @@ async function executar(
     situacao: ResultadoDaExecucao["situacao"],
     mensagem: string | null,
     resultadoDoFunil: Funil | null,
+    estados: ResultadoDosEstados | null = null,
   ): Promise<ResultadoDaExecucao> => {
     await limparJanela(tx);
     relogio.etapa("limpeza");
@@ -163,6 +167,7 @@ async function executar(
       situacao,
       mensagem,
       funil: resultadoDoFunil,
+      estados,
       contagens,
       temposMs: relogio.tempos,
     };
@@ -225,9 +230,20 @@ async function executar(
   if (carteira.length === 0) {
     return recusar("A CRP não tem carteira: rode `npm run implantar` antes do motor");
   }
-  const conhecidos = await tx
-    .select({ protocolo: schema.protocolos.protocolo })
-    .from(schema.protocolos);
+  const { protocolos } = schema;
+  const naCrp = await tx
+    .select({
+      protocolo: protocolos.protocolo,
+      destino: protocolos.destino,
+      base: protocolos.base,
+      area: protocolos.area,
+      status: protocolos.status,
+      dataConclusao: protocolos.dataConclusao,
+      estagioHub: protocolos.estagioHub,
+      estagioCentral: protocolos.estagioCentral,
+    })
+    .from(protocolos)
+    .orderBy(protocolos.protocolo);
   const foraConhecidos = await tx
     .select({ nome: schema.parceirosFora.nomeNormalizado })
     .from(schema.parceirosFora);
@@ -261,7 +277,7 @@ async function executar(
   const resultado = aplicarFunil(lido.linhas, {
     carteira: new Set(carteira.map((c) => c.nome)),
     anoDaBase: ANO_DA_BASE,
-    conhecidos: new Set(conhecidos.map((c) => c.protocolo)),
+    conhecidos: new Set(naCrp.map((p) => p.protocolo)),
     foraConhecidos: new Set(foraConhecidos.map((p) => p.nome)),
   });
   relogio.etapa("funil");
@@ -300,7 +316,17 @@ async function executar(
   contagens["avisos_parceiro_parecido"] = resultado.avisos.parceiroParecido.length;
   relogio.etapa("gravacao");
 
-  return terminar("simulada", null, resultado);
+  // Estados e destinos dos que a CRP já tem. Os novos de hoje nascem na triagem ou no relacionamento, abertos ou
+  // recusados (RN-01), e não têm o que atualizar no dia em que nascem.
+  const estados = atualizarEstados(naCrp, lido.linhas, entrada.dia);
+  for (const [chave, n] of Object.entries(estados.contagem)) {
+    contagens[`estados_${chave.replace(/[A-Z]/g, (l) => `_${l.toLowerCase()}`)}`] = n;
+  }
+  contagens["avisos_reaberto"] = estados.avisos.reaberto.length;
+  contagens["avisos_repetido"] = estados.avisos.repetido.length;
+  relogio.etapa("estados");
+
+  return terminar("simulada", null, resultado, estados);
 }
 
 /**
