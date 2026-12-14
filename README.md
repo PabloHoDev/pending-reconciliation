@@ -3,6 +3,7 @@
 [![CI](https://github.com/PabloHoDev/pending-reconciliation/actions/workflows/ci.yml/badge.svg)](https://github.com/PabloHoDev/pending-reconciliation/actions/workflows/ci.yml)
 ![Node.js 24](https://img.shields.io/badge/Node.js-24-339933?logo=nodedotjs&logoColor=white)
 ![TypeScript estrito](https://img.shields.io/badge/TypeScript-estrito-3178C6?logo=typescript&logoColor=white)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)](LICENSE)
 
 Motor de conciliação diária de repasses pendentes da **Orvalia Distribuição**, uma empresa fictícia, com banco de
 dados e aplicação web para operar o processo de ponta a ponta. Tudo roda com **dados sintéticos** gerados por
@@ -204,5 +205,8 @@ npm run build       # build de produção da aplicação, igual ao CI
 
 ## Autor
 
-Feito por [@PabloHoDev](https://github.com/PabloHoDev) como projeto de portfólio fullstack. A licença está sendo
-definida na [#29](https://github.com/PabloHoDev/pending-reconciliation/issues/29).
+Feito por [@PabloHoDev](https://github.com/PabloHoDev) como projeto de portfólio fullstack.
+
+## Licença
+
+[MIT](LICENSE). O código pode ser reutilizado, desde que o aviso de copyright e a licença acompanhem as cópias.
