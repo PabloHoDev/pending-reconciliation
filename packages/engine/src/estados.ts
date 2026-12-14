@@ -79,6 +79,8 @@ export interface QuebraDeRegra {
 /** RN-05 e RN-06: um protocolo que deixou de ser concluído. */
 export interface AvisoDeReaberto {
   protocolo: string;
+  /** A última linha do extrato com o protocolo: a que deixou o valor que reabriu. */
+  linha: number;
   destino: Destino;
   /** A data de conclusão que ele tinha. No arquivo ela fica; nos outros destinos, sai. */
   dataConclusao: string | null;
@@ -87,6 +89,8 @@ export interface AvisoDeReaberto {
 /** RN-03: um protocolo da CRP que aparece mais de uma vez no extrato. */
 export interface AvisoDeRepetido {
   protocolo: string;
+  /** A primeira linha em que ele aparece, onde o aviso fica. */
+  linha: number;
   /** As linhas do extrato em que ele aparece, na ordem do arquivo. */
   linhas: number[];
 }
@@ -165,9 +169,11 @@ export function atualizarEstados(
     const ocorrencias = doExtrato.get(antes.protocolo) ?? [];
     const quebras: QuebraDeRegra[] = [];
     if (ocorrencias.length > 0) contagem.noExtrato++;
-    if (ocorrencias.length > 1) {
+    const [primeira] = ocorrencias;
+    if (primeira && ocorrencias.length > 1) {
       resultado.avisos.repetido.push({
         protocolo: antes.protocolo,
+        linha: primeira.linha,
         linhas: ocorrencias.map((l) => l.linha),
       });
     }
@@ -210,10 +216,13 @@ export function atualizarEstados(
     const concluido = faseDepois === "CONCLUIDO";
     if (concluido && faseAntes !== "CONCLUIDO") contagem.concluidos++;
     if (concluido && depois.dataConclusao === null) depois.dataConclusao = dia;
-    if (!concluido && faseAntes === "CONCLUIDO") {
+    // Só o extrato muda a fase, então o reaberto sempre tem a linha que o reabriu.
+    const ultima = ocorrencias.at(-1);
+    if (!concluido && faseAntes === "CONCLUIDO" && ultima) {
       contagem.reabertos++;
       resultado.avisos.reaberto.push({
         protocolo: antes.protocolo,
+        linha: ultima.linha,
         destino: antes.destino,
         dataConclusao: antes.dataConclusao,
       });
