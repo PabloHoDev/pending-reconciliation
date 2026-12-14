@@ -15,6 +15,16 @@ export interface Parecido {
 }
 
 /**
+ * Corte que não muda o resultado: transformar um nome no outro exige ao menos uma edição por letra de diferença no
+ * tamanho, então a similaridade nunca passa de `1 - diferença / maior`. Se esse teto já fica abaixo do limiar, a
+ * conta inteira não precisa ser feita.
+ */
+export function podeAlcancarOLimiar(tamanho: number, doOutro: number): boolean {
+  const maior = Math.max(tamanho, doOutro);
+  return maior === 0 || 1 - Math.abs(tamanho - doOutro) / maior >= LIMIAR_PARECIDO;
+}
+
+/**
  * Prepara a busca de parecidos contra a carteira. `foraConhecidos` são os parceiros de fora que a CRP já conhece
  * (`crp.parceiros_fora`): o nome deles não gera aviso, por mais parecido que seja.
  *
@@ -25,14 +35,16 @@ export function criarBuscaDeParecidos(
   carteira: ReadonlySet<string>,
   foraConhecidos: ReadonlySet<string>,
 ): (nomeNormalizado: string) => Parecido | null {
-  const nomes = [...carteira];
+  const nomes = [...carteira].map((c) => ({ c, tamanho: [...c].length }));
   const cache = new Map<string, Parecido | null>();
   return (nome) => {
     const visto = cache.get(nome);
     if (visto !== undefined) return visto;
     let melhor: Parecido | null = null;
     if (!carteira.has(nome) && !foraConhecidos.has(nome)) {
-      for (const c of nomes) {
+      const tamanho = [...nome].length;
+      for (const { c, tamanho: doOutro } of nomes) {
+        if (!podeAlcancarOLimiar(tamanho, doOutro)) continue;
         const similaridade = damerau(nome, c);
         if (
           similaridade >= LIMIAR_PARECIDO &&
