@@ -10,7 +10,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "engine": "node src/scripts/engine.ts",
-    "avaliar:matching": "node src/scripts/avaliar-matching.ts"
+    "avaliar:matching": "node src/scripts/avaliar-matching.ts",
+    "medir:execucao": "node src/scripts/medir-execucao.ts"
   },
   "dependencies": {
     "@orvalia/db": "0.0.0",

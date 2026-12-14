@@ -84,6 +84,10 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   (tipado, com os problemas ao lado) e o funil, numa transação só, com os avisos de nome parecido e de ano sem base
   em `audit.avisos`. As travas recusam o extrato velho e o filtrado, e
   só os últimos 7 dias de detalhe ficam no banco ([execucao.test.ts](packages/engine/src/execucao.test.ts)).
+- **Otimização medida, com prova de equivalência.** A carga do extrato em `raw`, `staging` e no funil passou a ir
+  num parâmetro JSON só, desmontado pelo próprio banco: a gravação do dia caiu de 12,9 s para 5,7 s no PGlite
+  (mediana de 7 repetições, `npm run medir:execucao`). Um hash de todas as tabelas depois de 3 dias gravados prova que
+  o resultado não mudou ([ADR-0006](docs/adr/0006-carga-em-massa-por-json.md)).
 - **Estados e destinos calculados por regra, conferidos contra o ERP simulado.** Uma função pura aplica o extrato
   aos protocolos da CRP: área e status sem apagar com vazio, data de conclusão fixa, reaberto com aviso, devolução
   antes do arquivo e quebras de regra apontadas. O teste compara as conclusões e reaberturas do motor com os eventos
@@ -181,6 +185,7 @@ antes do `COMMIT`. Cada dia é gravado uma vez só e em ordem. `npm run equipes`
 | [0003](docs/adr/0003-destino-unico-por-protocolo.md)      | Um destino por protocolo, garantido pela chave primária em vez de por código                         |
 | [0004](docs/adr/0004-seguranca-do-demo-publico.md)        | Segurança do demo aberto: limite de taxa no Postgres, sessão selada e operador pelo ID do GitHub     |
 | [0005](docs/adr/0005-matching-de-parceiro-parecido.md)    | Aviso de parceiro parecido por Damerau-Levenshtein normalizada, limiar 0,94, escolhido por avaliação |
+| [0006](docs/adr/0006-carga-em-massa-por-json.md)          | Carga em massa do extrato por um parâmetro JSON, sem `COPY`: a gravação do dia de 12,9 s para 5,7 s  |
 
 ## Estrutura
 
@@ -206,6 +211,7 @@ npm run engine -- --date 2026-01-05  # motor em simulação sobre o extrato do d
 npm run engine -- --date 2026-01-05 --mode gravacao  # grava o dia na CRP (um por vez, em ordem)
 npm run equipes -- --date 2026-01-05  # as equipes editam o acompanhamento (DEVOLVIDO da RN-07)
 npm run avaliar:matching -- --sementes 200  # precisão × revocação do aviso de nome parecido (RN-11)
+npm run medir:execucao -- --repeticoes 7    # tempo de cada etapa da gravação de um dia (ADR-0006)
 npm run dev         # aplicação web em http://localhost:3000
 npm run build       # build de produção da aplicação, igual ao CI
 ```
