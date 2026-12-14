@@ -104,7 +104,7 @@ describe("editarCrp na CRP implantada (semente 42)", () => {
 
   beforeAll(async () => {
     conexao = await criarBancoDeTeste();
-    await implantarCrp(conexao.db, simulacaoDeReferencia(0).legado);
+    await implantarCrp(conexao.db, (await simulacaoDeReferencia(0)).legado);
   }, TIMEOUT_BANCO_MS * 4);
 
   afterAll(() => conexao?.fechar());

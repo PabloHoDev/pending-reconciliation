@@ -51,8 +51,8 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
 - Testes com banco usam `criarBancoDeTeste()` (PGlite em memória, já migrado) e `TIMEOUT_BANCO_MS` em hooks/testes
   que abrem banco.
 - Teste que precisa da semente 42 a partir de 05/01/2026 usa `simulacaoDeReferencia(dias)` (`@orvalia/synth/testing`):
-  o `globalSetup` gera o mundo, o legado e os 10 primeiros dias uma vez por rodada, numa pasta temporária, e cada
-  arquivo lê só o que precisa. No modo watch, cada teste calcula na hora. O teste do gerador em si continua simulando.
+  o `globalSetup` gera o mundo, o legado e os 10 primeiros dias uma vez por rodada, em segundo plano, numa pasta
+  temporária, e cada arquivo espera a pasta e lê só o que precisa. No modo watch, cada teste calcula na hora. O teste do gerador em si continua simulando.
 - `npm run dev`: aplicação web (`apps/web`, Next.js) em `localhost:3000`. `npm run build` compila como no CI.
 - `@orvalia/db` exporta só domínio e esquema (código puro). O cliente PGlite fica em `@orvalia/db/client`: a aplicação
   web não deve importá-lo, senão o build tenta empacotar caminhos de disco e o WASM.

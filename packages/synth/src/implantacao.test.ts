@@ -184,9 +184,13 @@ describe("implantarCrp (semente 42, primeiro extrato em 05/01/2026)", () => {
     expect(v?.maior).toBe(1);
   });
 
-  it("o legado da simulação de referência que os outros testes leem (testing.ts) é este", () => {
-    expect(simulacaoDeReferencia(0).legado).toEqual(legado);
-  });
+  it(
+    "o legado da simulação de referência que os outros testes leem (testing.ts) é este",
+    async () => {
+      expect((await simulacaoDeReferencia(0)).legado).toEqual(legado);
+    },
+    TIMEOUT_MS,
+  );
 
   it("é reprodutível: a mesma semente grava sempre a mesma CRP", async () => {
     const linhas =
