@@ -49,6 +49,11 @@ ERP vai para o schema `erp`, gravado como `orv_synth`. O motor **só conhece o C
 o papel dele nem tem permissão para isso. Avançar um dia a partir do estado gravado, que é o que o agendamento diário
 faz, chega com o deploy (Etapa 7).
 
+**Equipes simuladas.** `npm run equipes -- --date AAAA-MM-DD` faz o papel das equipes no dia: edita estágio e
+observação do acompanhamento como `orv_web`, que só altera os campos delas (RN-09), e marca `DEVOLVIDO` pelo destino
+sorteado de cada protocolo (seção 6 do negócio). O gabarito da RN-07 da gravação seguinte vai para
+`data/raw/synth/equipes/EQP_AAAAMMDD.json`.
+
 **Implantação da CRP.** `npm run implantar` é a migração das planilhas antigas: grava em `crp` as regiões, filiais,
 equipe e carteira do mundo, os parceiros de fora que as planilhas já conheciam (RN-11) e os protocolos da carteira que já estavam no ERP antes do primeiro extrato (a carga
 inicial). O legado é reconstruído pela semente e pelo início de `erp.calendario`, sem ler arquivo, e fica datado no
