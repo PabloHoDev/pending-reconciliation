@@ -28,7 +28,8 @@
     "implantar": "npm run implantar -w @orvalia/synth",
     "equipes": "npm run equipes -w @orvalia/synth --",
     "engine": "npm run engine -w @orvalia/engine --",
-    "avaliar:matching": "npm run avaliar:matching -w @orvalia/engine --"
+    "avaliar:matching": "npm run avaliar:matching -w @orvalia/engine --",
+    "medir:execucao": "npm run medir:execucao -w @orvalia/engine --"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
