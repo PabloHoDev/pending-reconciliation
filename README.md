@@ -83,6 +83,11 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   (tipado, com os problemas ao lado) e o funil, numa transação só, com os avisos de nome parecido e de ano sem base
   em `audit.avisos`. As travas recusam o extrato velho e o filtrado, e
   só os últimos 7 dias de detalhe ficam no banco ([execucao.test.ts](packages/engine/src/execucao.test.ts)).
+- **Estados e destinos calculados por regra, conferidos contra o ERP simulado.** Uma função pura aplica o extrato
+  aos protocolos da CRP: área e status sem apagar com vazio, data de conclusão fixa, reaberto com aviso, devolução
+  antes do arquivo e quebras de regra apontadas. O teste compara as conclusões e reaberturas do motor com os eventos
+  que o gerador simulou no ERP ([estados.ts](packages/engine/src/estados.ts),
+  [execucao.test.ts](packages/engine/src/execucao.test.ts)).
 - **Histórico da `main` conferido no PR.** O título do PR vira o commit do _Squash and merge_, então um check
   recusa título fora de Conventional Commits, template sem preencher e `Closes #` sem número
   ([pr.ts](scripts/pr.ts)).
@@ -113,7 +118,7 @@ flowchart LR
 | 1     | Gerador sintético do mundo e do ERP diário (`v0.1.0`)  | ✅ pronta    |
 | 2     | Qualidade de dados e funil de regras                   | ✅ pronta    |
 | 3     | Resolução de entidades avaliada (`v0.2.0`)             | ✅ pronta    |
-| 4     | Estados, destinos, SCD2, auditoria e travas (`v0.3.0`) | ⏳ planejada |
+| 4     | Estados, destinos, SCD2, auditoria e travas (`v0.3.0`) | 🚧 em curso  |
 | 5     | Camada analítica, anomalias e previsão (`v0.4.0`)      | ⏳ planejada |
 | 6     | Interface web com personas (`v0.5.0`)                  | ⏳ planejada |
 | 7     | Deploy, cron diário e restauração do demo (`v0.9.0`)   | ⏳ planejada |
