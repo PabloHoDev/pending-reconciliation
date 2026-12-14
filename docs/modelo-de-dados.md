@@ -84,7 +84,10 @@ exato continua em `staging.problemas`.
 `audit.execucoes` e, numa transação como `orv_engine`: carrega o CSV em `raw`, aplica o contrato e as travas da
 seção 4 do negócio (o `DATA_EXTRATO` tem que ser o dia da execução e o extrato precisa de 20 mil linhas ou mais),
 grava `staging` e roda o funil contra a carteira, os parceiros de fora conhecidos e os protocolos da CRP, gravando
-`audit.funil`, `audit.funil_linhas` e os avisos em `audit.avisos`. Uma recusa também é gravada, com o motivo e o `raw` para conferência; um erro desfaz tudo e
+`audit.funil`, `audit.funil_linhas` e os avisos em `audit.avisos`. Depois, calcula o que o dia faria com os
+protocolos da CRP (`packages/engine/src/estados.ts`): área e status (RN-03), conclusões e reabertos (RN-05),
+devoluções (RN-07), arquivo (RN-06) e quebras de regra (RN-08). As contagens vão para `audit.execucoes.contagens`
+(`estados_*`); gravar as mudanças é do modo de gravação (Etapa 4). Uma recusa também é gravada, com o motivo e o `raw` para conferência; um erro desfaz tudo e
 fica registrado na execução. No fim, a limpeza deixa em `raw`, `staging` e `audit.funil_linhas` só os 7 dias de
 negócio mais recentes que têm dados. A simulação não mexe na CRP: rodar dias seguidos repete como novos os
 protocolos que ainda não foram gravados.

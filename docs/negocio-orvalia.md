@@ -113,7 +113,7 @@ registro: fora da análise e fora do arquivo.
 
 O extrato inteiro (qualquer parceiro) atualiza `area` e `status` em todos os destinos: se o valor do extrato não
 está vazio e é diferente, troca. **Vazio nunca apaga.** Um protocolo que aparece mais de uma vez é atualizado em
-todas as ocorrências, com aviso.
+todas as ocorrências, na ordem do arquivo (vale o último valor preenchido), com aviso.
 
 ### RN-04 · Fase (derivada de área + status)
 
@@ -151,7 +151,8 @@ marca e o caso não segue como devolução) e só entra na contagem. Um devolvid
 
 `area` ou `status` em branco depois da atualização é **erro de processo**: a fase cairia em "Em tratativa" e
 esconderia o problema. O motor aponta cada protocolo (tela Quebras de regra, avisos da execução) e **nunca
-preenche sozinho**.
+preenche sozinho**. Como vazio nunca apaga (RN-03), a quebra aparece de dois jeitos: a linha do extrato veio em
+branco, e a CRP manteve o valor de antes; ou o campo já estava em branco na CRP e o extrato não o preencheu.
 
 ### RN-09 · Campos de cada equipe
 

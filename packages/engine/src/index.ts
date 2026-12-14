@@ -15,6 +15,20 @@ export {
   type ExtratoLido,
   type LinhaTipada,
 } from "./extrato.ts";
+export {
+  atualizarEstados,
+  CAMPOS_DO_ESTADO,
+  ESTAGIO_DEVOLVIDO,
+  ESTAGIOS_DO_ARQUIVO,
+  estagioHubDoArquivo,
+  type AvisoDeReaberto,
+  type AvisoDeRepetido,
+  type CampoDoEstado,
+  type EstadoDoProtocolo,
+  type Mudanca,
+  type QuebraDeRegra,
+  type ResultadoDosEstados,
+} from "./estados.ts";
 export { derivarFase } from "./fase.ts";
 export {
   AREAS_DO_FUNIL,

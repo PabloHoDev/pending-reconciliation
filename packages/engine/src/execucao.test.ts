@@ -138,6 +138,80 @@ describe("simular, no primeiro dia depois da implantação (semente 42)", () => 
   });
 });
 
+describe("estados dos protocolos da CRP no primeiro dia, contra os eventos do ERP simulado", () => {
+  /** Protocolos da CRP com área ou status em branco no extrato do dia: a linha não diz para onde foram. */
+  const emBranco = () =>
+    new Set(
+      dia.gabarito.defeitos
+        .filter((d) => d.defeito === "area_em_branco" || d.defeito === "status_em_branco")
+        .map((d) => d.protocolo),
+    );
+  const daCrp = async () =>
+    new Set(
+      (await consultar<{ protocolo: string }>("select protocolo from crp.protocolos")).map(
+        (p) => p.protocolo,
+      ),
+    );
+  const ordenar = (lista: Iterable<string>) => [...lista].sort();
+
+  it("RN-05: conclui hoje exatamente os da CRP que o ERP concluiu hoje", async () => {
+    const crp = await daCrp();
+    const branco = emBranco();
+    const esperados = dia.eventos.concluidos.filter((p) => crp.has(p) && !branco.has(p));
+    const concluidos = resultado
+      .estados!.mudancas.filter((m) => m.faseDepois === "CONCLUIDO" && m.faseAntes !== "CONCLUIDO")
+      .map((m) => m.protocolo);
+    expect(esperados.length).toBeGreaterThan(0);
+    expect(ordenar(concluidos)).toEqual(ordenar(esperados));
+    expect(resultado.contagens["estados_concluidos"]).toBe(esperados.length);
+  });
+
+  it("RN-06: os concluídos do acompanhamento vão para o arquivo com a data do dia", () => {
+    const paraArquivo = resultado.estados!.mudancas.filter((m) => m.campos.includes("destino"));
+    expect(paraArquivo.length).toBe(resultado.estados!.contagem.paraArquivo);
+    for (const m of paraArquivo) {
+      expect(m.depois).toMatchObject({ destino: "arquivo", dataConclusao: dia.dia });
+    }
+  });
+
+  it("RN-05: aponta como reabertos os da CRP que o ERP reabriu hoje", async () => {
+    const crp = await daCrp();
+    const branco = emBranco();
+    const esperados = dia.eventos.reabertos.filter((p) => crp.has(p) && !branco.has(p));
+    expect(ordenar(resultado.estados!.avisos.reaberto.map((a) => a.protocolo))).toEqual(
+      ordenar(esperados),
+    );
+  });
+
+  it("RN-08: a linha da CRP com área ou status em branco vira quebra de regra, e nada fica em branco", async () => {
+    const crp = await daCrp();
+    const esperadas = dia.gabarito.defeitos
+      .filter(
+        (d) =>
+          (d.defeito === "area_em_branco" || d.defeito === "status_em_branco") &&
+          crp.has(d.protocolo),
+      )
+      .map((d) => d.linha);
+    const quebras = resultado.estados!.quebras;
+    expect(quebras.every((q) => q.origem === "extrato")).toBe(true);
+    expect(quebras.map((q) => q.linha).sort((a, b) => a! - b!)).toEqual(
+      esperadas.sort((a, b) => a - b),
+    );
+  });
+
+  it("RN-03: o protocolo repetido no extrato vira aviso", async () => {
+    const crp = await daCrp();
+    const repetidos = new Set(
+      dia.gabarito.defeitos
+        .filter((d) => d.defeito === "repetido" && crp.has(d.protocolo))
+        .map((d) => d.protocolo),
+    );
+    expect(ordenar(resultado.estados!.avisos.repetido.map((a) => a.protocolo))).toEqual(
+      ordenar(repetidos),
+    );
+  });
+});
+
 describe("travas da seção 4", () => {
   it(
     "recusa o extrato de outro dia, mas guarda o raw para conferência",
