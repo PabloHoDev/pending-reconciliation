@@ -9,9 +9,9 @@ Motor de conciliação diária de repasses pendentes da **Orvalia Distribuição
 dados e aplicação web para operar o processo de ponta a ponta. Tudo roda com **dados sintéticos** gerados por
 semente.
 
-> **Situação:** em construção, na Etapa 4 de um roteiro que vai da 0 à 8. A fundação, o gerador do mundo sintético,
-> o funil de regras com qualidade de dados e a resolução de entidades dos nomes dos parceiros estão prontos; agora
-> vêm os estados, os destinos, o histórico e a auditoria dos protocolos. Veja o [status por etapa](#status) e o [roteiro](docs/roadmap.md).
+> **Situação:** em construção, na Etapa 5 de um roteiro que vai da 0 à 8. A fundação, o gerador do mundo sintético,
+> o funil de regras, a resolução de entidades e a gravação dos estados, destinos, histórico e auditoria dos protocolos
+> estão prontos; agora vem a camada analítica. Veja o [status por etapa](#status) e o [roteiro](docs/roadmap.md).
 
 ## O problema
 
@@ -132,7 +132,7 @@ flowchart LR
 | 1     | Gerador sintético do mundo e do ERP diário (`v0.1.0`)  | ✅ pronta    |
 | 2     | Qualidade de dados e funil de regras                   | ✅ pronta    |
 | 3     | Resolução de entidades avaliada (`v0.2.0`)             | ✅ pronta    |
-| 4     | Estados, destinos, SCD2, auditoria e travas (`v0.3.0`) | 🚧 em curso  |
+| 4     | Estados, destinos, SCD2, auditoria e travas (`v0.3.0`) | ✅ pronta    |
 | 5     | Camada analítica, anomalias e previsão (`v0.4.0`)      | ⏳ planejada |
 | 6     | Interface web com personas (`v0.5.0`)                  | ⏳ planejada |
 | 7     | Deploy, cron diário e restauração do demo (`v0.9.0`)   | ⏳ planejada |
@@ -153,6 +153,13 @@ pela avaliação do [ADR-0005](docs/adr/0005-matching-de-parceiro-parecido.md). 
 que já conhece (`crp.parceiros_fora`, trazidos pela implantação), que não geram aviso, e cada execução grava os
 avisos em `audit.avisos`. As Etapas 2 e 3 fecham a release
 [`v0.2.0`](https://github.com/PabloHoDev/pending-reconciliation/releases/tag/v0.2.0).
+
+A Etapa 4 também está pronta. O motor aplica o extrato aos protocolos da CRP (área e status, data de conclusão,
+reabertos, arquivo e devoluções) e, com `--mode gravacao`, grava o dia numa transação só: protocolos novos, mudanças
+com controle otimista, histórico SCD2 das fases e cada campo alterado em `audit.alteracoes`, recontados no banco
+antes do `COMMIT`. Cada dia é gravado uma vez só e em ordem. `npm run equipes` simula as edições das equipes, com o
+`DEVOLVIDO` da RN-07, para exercitar as devoluções. A Etapa 4 fecha a release
+[`v0.3.0`](https://github.com/PabloHoDev/pending-reconciliation/releases/tag/v0.3.0).
 
 ## Stack
 
