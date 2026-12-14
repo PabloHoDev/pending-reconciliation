@@ -50,6 +50,13 @@
       "when": 1797256669004,
       "tag": "0006_historico_alteracoes_quebras",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797282891335,
+      "tag": "0007_analytics_consolidada",
+      "breakpoints": true
     }
   ]
 }

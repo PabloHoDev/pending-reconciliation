@@ -344,3 +344,63 @@ describe("erp", () => {
     },
   );
 });
+
+describe("analytics", () => {
+  /** Views e views materializadas do schema: o `pg_tables` só lista tabelas. */
+  async function objetosDoAnalytics(): Promise<{ nome: string; tipo: string }[]> {
+    const { rows } = await conexao.client.query<{ nome: string; tipo: string }>(
+      `select n.nspname || '.' || c.relname as nome, c.relkind::text as tipo
+       from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'analytics' and c.relkind in ('r', 'v', 'm') order by 1`,
+    );
+    return rows;
+  }
+
+  it.each(["orv_engine", "orv_web", "orv_readonly"] as const)(
+    "%s lê tudo o que está em analytics e não escreve em nada",
+    async (papel) => {
+      const objetos = await objetosDoAnalytics();
+      expect(objetos.length).toBeGreaterThan(0);
+      for (const { nome } of objetos) {
+        expect(await pode(papel, nome, "SELECT"), `SELECT ${nome}`).toBe(true);
+        for (const privilegio of ["INSERT", "UPDATE", "DELETE", "TRUNCATE"]) {
+          expect(await pode(papel, nome, privilegio), `${privilegio} ${nome}`).toBe(false);
+        }
+      }
+    },
+  );
+
+  it("orv_synth não alcança analytics", async () => {
+    for (const { nome } of await objetosDoAnalytics()) {
+      expect(await pode("orv_synth", nome, "SELECT"), nome).toBe(false);
+    }
+  });
+
+  it("RN-10: orv_readonly lê a consolidada sem ler a CRP", async () => {
+    const r = await comoPapel(
+      "orv_readonly",
+      "select protocolo, destino, fase from analytics.consolidada",
+    );
+    expect(r).toEqual({
+      linhas: [{ protocolo: "RP-2026-0000001", destino: "acompanhamento", fase: "EM_TRATATIVA" }],
+    });
+  });
+
+  it("RN-10: só o motor atualiza as views materializadas", async () => {
+    const views = (await objetosDoAnalytics()).filter((o) => o.tipo === "m");
+    expect(views.length).toBeGreaterThan(0);
+    for (const { nome } of views) {
+      expect(
+        await comoPapel("orv_engine", `refresh materialized view concurrently ${nome}`),
+      ).toEqual({
+        linhas: [],
+      });
+      for (const papel of ["orv_web", "orv_readonly"] as const) {
+        expect(
+          await comoPapel(papel, `refresh materialized view ${nome}`),
+          `${papel} ${nome}`,
+        ).toEqual({ erro: expect.stringMatching(/must be owner|permission denied/) });
+      }
+    }
+  });
+});
