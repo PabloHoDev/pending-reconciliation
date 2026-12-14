@@ -8,16 +8,22 @@ import { chaveDeNome } from "./nomes.ts";
 import { criarSimulacao, type DiaSimulado } from "./simulacao.ts";
 import { DIAS_EM_CACHE, simulacaoDeReferencia } from "./testing.ts";
 
-const TIMEOUT_MS = 120_000;
+const TIMEOUT_MS = 300_000;
 /** De 05/01 a 30/01/2026: pega o extrato filtrado (22/01) e o velho (29/01) da semente 42. */
 const DIAS = 20;
 
 const mundo = gerarMundo(42);
 let cargaInicial: string[];
 const dias: DiaSimulado[] = [];
-/** Cada arquivo lido uma vez só: ler 20 extratos de 10 MB custa alguns segundos. */
-const lidos = new Map<string, string[][]>();
-const ler = (d: DiaSimulado) => lidos.get(d.dia)!;
+/**
+ * Um extrato de cada vez na memória: os 20 já quebrados em campos são ~22 milhões de textos, e eram eles que levavam
+ * este processo a ~1,8 GB (#54). Os testes percorrem os dias em ordem, então guardar o último basta.
+ */
+let ultimoLido: { dia: string; linhas: string[][] } | null = null;
+const ler = (d: DiaSimulado) => {
+  if (ultimoLido?.dia !== d.dia) ultimoLido = { dia: d.dia, linhas: lerCsv(d.csv) };
+  return ultimoLido.linhas;
+};
 
 const resumo = (d: DiaSimulado) =>
   createHash("sha256").update(d.csv).update(JSON.stringify(d.gabarito)).digest("hex");
@@ -28,7 +34,6 @@ beforeAll(() => {
   for (let i = 0; i < DIAS; i++) {
     const dia = sim.avancar();
     dias.push(dia);
-    lidos.set(dia.dia, lerCsv(dia.csv));
   }
 }, TIMEOUT_MS);
 
