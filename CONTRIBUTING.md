@@ -17,10 +17,13 @@ O projeto segue o fluxo de uma equipe de produto: tudo começa numa issue e entr
    fix(web): impede o hub de editar protocolo de outra região
    ```
 
-   Escopos usados: `engine`, `synth`, `db`, `web`, `analytics`, `ci`, `docs`, `adr`.
+   Escopos usados: `engine`, `synth`, `db`, `web`, `analytics`, `ci`, `docs`, `adr`, mais `lint`, `deps`, `deps-dev` e
+   `dependabot`. A lista fica em [scripts/pr.ts](scripts/pr.ts); escopo novo entra ali e aqui.
 
 4. **Pull Request** com o template preenchido, `Closes #N` e o CI verde. A entrada é por _Squash and merge_, e a
-   branch é apagada depois.
+   branch é apagada depois. O título do PR vira a mensagem do commit na `main`, por isso segue as mesmas regras dos
+   commits. O check "Título e corpo do PR" recusa título fora de Conventional Commits, seção do template sem texto e
+   `Closes #` sem número; ao editar o PR, ele roda de novo.
 5. **Releases:** ao fechar um marco do [roteiro](docs/roadmap.md), sai uma tag SemVer (`v0.1.0`) com release notes.
 
 ## Regras que não se negociam

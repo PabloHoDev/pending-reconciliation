@@ -83,6 +83,9 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   (tipado, com os problemas ao lado) e o funil, numa transação só, com os avisos de nome parecido e de ano sem base
   em `audit.avisos`. As travas recusam o extrato velho e o filtrado, e
   só os últimos 7 dias de detalhe ficam no banco ([execucao.test.ts](packages/engine/src/execucao.test.ts)).
+- **Histórico da `main` conferido no PR.** O título do PR vira o commit do _Squash and merge_, então um check
+  recusa título fora de Conventional Commits, template sem preencher e `Closes #` sem número
+  ([pr.ts](scripts/pr.ts)).
 - **Testes com o ID da regra no nome** (`RN-04: o banco deriva a fase de área + status`), rodando num Postgres de
   verdade (PGlite), sem Docker.
 

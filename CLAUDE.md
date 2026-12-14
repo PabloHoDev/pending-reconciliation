@@ -17,6 +17,8 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
   sincroniza a `main` e faz `git add`/`commit`/`push` é o dono do repositório. O Claude prepara as mudanças, roda os
   checks e entrega os commits agrupados por assunto, com a mensagem pronta.
 - Sem assinatura de ferramenta em commits, PRs ou documentos.
+- O título do PR vira o commit da `main`: Conventional Commits, com tipo e escopo de `scripts/pr.ts`. O corpo segue o
+  template, com as seções preenchidas e `Closes #N`. O check "Título e corpo do PR" confere os dois.
 - Teste de regra de negócio cita o ID no nome: `it("RN-07: devolve só com DEVOLVIDO nos dois estágios")`.
 - `fase` é coluna gerada no banco (RN-04) e nunca é escrita. O motor usa `derivarFase`, com a mesma regra; o teste
   `packages/engine/src/fase.test.ts` compara as duas. Mudou uma, mude a outra.
