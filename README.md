@@ -225,7 +225,7 @@ npm run implantar   # implantação da CRP: cadastro, parceiros de fora conhecid
 npm run engine -- --date 2026-01-05  # motor em simulação sobre o extrato do dia
 npm run engine -- --date 2026-01-05 --mode gravacao  # grava o dia na CRP (um por vez, em ordem)
 npm run equipes -- --date 2026-01-05  # as equipes editam o acompanhamento (DEVOLVIDO da RN-07)
-npm run seed -- --start 2026-01-05 --days 60 --seed 42  # num banco vazio: tudo acima, 60 dias gravados (~6 min)
+npm run seed -- --start 2026-01-05 --days 60 --seed 42  # num banco vazio: tudo acima, 60 dias gravados (~7 min)
 npm run avaliar:matching -- --sementes 200  # precisão × revocação do aviso de nome parecido (RN-11)
 npm run medir:execucao -- --repeticoes 7    # tempo de cada etapa da gravação de um dia (ADR-0006)
 npm run dev         # aplicação web em http://localhost:3000
