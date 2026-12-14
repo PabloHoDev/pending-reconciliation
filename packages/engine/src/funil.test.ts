@@ -1,4 +1,5 @@
-import { criarSimulacao, gerarMundo, RESULTADOS_DO_FUNIL as DO_GABARITO } from "@orvalia/synth";
+import { RESULTADOS_DO_FUNIL as DO_GABARITO } from "@orvalia/synth";
+import { simulacaoDeReferencia } from "@orvalia/synth/testing";
 import type { DiaSimulado } from "@orvalia/synth";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { LinhaTipada } from "./extrato.ts";
@@ -205,13 +206,12 @@ describe("aplicarFunil", () => {
 describe("contra o gabarito do gerador (semente 42)", () => {
   const TIMEOUT_MS = 180_000;
   const DIAS = 10;
-  const mundo = gerarMundo(42);
   const dias: { simulado: DiaSimulado; funil: Funil | null }[] = [];
 
   beforeAll(() => {
-    const sim = criarSimulacao(mundo, "2026-01-05");
+    const { mundo, cargaInicial, dias: simulados } = simulacaoDeReferencia(DIAS);
     // O motor tem a própria memória: começa na carga inicial e só soma o que ele mesmo criou.
-    const conhecidos = new Set(sim.cargaInicial);
+    const conhecidos = new Set(cargaInicial);
     const contexto: ContextoDoFunil = {
       carteira: new Set(mundo.carteira.map((p) => normalizarNome(p.nome))),
       anoDaBase: 2026,
@@ -220,8 +220,7 @@ describe("contra o gabarito do gerador (semente 42)", () => {
         mundo.fora.filter((p) => p.conhecidoPelaCrp).map((p) => normalizarNome(p.nome)),
       ),
     };
-    for (let i = 0; i < DIAS; i++) {
-      const simulado = sim.avancar();
+    for (const simulado of simulados) {
       // Dia travado: o arquivo é recusado antes do funil (seção 4), que não roda.
       if (simulado.gabarito.trava !== null) {
         dias.push({ simulado, funil: null });

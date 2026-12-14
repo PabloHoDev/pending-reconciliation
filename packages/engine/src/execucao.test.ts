@@ -1,6 +1,7 @@
 import type { ConexaoPGlite } from "@orvalia/db/client";
 import { criarBancoDeTeste } from "@orvalia/db/testing";
-import { criarSimulacao, gerarMundo, implantarCrp, type DiaSimulado } from "@orvalia/synth";
+import { implantarCrp, type DiaSimulado } from "@orvalia/synth";
+import { simulacaoDeReferencia } from "@orvalia/synth/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { simular, type ResultadoDaExecucao } from "./execucao.ts";
 import { VERSAO_REGRAS } from "./versao.ts";
@@ -39,14 +40,12 @@ const br = (iso: string) => iso.split("-").reverse().join("/");
 
 beforeAll(async () => {
   conexao = await criarBancoDeTeste();
-  const mundo = gerarMundo(42);
-  const sim = criarSimulacao(mundo, "2026-01-05");
   // A implantação usa o ERP antes do primeiro dia: o mesmo estado que o gabarito toma como já conhecido.
-  const carga = sim.cargaInicial.map((p) => sim.erp.repasses.get(p)!);
-  await implantarCrp(conexao.db, { mundo, dia: "2026-01-02", carga });
-  parceiro = mundo.carteira[0]!.nome;
+  const ref = simulacaoDeReferencia(1);
+  await implantarCrp(conexao.db, ref.legado);
+  parceiro = ref.mundo.carteira[0]!.nome;
   protocolosNaCrp = (await contar("crp.protocolos"))!;
-  dia = sim.avancar();
+  dia = ref.dias[0]!;
   resultado = await simular(conexao.db, { dia: dia.dia, arquivo: dia.arquivo, texto: dia.csv });
 }, TIMEOUT_MS);
 

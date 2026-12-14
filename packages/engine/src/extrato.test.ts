@@ -1,4 +1,5 @@
-import { criarSimulacao, gerarMundo, type DefeitoDeLinha, type DiaSimulado } from "@orvalia/synth";
+import type { DefeitoDeLinha, DiaSimulado } from "@orvalia/synth";
+import { simulacaoDeReferencia } from "@orvalia/synth/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Problema } from "./contrato.ts";
 import { ExtratoInvalido, lerExtrato, type ExtratoLido } from "./extrato.ts";
@@ -105,19 +106,14 @@ const PROBLEMA_DO_DEFEITO: Record<DefeitoDeLinha, Problema | null> = {
 
 describe("contra o gabarito do gerador (semente 42)", () => {
   const TIMEOUT_MS = 120_000;
-  const mundo = gerarMundo(42);
-  const nomeOficial = new Map([...mundo.carteira, ...mundo.fora].map((p) => [p.codigo, p.nome]));
-  const dias: { simulado: DiaSimulado; lido: ExtratoLido; parceiros: Map<string, string> }[] = [];
+  const ref = simulacaoDeReferencia(5);
+  const nomeOficial = new Map(
+    [...ref.mundo.carteira, ...ref.mundo.fora].map((p) => [p.codigo, p.nome]),
+  );
+  const dias: { simulado: DiaSimulado; lido: ExtratoLido }[] = [];
 
   beforeAll(() => {
-    const sim = criarSimulacao(mundo, "2026-01-05");
-    for (let i = 0; i < 5; i++) {
-      const simulado = sim.avancar();
-      const parceiros = new Map(
-        [...sim.erp.repasses.values()].map((r) => [r.protocolo, r.parceiro]),
-      );
-      dias.push({ simulado, lido: lerExtrato(simulado.csv), parceiros });
-    }
+    for (const simulado of ref.dias) dias.push({ simulado, lido: lerExtrato(simulado.csv) });
   }, TIMEOUT_MS);
 
   it("lê o dia de negócio e todas as linhas de cada extrato", () => {
@@ -145,9 +141,9 @@ describe("contra o gabarito do gerador (semente 42)", () => {
   it(
     "RN-01: o nome digitado de outro jeito normaliza igual ao nome oficial do parceiro",
     () => {
-      const divergentes = dias.flatMap(({ lido, parceiros }) =>
+      const divergentes = dias.flatMap(({ lido }) =>
         lido.linhas.flatMap((l) => {
-          const oficial = nomeOficial.get(parceiros.get(l.protocolo ?? "") ?? "") ?? "";
+          const oficial = nomeOficial.get(ref.parceiroDe.get(l.protocolo ?? "") ?? "") ?? "";
           return l.parceiroNormalizado === normalizarNome(oficial) ? [] : [l.parceiro];
         }),
       );

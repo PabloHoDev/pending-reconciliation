@@ -6,6 +6,7 @@ import { RESULTADOS_DO_FUNIL } from "./gabarito.ts";
 import { gerarMundo } from "./mundo.ts";
 import { chaveDeNome } from "./nomes.ts";
 import { criarSimulacao, type DiaSimulado } from "./simulacao.ts";
+import { DIAS_EM_CACHE, simulacaoDeReferencia } from "./testing.ts";
 
 const TIMEOUT_MS = 120_000;
 /** De 05/01 a 30/01/2026: pega o extrato filtrado (22/01) e o velho (29/01) da semente 42. */
@@ -39,6 +40,20 @@ describe("reprodutibilidade", () => {
     () => {
       const outra = criarSimulacao(mundo, "2026-01-05");
       for (let i = 0; i < 2; i++) expect(resumo(outra.avancar())).toBe(resumo(dias[i]!));
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "a simulação de referência que os outros testes leem (testing.ts) é a do gerador",
+    () => {
+      const ref = simulacaoDeReferencia(DIAS_EM_CACHE);
+      expect(ref.cargaInicial).toEqual(cargaInicial);
+      expect(ref.dias).toHaveLength(DIAS_EM_CACHE);
+      ref.dias.forEach((d, i) => {
+        expect(resumo(d), d.dia).toBe(resumo(dias[i]!));
+        expect(d.eventos, d.dia).toEqual(dias[i]!.eventos);
+      });
     },
     TIMEOUT_MS,
   );
