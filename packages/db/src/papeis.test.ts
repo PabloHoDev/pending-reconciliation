@@ -15,6 +15,9 @@ const JANELA_DE_7_DIAS = [
 ];
 type Papel = (typeof PAPEIS)[number];
 
+/** As tabelas de audit que o motor altera depois de inserir: a execução é aberta e fechada. O resto só recebe insert. */
+const AUDIT_COM_UPDATE = ["audit.execucoes"];
+
 /** Os únicos campos de `crp.protocolos` que a aplicação pode alterar (RN-09). */
 const CAMPOS_DAS_EQUIPES = [
   "analista_central",
@@ -223,10 +226,23 @@ describe("controle otimista", () => {
 describe("orv_engine", () => {
   it("lê e escreve em todas as tabelas de crp, audit, raw e staging", async () => {
     for (const tabela of await tabelas("crp", "audit", "raw", "staging")) {
-      for (const privilegio of ["SELECT", "INSERT", "UPDATE"]) {
+      for (const privilegio of ["SELECT", "INSERT"]) {
         expect(await pode("orv_engine", tabela, privilegio), `${privilegio} ${tabela}`).toBe(true);
       }
     }
+    for (const tabela of await tabelas("crp", "raw", "staging")) {
+      expect(await pode("orv_engine", tabela, "UPDATE"), `UPDATE ${tabela}`).toBe(true);
+    }
+  });
+
+  it("em audit, só altera a execução: o resto da trilha só recebe insert", async () => {
+    for (const tabela of await tabelas("audit")) {
+      const altera = AUDIT_COM_UPDATE.includes(tabela);
+      expect(await pode("orv_engine", tabela, "UPDATE"), `UPDATE ${tabela}`).toBe(altera);
+    }
+    expect(await comoPapel("orv_engine", "update audit.funil set linhas = 0 returning 1")).toEqual({
+      erro: expect.stringMatching(/permission denied/),
+    });
   });
 
   it("não apaga nem trunca: protocolo não some, muda de destino", async () => {

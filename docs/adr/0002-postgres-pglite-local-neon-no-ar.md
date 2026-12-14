@@ -32,7 +32,8 @@ O banco é o centro do projeto: substitui as planilhas compartilhadas e guarda a
   `abrirBanco()` (`@orvalia/db/client`), que decide pela função pura `decidirConexao` e recusa antes de conectar:
   - `DATABASE_URL` sem `ORV_AMBIENTE` (`preview` ou `producao`): o processo precisa dizer onde está;
   - `ORV_AMBIENTE=producao` sem `NODE_ENV=production`;
-  - uma URL cujo host é o de produção (`ORV_HOST_PRODUCAO`) rotulada como `preview`;
+  - `DATABASE_URL` sem `ORV_HOST_PRODUCAO`: sem o host de produção, nada garante que a URL não é a de produção;
+  - uma URL cujo host é o de produção (`ORV_HOST_PRODUCAO`) rotulada como `preview`, ou `producao` com outro host;
   - qualquer `DATABASE_URL` durante os testes (`NODE_ENV=test`): testes rodam só no PGlite;
   - `ORV_AMBIENTE=producao` sem `DATABASE_URL`: produção nunca cai no banco local.
 

@@ -45,7 +45,13 @@ describe("decidirConexao: sem DATABASE_URL", () => {
 
 describe("decidirConexao: com DATABASE_URL", () => {
   it("aceita preview", () => {
-    expect(decidirConexao({ DATABASE_URL: URL_PREVIEW, ORV_AMBIENTE: "preview" })).toEqual({
+    expect(
+      decidirConexao({
+        DATABASE_URL: URL_PREVIEW,
+        ORV_AMBIENTE: "preview",
+        ORV_HOST_PRODUCAO: HOST_PRODUCAO,
+      }),
+    ).toEqual({
       tipo: "postgres",
       url: URL_PREVIEW,
       ambiente: "preview",
@@ -65,6 +71,25 @@ describe("decidirConexao: com DATABASE_URL", () => {
     });
     expect(recusa({ ...env, NODE_ENV: "development" })).toMatch(/nunca rodam em produção/);
     expect(recusa(env)).toMatch(/nunca rodam em produção/);
+  });
+
+  it("recusa URL sem ORV_HOST_PRODUCAO, mesmo de preview", () => {
+    expect(recusa({ DATABASE_URL: URL_PREVIEW, ORV_AMBIENTE: "preview" })).toMatch(
+      /sem ORV_HOST_PRODUCAO/,
+    );
+    expect(
+      recusa({ DATABASE_URL: URL_PRODUCAO, ORV_AMBIENTE: "preview", ORV_HOST_PRODUCAO: " " }),
+    ).toMatch(/sem ORV_HOST_PRODUCAO/);
+  });
+
+  it("recusa produção com URL que não é a de produção", () => {
+    const mensagem = recusa({
+      DATABASE_URL: URL_PREVIEW,
+      ORV_AMBIENTE: "producao",
+      ORV_HOST_PRODUCAO: HOST_PRODUCAO,
+      NODE_ENV: "production",
+    });
+    expect(mensagem).toMatch(/não para o banco de produção/);
   });
 
   it("recusa URL sem ORV_AMBIENTE ou com um valor desconhecido", () => {
@@ -91,8 +116,8 @@ describe("decidirConexao: com DATABASE_URL", () => {
 
   it("recusa URL inválida sem repetir o texto dela", () => {
     const invalida = `isto não é url ${SENHA}`;
-    expect(recusa({ DATABASE_URL: invalida, ORV_AMBIENTE: "preview" })).toBe(
-      "DATABASE_URL não é uma URL válida.",
-    );
+    expect(
+      recusa({ DATABASE_URL: invalida, ORV_AMBIENTE: "preview", ORV_HOST_PRODUCAO: HOST_PRODUCAO }),
+    ).toBe("DATABASE_URL não é uma URL válida.");
   });
 });
