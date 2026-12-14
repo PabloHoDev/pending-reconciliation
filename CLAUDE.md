@@ -23,6 +23,10 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
 - `fase` é coluna gerada no banco (RN-04) e nunca é escrita. O motor usa `derivarFase`, com a mesma regra; o teste
   `packages/engine/src/fase.test.ts` compara as duas. Mudou uma, mude a outra.
 - Escrita da aplicação só nos campos das equipes, com autorização no servidor (RN-09).
+- O schema `analytics` (views e views materializadas do painel) fica fora do `schemaFilter` do Drizzle: muda por
+  migration SQL escrita à mão (`npx drizzle-kit generate --custom --name …` em `packages/db`). View materializada
+  nova entra em `VIEWS_DO_PAINEL` (`packages/engine/src/execucao.ts`), com índice único (o refresh é `CONCURRENTLY`)
+  e `GRANT MAINTAIN` para o `orv_engine` na mesma migration.
 - Mudança de esquema = migration Drizzle nova. Nunca edite uma migration já aplicada na `main`.
 - Tabela ou schema novo concede as permissões dos papéis (`orv_*`) na mesma migration; o `papeis.test.ts` falha se
   faltar. Nada de `ALTER DEFAULT PRIVILEGES`.
@@ -74,7 +78,7 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
   `crp.parceiros_fora`, então a implantação e o motor usam a mesma função.
 - `npm run engine -- --date AAAA-MM-DD [--mode simulacao|gravacao] [--in pasta]`: roda o motor sobre
   `EXR_AAAAMMDD.csv` (padrão `data/raw/synth/extratos/`). Simula por padrão; `gravacao` grava o dia na CRP, um dia por
-  vez e em ordem. Sai com 0 (simulada ou gravada), 2 (recusada pelas travas) ou 1 (erro). A execução fica em `@orvalia/engine/execucao` (lê arquivo e grava no banco); o índice
+  vez e em ordem. Sai com 0 (simulada ou gravada), 2 (recusada pelas travas), 3 (gravada, mas o refresh do painel falhou: RN-10) ou 1 (erro). A execução fica em `@orvalia/engine/execucao` (lê arquivo e grava no banco); o índice
   do motor continua puro, porque a aplicação web o importa.
 - `npm run avaliar:matching -- --sementes 200`: avalia o aviso de parceiro parecido (RN-11) contra o gerador e imprime,
   em Markdown, o resumo das medidas e a curva de precisão × revocação (~6 min com 200 sementes). A medida e o limiar do

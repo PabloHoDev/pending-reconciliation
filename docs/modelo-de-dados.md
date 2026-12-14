@@ -200,8 +200,10 @@ garante a segunda camada: mesmo com um bug na aplicação, o papel `orv_web` nã
   criado no deploy (Etapa 7) e só recebe a participação no grupo (`GRANT orv_web TO …`).
 - Não há `ALTER DEFAULT PRIVILEGES`: **cada migration que cria tabela ou schema concede, ali mesmo**, o que cada
   papel pode fazer nela. Por isso a tabela acima mostra o destino; hoje valem as permissões sobre `crp`,
-  `audit`, `raw` e `staging` (migrations `0001`, `0003`, `0004`, `0005` e `0006`), e as do `orv_synth` sobre `erp` (lê, escreve e apaga).
-  `analytics` (Etapa 5) traz as suas quando for criado; até lá `orv_readonly` não alcança nada. `raw` e `staging` são só do motor: nem a aplicação lê.
+  `audit`, `raw` e `staging` (migrations `0001`, `0003`, `0004`, `0005` e `0006`), as do `orv_synth` sobre `erp` (lê, escreve e apaga)
+  e as de `analytics` (migration `0007`): `orv_engine`, `orv_web` e `orv_readonly` só leem, e o motor tem `MAINTAIN`
+  nas views materializadas para dar o refresh sem ser dono delas (Postgres 17 ou mais novo). `orv_readonly` lê a
+  consolidada sem ler a CRP: a view roda com a permissão do dono. `raw` e `staging` são só do motor: nem a aplicação lê.
 - `orv_engine` tem `SELECT`, `INSERT` e `UPDATE`, sem `DELETE` nem `TRUNCATE`: protocolo não some, muda de destino.
   Em `audit`, o `UPDATE` vale só para `audit.execucoes`, que é aberta e fechada; o resto (`funil`, `funil_linhas`,
   `avisos`, `quebras_regra` e `alteracoes`) só recebe insert, e nem o motor reescreve a trilha de uma execução
@@ -215,18 +217,25 @@ garante a segunda camada: mesmo com um bug na aplicação, o papel `orv_web` nã
 
 ## 6. `analytics` · o que o painel lê
 
-Nada desta seção está no banco ainda: o schema chega com a camada analítica (Etapa 5, #8).
+O schema chega com a camada analítica (Etapa 5, #8), em SQL escrito à mão (migration `0007`), fora do
+`schemaFilter` do Drizzle. As idades contam dias corridos até o **dia de referência**, o último dia de negócio
+gravado (`analytics.dia_referencia`): entre uma gravação e outra, o painel mostra o mesmo número a qualquer hora.
 
-| Objeto                            | Tipo               | Conteúdo                                                                                            |
-| --------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------- |
-| `analytics.consolidada`           | view               | Todos os protocolos com destino, base, região, fase e idade: a "visão única" (RN-10)                |
-| `analytics.mv_aging`              | view materializada | Idade dos abertos por região e fase (p50, p90, faixas)                                              |
-| `analytics.mv_throughput_semanal` | view materializada | Entradas, conclusões e taxa de conclusão por semana e região                                        |
-| `analytics.mv_lead_time_fase`     | view materializada | Tempo em cada fase, a partir de `crp.protocolos_historico`                                          |
-| `analytics.mv_volume_execucoes`   | view materializada | Volumes por execução com **z-score robusto** (mediana e MAD em janela móvel) e marcação de anomalia |
-| `analytics.previsao_backlog`      | tabela             | Previsão de backlog por semana (baseline ingênuo × suavização exponencial), com o erro medido       |
+| Objeto                            | Tipo               | Conteúdo                                                                                                                                                                                                                 |
+| --------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `analytics.dia_referencia`        | view               | O último dia de negócio gravado (hoje, antes da primeira gravação)                                                                                                                                                       |
+| `analytics.consolidada`           | view               | A "visão única" (RN-10): todos os protocolos com destino, base, região, praça, parceiro, área, status, fase, valor, datas e `idade_dias` (até a conclusão ou o dia de referência). Sem os campos das equipes             |
+| `analytics.mv_aging`              | view materializada | Acompanhamento por região e fase: protocolos, valor, idade p50 e p90 e as faixas até 30, 31 a 60, 61 a 90 e acima de 90 dias                                                                                             |
+| `analytics.mv_throughput_semanal` | view materializada | Por semana gravada (segunda a domingo) e região: entradas (`data_inicio`), conclusões (`data_conclusao`), saldo e conclusões por entrada (acima de 1, o acompanhamento encolheu)                                         |
+| `analytics.mv_lead_time_fase`     | view materializada | Por fase, menos Concluído: passagens, média, p50 e p90 em dias. Períodos seguidos do histórico na mesma fase viram uma passagem; entram só as que começaram numa execução (a implantação não sabe o início) e terminaram |
+| `analytics.mv_volume_execucoes`   | view materializada | Volumes por execução com **z-score robusto** (mediana e MAD em janela móvel) e marcação de anomalia. A seguir                                                                                                            |
+| `analytics.previsao_backlog`      | tabela             | Previsão de backlog por semana (baseline ingênuo × suavização exponencial), com o erro medido. A seguir                                                                                                                  |
 
-O refresh roda depois da gravação, **fora** da transação da execução (RN-10): falhar aqui não desfaz a gravação.
+O refresh roda depois da gravação, **fora** da transação da execução (RN-10), numa transação própria como
+`orv_engine` e com `REFRESH MATERIALIZED VIEW CONCURRENTLY` (cada view tem um índice único), para o painel continuar
+lendo a versão anterior enquanto a nova é calculada. O tempo vai para `tempos_ms.painel`. Se falhar, a gravação
+fica, a execução termina como `gravada_com_pendencia_painel` (código de saída 3) e o refresh da gravação seguinte
+recalcula tudo. Esse dia conta como gravado para a idempotência.
 
 **Orçamento de armazenamento (plano gratuito):** o extrato bruto ocupa a maior parte. Por isso `raw.*`,
 `staging.*` e `audit.funil_linhas` ficam só com os últimos 7 dias de negócio (limpeza no fim de cada execução).

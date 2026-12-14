@@ -11,7 +11,8 @@ semente.
 
 > **Situação:** em construção. As Etapas 0 a 4 de um roteiro que vai da 0 à 8 estão prontas (release `v0.3.0`): a
 > fundação, o gerador do mundo sintético, o funil de regras, a resolução de entidades e a gravação dos estados,
-> destinos, histórico e auditoria dos protocolos. A próxima é a camada analítica (Etapa 5). Veja o
+> destinos, histórico e auditoria dos protocolos. A camada analítica (Etapa 5) está em curso: a consolidada e as
+> views do painel já são atualizadas a cada gravação. Veja o
 > [status por etapa](#status) e o [roteiro](docs/roadmap.md).
 
 ## O problema
@@ -102,6 +103,12 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   registra cada campo alterado. Antes do `COMMIT`, reconta no banco o que mudou e compara com o plano (ADR-0003). Um
   dia é gravado uma vez só, e nunca depois de um dia posterior. O teste grava 3 dias seguidos e confere a CRP contra
   o ERP simulado ([gravacao.test.ts](packages/engine/src/gravacao.test.ts)).
+- **Painel atualizado depois do commit, sem arriscar a gravação (RN-10).** O schema `analytics` traz a consolidada
+  (todos os protocolos, com a idade até o último dia gravado) e as views materializadas de idade por região e fase,
+  entradas e conclusões por semana e tempo em cada fase, este juntando os períodos seguidos do histórico na mesma
+  fase. O motor dá o refresh numa transação própria, com `MAINTAIN` e sem ser dono das views; se falhar, o dia fica
+  gravado como `gravada_com_pendencia_painel` (código de saída 3). O teste recalcula cada view a partir da CRP e
+  força a falha tirando a permissão ([gravacao.test.ts](packages/engine/src/gravacao.test.ts)).
 - **Equipes simuladas, com o gabarito da RN-07.** O gerador também faz o papel das equipes: edita o acompanhamento
   como a aplicação (`orv_web`, só os campos delas) e marca `DEVOLVIDO` em ~1 % dos protocolos nos dois estágios e em
   ~1 % num só. O teste confere que a gravação seguinte manda para devoluções exatamente os do gabarito
@@ -141,7 +148,7 @@ flowchart LR
 | 2     | Qualidade de dados e funil de regras                   | ✅ pronta    |
 | 3     | Resolução de entidades avaliada (`v0.2.0`)             | ✅ pronta    |
 | 4     | Estados, destinos, SCD2, auditoria e travas (`v0.3.0`) | ✅ pronta    |
-| 5     | Camada analítica, anomalias e previsão (`v0.4.0`)      | ⏳ planejada |
+| 5     | Camada analítica, anomalias e previsão (`v0.4.0`)      | 🚧 em curso  |
 | 6     | Interface web com personas (`v0.5.0`)                  | ⏳ planejada |
 | 7     | Deploy, cron diário e restauração do demo (`v0.9.0`)   | ⏳ planejada |
 | 8     | README final, resultados e release (`v1.0.0`)          | ⏳ planejada |
@@ -168,6 +175,10 @@ com controle otimista, histórico SCD2 das fases e cada campo alterado em `audit
 antes do `COMMIT`. Cada dia é gravado uma vez só e em ordem. `npm run equipes` simula as edições das equipes, com o
 `DEVOLVIDO` da RN-07, para exercitar as devoluções. A Etapa 4 fecha a release
 [`v0.3.0`](https://github.com/PabloHoDev/pending-reconciliation/releases/tag/v0.3.0).
+
+A Etapa 5 está em curso. Cada gravação atualiza, depois do `COMMIT`, a camada que o painel vai ler: a
+`analytics.consolidada` e as views de idade do acompanhamento, de entradas e conclusões por semana e de tempo em cada
+fase. Faltam o volume por execução com detecção de anomalias e a previsão de backlog.
 
 ## Stack
 
