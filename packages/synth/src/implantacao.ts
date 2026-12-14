@@ -98,11 +98,20 @@ export function estagiosDoArquivo(repasse: Pick<Repasse, "area" | "status">): {
 /**
  * Grava a implantação da CRP (a migração das planilhas antigas): regiões, filiais, equipe, carteira, os parceiros
  * de fora já conhecidos (RN-11) e os protocolos da carga inicial. Os concluídos vão para o arquivo do ano (RN-06) com a conclusão no dia da implantação, porque as
- * planilhas antigas não guardavam a data; os outros, para o acompanhamento. Tudo numa transação, como
+ * planilhas antigas não guardavam a data; os outros, para o acompanhamento. Cada protocolo ganha o primeiro período
+ * do histórico (SCD2), aberto no dia da implantação. Tudo numa transação, como
  * `orv_engine`: se a CRP já tem dados, recusa sem mexer em nada.
  */
 export async function implantarCrp(db: Banco, legado: Legado): Promise<ResumoImplantacao> {
-  const { regioes, filiais, membrosEquipe, parceirosCarteira, parceirosFora, protocolos } = schema;
+  const {
+    regioes,
+    filiais,
+    membrosEquipe,
+    parceirosCarteira,
+    parceirosFora,
+    protocolos,
+    protocolosHistorico,
+  } = schema;
   const { mundo, dia, carga } = legado;
 
   return db.transaction(async (tx) => {
@@ -113,6 +122,7 @@ export async function implantarCrp(db: Banco, legado: Legado): Promise<ResumoImp
       union all select 'parceiros_carteira' from crp.parceiros_carteira
       union all select 'parceiros_fora' from crp.parceiros_fora
       union all select 'protocolos' from crp.protocolos
+      union all select 'protocolos_historico' from crp.protocolos_historico
       limit 1`);
     if (ocupadas.rows.length > 0) {
       throw new ImplantacaoRecusada(
@@ -179,6 +189,17 @@ export async function implantarCrp(db: Banco, legado: Legado): Promise<ResumoImp
     });
     for (let i = 0; i < linhas.length; i += LOTE) {
       await tx.insert(protocolos).values(linhas.slice(i, i + LOTE));
+    }
+    // SCD2: o primeiro período de cada protocolo começa na implantação, sem execução.
+    const periodos = linhas.map(({ protocolo, area, status, destino }) => ({
+      protocolo,
+      area,
+      status,
+      destino,
+      validoDe: dia,
+    }));
+    for (let i = 0; i < periodos.length; i += LOTE) {
+      await tx.insert(protocolosHistorico).values(periodos.slice(i, i + LOTE));
     }
 
     return {
