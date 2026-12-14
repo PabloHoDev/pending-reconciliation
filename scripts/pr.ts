@@ -65,6 +65,25 @@ export function checarTitulo(titulo: string): string[] {
   return problemas;
 }
 
+/**
+ * Tira os comentários HTML, como o GitHub faz ao mostrar o corpo. Repete até não sobrar nenhum, para que
+ * `<!-<!---->-` não vire um comentário novo, e um `<!--` sem fecho esconde o resto do texto.
+ */
+export function semComentarios(texto: string): string {
+  let anterior: string;
+  do {
+    anterior = texto;
+    texto = texto.replace(/<!--[\s\S]*?-->/g, "");
+  } while (texto !== anterior);
+  const aberto = texto.indexOf("<!--");
+  return aberto === -1 ? texto : texto.slice(0, aberto);
+}
+
+/** Tira blocos e trechos de código: um `Closes #` citado como exemplo não é referência a issue. */
+export function semCodigo(texto: string): string {
+  return texto.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
+}
+
 /** Texto de uma seção `## Nome` até a próxima `## `, sem comentários HTML. `undefined` se a seção não existe. */
 export function textoDaSecao(corpo: string, nome: string): string | undefined {
   const linhas = corpo.replace(/\r\n/g, "\n").split("\n");
@@ -72,7 +91,7 @@ export function textoDaSecao(corpo: string, nome: string): string | undefined {
   if (inicio === -1) return undefined;
   const fim = linhas.findIndex((linha, i) => i > inicio && linha.startsWith("## "));
   const trecho = linhas.slice(inicio + 1, fim === -1 ? undefined : fim).join("\n");
-  return trecho.replace(/<!--[\s\S]*?-->/g, "").trim();
+  return semComentarios(trecho).trim();
 }
 
 export function checarCorpo(corpo: string): string[] {
@@ -84,10 +103,11 @@ export function checarCorpo(corpo: string): string[] {
     else if (texto === "")
       problemas.push(`A seção "${secao}" está sem texto, só com o comentário do template.`);
   }
-  if (REFERENCIA_SEM_NUMERO.test(corpo)) {
+  const visivel = semCodigo(semComentarios(corpo));
+  if (REFERENCIA_SEM_NUMERO.test(visivel)) {
     problemas.push(`Há um "Closes #" ou "Refs #" sem número de issue.`);
   }
-  if (!REFERENCIA.test(corpo)) {
+  if (!REFERENCIA.test(visivel)) {
     problemas.push(`Falta a issue: "Closes #N" (fecha) ou "Refs #N" (só referencia).`);
   }
   return problemas;

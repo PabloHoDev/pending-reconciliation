@@ -1,6 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { checarCorpo, checarPr, checarTitulo, textoDaSecao } from "./pr.ts";
+import {
+  checarCorpo,
+  checarPr,
+  checarTitulo,
+  semCodigo,
+  semComentarios,
+  textoDaSecao,
+} from "./pr.ts";
 
 const TEMPLATE = readFileSync(
   new URL("../.github/pull_request_template.md", import.meta.url),
@@ -41,6 +48,22 @@ describe("checarTitulo", () => {
   it("recusa tipo e escopo fora da lista, dizendo quais valem", () => {
     expect(checarTitulo("feature(engine): algo")[0]).toMatch(/Tipo "feature".*feat, fix/);
     expect(checarTitulo("feat(motor): algo")[0]).toMatch(/Escopo "motor".*engine, synth/);
+  });
+});
+
+describe("semComentarios", () => {
+  it("tira comentários até não sobrar nenhum, inclusive os montados por outros", () => {
+    expect(semComentarios("a<!-- x -->b<!-<!---->- y -->c")).toBe("abc");
+  });
+
+  it("um comentário sem fecho esconde o resto, como no GitHub", () => {
+    expect(semComentarios("a\n<!-- sem fecho\nb")).toBe("a\n");
+  });
+});
+
+describe("semCodigo", () => {
+  it("tira trechos e blocos de código", () => {
+    expect(semCodigo("um `Closes #` aqui\n```\nCloses #\n```\nfim")).toBe("um  aqui\n\nfim");
   });
 });
 
@@ -85,6 +108,23 @@ describe("checarCorpo", () => {
   it("recusa um Closes sem número mesmo com outro numerado", () => {
     expect(checarCorpo(preencher(TEMPLATE) + "\nCloses #\n")).toEqual([
       'Há um "Closes #" ou "Refs #" sem número de issue.',
+    ]);
+  });
+});
+
+describe("checarCorpo e o texto que não aparece", () => {
+  it("ignora um Closes # citado em código, como na explicação do próprio check (#76)", () => {
+    const corpo = preencher(TEMPLATE).replace(
+      "- Confere o título do PR no CI.",
+      "- Um `Closes #` sem número também é recusado.",
+    );
+    expect(checarCorpo(corpo)).toEqual([]);
+  });
+
+  it("não aceita como issue um Closes #N que só está em código ou comentário", () => {
+    const corpo = preencher(TEMPLATE).replace("Closes #67", "`Closes #67` <!-- Refs #67 -->");
+    expect(checarCorpo(corpo)).toEqual([
+      'Falta a issue: "Closes #N" (fecha) ou "Refs #N" (só referencia).',
     ]);
   });
 });
