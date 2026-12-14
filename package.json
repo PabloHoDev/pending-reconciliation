@@ -26,6 +26,7 @@
     "db:generate": "npm run db:generate -w @orvalia/db",
     "synth": "npm run synth -w @orvalia/synth --",
     "implantar": "npm run implantar -w @orvalia/synth",
+    "equipes": "npm run equipes -w @orvalia/synth --",
     "engine": "npm run engine -w @orvalia/engine --",
     "avaliar:matching": "npm run avaliar:matching -w @orvalia/engine --"
   },

@@ -23,6 +23,19 @@ export {
   type DefeitoDeLinha,
   type DefeitoDoDia,
 } from "./defeitos.ts";
+export {
+  decidirEdicoes,
+  destinoDaEquipe,
+  DEVOLVIDO,
+  editarCrp,
+  EdicaoEmConflito,
+  PAPEL_DAS_EQUIPES,
+  PARAMETROS_EQUIPES,
+  type DestinoDaEquipe,
+  type Edicao,
+  type GabaritoDasEquipes,
+  type ProtocoloDaEquipe,
+} from "./equipes.ts";
 export { COLUNAS_EXR, nomeDoArquivo, type ColunaExr, type LinhaExr } from "./extrato.ts";
 export {
   ANO_DA_BASE_ATUAL,
