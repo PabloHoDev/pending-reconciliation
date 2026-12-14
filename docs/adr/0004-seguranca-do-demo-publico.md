@@ -117,7 +117,9 @@ CONFLICT DO UPDATE` atômico), não em memória: numa função serverless cada r
 - `.env.example` ganha `RATE_LIMIT_SECRET` e troca `OPERATOR_GITHUB_LOGIN` por `OPERATOR_GITHUB_ID`.
 - A Etapa 6 (#9) implementa os itens 2 a 6, com os testes citados. A Etapa 7 (#10) implementa o item 7 e confere os
   cabeçalhos no ar. Os papéis do banco entram pela #31, e a trava de conexão pela #32.
-- O tempo da simulação dentro de uma função serverless precisa ser medido na Etapa 4. Se não couber no limite da
-  plataforma, a simulação passa a ler o resultado pré-calculado pelo agendamento, e este ADR é revisto.
+- O tempo da simulação dentro de uma função serverless precisa ser medido. Na Etapa 4 só deu para medir no local:
+  de 12 a 24 s sobre ~41 mil linhas no PGlite, quase tudo carga do `raw` e do `staging` (#61). A medida na
+  plataforma fica para o deploy (Etapa 7, #10). Se não couber no limite, a simulação passa a ler o resultado
+  pré-calculado pelo agendamento, e este ADR é revisto.
 - Um visitante determinado ainda consegue escrever algo ruim numa observação antes de bater no limite. O risco é
   aceito: o texto é curto, auditado e some na restauração.

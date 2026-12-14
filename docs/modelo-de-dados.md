@@ -94,7 +94,7 @@ grava `staging` e roda o funil contra a carteira, os parceiros de fora conhecido
 protocolos da CRP (`packages/engine/src/estados.ts`): área e status (RN-03), conclusões e reabertos (RN-05),
 devoluções (RN-07), arquivo (RN-06) e quebras de regra (RN-08). As contagens vão para `audit.execucoes.contagens`
 (`estados_*`), os avisos de reaberto e de repetido para `audit.avisos` e as quebras para `audit.quebras_regra`;
-gravar as mudanças na CRP é do modo de gravação (Etapa 4). Uma recusa também é gravada, com o motivo e o `raw` para conferência; um erro desfaz tudo e
+gravar as mudanças na CRP é do modo de gravação, descrito abaixo. Uma recusa também é gravada, com o motivo e o `raw` para conferência; um erro desfaz tudo e
 fica registrado na execução. No fim, a limpeza deixa em `raw`, `staging` e `audit.funil_linhas` só os 7 dias de
 negócio mais recentes que têm dados. A simulação não mexe na CRP: rodar dias seguidos repete como novos os
 protocolos que ainda não foram gravados.
