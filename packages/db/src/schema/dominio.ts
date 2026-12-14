@@ -104,7 +104,28 @@ export type ResultadoDoFunil = (typeof RESULTADOS_DO_FUNIL)[number];
 
 /**
  * Os avisos de uma execução (`audit.avisos`): pedem atenção, mas não mudam o resultado da linha. Parceiro parecido
- * (RN-11) e depósito num ano que ainda não tem base (RN-01, item 4). Reaberto e repetido chegam com a Etapa 4.
+ * (RN-11), depósito num ano que ainda não tem base (RN-01, item 4), concluído que reabriu (RN-05) e protocolo da CRP
+ * repetido no extrato (RN-03).
  */
-export const TIPOS_DE_AVISO = ["parceiro_parecido", "ano_sem_base"] as const;
+export const TIPOS_DE_AVISO = [
+  "parceiro_parecido",
+  "ano_sem_base",
+  "reaberto",
+  "repetido",
+] as const;
 export type TipoDeAviso = (typeof TIPOS_DE_AVISO)[number];
+
+/** Quem fez uma alteração de protocolo (`audit.alteracoes`): o motor, numa execução, ou um usuário da aplicação. */
+export const ORIGENS_DE_ALTERACAO = ["motor", "usuario"] as const;
+export type OrigemDeAlteracao = (typeof ORIGENS_DE_ALTERACAO)[number];
+
+/** RN-08: os campos obrigatórios cuja falta é quebra de regra. */
+export const CAMPOS_OBRIGATORIOS = ["area", "status"] as const;
+export type CampoObrigatorio = (typeof CAMPOS_OBRIGATORIOS)[number];
+
+/**
+ * RN-08: onde a quebra apareceu. `extrato`: a linha do dia veio em branco, e a CRP manteve o valor (vazio nunca
+ * apaga). `crp`: o campo continua em branco na CRP depois da atualização.
+ */
+export const ORIGENS_DE_QUEBRA = ["extrato", "crp"] as const;
+export type OrigemDeQuebra = (typeof ORIGENS_DE_QUEBRA)[number];

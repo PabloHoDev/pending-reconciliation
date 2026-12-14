@@ -1,7 +1,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ConexaoPGlite } from "./client.ts";
-import { PROBLEMAS, RESULTADOS_DO_FUNIL } from "./schema/dominio.ts";
 import {
+  CAMPOS_OBRIGATORIOS,
+  ORIGENS_DE_ALTERACAO,
+  ORIGENS_DE_QUEBRA,
+  PROBLEMAS,
+  RESULTADOS_DO_FUNIL,
+  TIPOS_DE_AVISO,
+} from "./schema/dominio.ts";
+import {
+  alteracoes,
   execucoes,
   extratoLinhas,
   extratos,
@@ -12,6 +20,8 @@ import {
   problemas,
   parceirosCarteira,
   protocolos,
+  protocolosHistorico,
+  quebrasRegra,
   regioes,
 } from "./schema/index.ts";
 import { criarBancoDeTeste, TIMEOUT_BANCO_MS } from "./testing.ts";
@@ -77,7 +87,10 @@ beforeAll(async () => {
 afterAll(() => conexao?.fechar());
 
 beforeEach(async () => {
+  await conexao.db.delete(protocolosHistorico);
   await conexao.db.delete(protocolos);
+  await conexao.db.delete(alteracoes);
+  await conexao.db.delete(quebrasRegra);
   // As filhas antes de audit.execucoes; staging e as linhas do raw saem em cascata com o extrato.
   await conexao.db.delete(extratos);
   await conexao.db.delete(funil);
@@ -102,6 +115,10 @@ describe("migrations", () => {
       ).rows.map((r) => r.v);
     expect(await valores("staging.problema")).toEqual([...PROBLEMAS]);
     expect(await valores("audit.resultado_funil")).toEqual([...RESULTADOS_DO_FUNIL]);
+    expect(await valores("audit.tipo_aviso")).toEqual([...TIPOS_DE_AVISO]);
+    expect(await valores("audit.origem_alteracao")).toEqual([...ORIGENS_DE_ALTERACAO]);
+    expect(await valores("audit.campo_obrigatorio")).toEqual([...CAMPOS_OBRIGATORIOS]);
+    expect(await valores("audit.origem_quebra")).toEqual([...ORIGENS_DE_QUEBRA]);
   });
 });
 
@@ -325,5 +342,139 @@ describe("raw, staging e audit.funil", () => {
         conexao.db.insert(funil).values({ execucaoId, resultado: "repetido", linhas: -1 }),
       ),
     ).toMatch(/funil_linhas_nao_negativas/);
+  });
+});
+
+describe("crp.protocolos_historico (SCD2)", () => {
+  const periodo = (
+    sobrescrever: Partial<typeof protocolosHistorico.$inferInsert> = {},
+  ): typeof protocolosHistorico.$inferInsert => ({
+    protocolo: "RP-2026-0000001",
+    area: "TRIAGEM_FINANCEIRA",
+    status: "ABERTO",
+    destino: "acompanhamento",
+    validoDe: "2026-02-05",
+    ...sobrescrever,
+  });
+
+  beforeEach(async () => {
+    await conexao.db.insert(protocolos).values(protocolo());
+  });
+
+  it("RN-04: o período deriva a fase de área + status, como o protocolo", async () => {
+    const [p] = await conexao.db
+      .insert(protocolosHistorico)
+      .values(periodo({ area: "CONTAS_A_PAGAR", status: "ENCERRADO", destino: "arquivo" }))
+      .returning({ fase: protocolosHistorico.fase });
+    expect(p?.fase).toBe("CONCLUIDO");
+  });
+
+  it("um protocolo tem no máximo um período aberto", async () => {
+    await conexao.db.insert(protocolosHistorico).values(periodo());
+    const erro = await erroDe(
+      conexao.db.insert(protocolosHistorico).values(periodo({ validoDe: "2026-02-06" })),
+    );
+    expect(erro).toMatch(/protocolos_historico_um_periodo_aberto/);
+  });
+
+  it("fechar um período e abrir o seguinte no mesmo dia é a troca normal", async () => {
+    await conexao.db
+      .insert(protocolosHistorico)
+      .values([
+        periodo({ validoAte: "2026-02-09" }),
+        periodo({ area: "AUDITORIA", validoDe: "2026-02-09" }),
+      ]);
+    const { rows } = await conexao.client.query<{ fase: string; valido_ate: string | null }>(
+      `select fase::text, valido_ate::text from crp.protocolos_historico order by valido_de`,
+    );
+    expect(rows).toEqual([
+      { fase: "TRIAGEM_FINANCEIRA", valido_ate: "2026-02-09" },
+      { fase: "EM_AUDITORIA", valido_ate: null },
+    ]);
+  });
+
+  it("o período termina depois de começar", async () => {
+    const erro = await erroDe(
+      conexao.db.insert(protocolosHistorico).values(periodo({ validoAte: "2026-02-05" })),
+    );
+    expect(erro).toMatch(/protocolos_historico_periodo_valido/);
+  });
+
+  it("só existe período de protocolo que existe", async () => {
+    const erro = await erroDe(
+      conexao.db.insert(protocolosHistorico).values(periodo({ protocolo: "RP-2026-9999999" })),
+    );
+    expect(erro).toMatch(/protocolos_historico_protocolo_protocolos_protocolo_fk/);
+  });
+});
+
+describe("audit.alteracoes e audit.quebras_regra", () => {
+  let execucaoId: string;
+
+  beforeEach(async () => {
+    const [e] = await conexao.db
+      .insert(execucoes)
+      .values({ diaNegocio: "2026-02-05", modo: "gravacao", versaoMotor: "0", versaoRegras: "0" })
+      .returning({ id: execucoes.id });
+    execucaoId = e!.id;
+  });
+
+  const alteracao = (
+    sobrescrever: Partial<typeof alteracoes.$inferInsert> = {},
+  ): typeof alteracoes.$inferInsert => ({
+    origem: "motor",
+    execucaoId,
+    protocolo: "RP-2026-0000001",
+    campo: "status",
+    antes: "ABERTO",
+    depois: "ENCERRADO",
+    ...sobrescrever,
+  });
+
+  it("a alteração do motor traz a execução, e a do usuário traz quem editou", async () => {
+    await conexao.db
+      .insert(alteracoes)
+      .values([
+        alteracao(),
+        alteracao({ origem: "usuario", execucaoId: null, usuario: "hub.r01", campo: "obs_hub" }),
+      ]);
+    for (const errada of [
+      alteracao({ execucaoId: null }),
+      alteracao({ usuario: "hub.r01" }),
+      alteracao({ origem: "usuario", usuario: null, execucaoId: null }),
+      alteracao({ origem: "usuario", usuario: "hub.r01" }),
+    ]) {
+      expect(await erroDe(conexao.db.insert(alteracoes).values(errada))).toMatch(
+        /alteracoes_quem_alterou/,
+      );
+    }
+  });
+
+  it("só registra o que mudou, inclusive de e para vazio", async () => {
+    await conexao.db
+      .insert(alteracoes)
+      .values([alteracao({ antes: null, depois: "x" }), alteracao({ antes: "x", depois: null })]);
+    expect(
+      await erroDe(conexao.db.insert(alteracoes).values(alteracao({ antes: "x", depois: "x" }))),
+    ).toMatch(/alteracoes_mudou_algo/);
+    expect(
+      await erroDe(conexao.db.insert(alteracoes).values(alteracao({ antes: null, depois: null }))),
+    ).toMatch(/alteracoes_mudou_algo/);
+  });
+
+  it("RN-08: a quebra vinda do extrato traz a linha; a da CRP, não", async () => {
+    const quebra = { execucaoId, protocolo: "RP-2026-0000001", campo: "area" } as const;
+    await conexao.db.insert(quebrasRegra).values([
+      { ...quebra, origem: "extrato", linha: 7 },
+      { ...quebra, origem: "crp" },
+    ]);
+    for (const errada of [
+      { ...quebra, origem: "extrato" as const },
+      { ...quebra, origem: "crp" as const, linha: 7 },
+    ]) {
+      expect(await erroDe(conexao.db.insert(quebrasRegra).values(errada))).toMatch(
+        /quebras_regra_linha_do_extrato/,
+      );
+    }
   });
 });

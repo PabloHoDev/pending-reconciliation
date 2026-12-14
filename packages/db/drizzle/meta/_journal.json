@@ -43,6 +43,13 @@
       "when": 1797200204055,
       "tag": "0005_auditoria_so_recebe_insert",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797256669004,
+      "tag": "0006_historico_alteracoes_quebras",
+      "breakpoints": true
     }
   ]
 }
