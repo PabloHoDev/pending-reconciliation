@@ -59,9 +59,9 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
   gravados em `erp.calendario`. Roda como `orv_engine` e só num `crp` vazio; para refazer, apague o banco local.
 - `normalizarNome` fica no `@orvalia/db`: define o `nome_normalizado` de `crp.parceiros_carteira` e
   `crp.parceiros_fora`, então a implantação e o motor usam a mesma função.
-- `npm run engine -- --date AAAA-MM-DD [--mode simulacao] [--in pasta]`: roda o motor sobre `EXR_AAAAMMDD.csv`
-  (padrão `data/raw/synth/extratos/`). Sai com 0 (simulada), 2 (recusada pelas travas) ou 1 (erro). O modo
-  `gravacao` chega na Etapa 4. A execução fica em `@orvalia/engine/execucao` (lê arquivo e grava no banco); o índice
+- `npm run engine -- --date AAAA-MM-DD [--mode simulacao|gravacao] [--in pasta]`: roda o motor sobre
+  `EXR_AAAAMMDD.csv` (padrão `data/raw/synth/extratos/`). Simula por padrão; `gravacao` grava o dia na CRP, um dia por
+  vez e em ordem. Sai com 0 (simulada ou gravada), 2 (recusada pelas travas) ou 1 (erro). A execução fica em `@orvalia/engine/execucao` (lê arquivo e grava no banco); o índice
   do motor continua puro, porque a aplicação web o importa.
 - `npm run avaliar:matching -- --sementes 200`: avalia o aviso de parceiro parecido (RN-11) contra o gerador e imprime,
   em Markdown, o resumo das medidas e a curva de precisão × revocação (~6 min com 200 sementes). A medida e o limiar do
