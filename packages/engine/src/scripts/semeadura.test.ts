@@ -51,7 +51,7 @@ describe("semear (seed do demo, semente 42, 21 a 23/01/2026)", () => {
     expect(resumo.total).toBeGreaterThan(0);
     expect(resumo.totalAntesDoVacuum).toBeGreaterThanOrEqual(resumo.total);
     expect(resumo.schemas.map((s) => s.tabela).sort()).toEqual(
-      ["audit", "crp", "erp", "raw", "staging"].sort(),
+      ["analytics", "audit", "crp", "erp", "raw", "staging"].sort(),
     );
     expect(resumo.schemas.reduce((s, x) => s + x.bytes, 0)).toBe(resumo.total);
     expect(resumo.tabelas).toHaveLength(10);
