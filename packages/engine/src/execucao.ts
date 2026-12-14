@@ -79,6 +79,33 @@ async function emLotes<T>(linhas: readonly T[], inserir: (lote: T[]) => Promise<
   for (let i = 0; i < linhas.length; i += LOTE) await inserir(linhas.slice(i, i + LOTE));
 }
 
+/** Linhas por comando na carga em massa: um parâmetro só, então o limite é de memória, não de parâmetros. */
+const LOTE_EM_MASSA = 20_000;
+
+/**
+ * Carga em massa (#61): o lote vai como **um** parâmetro JSON e o próprio banco o desmonta em linhas
+ * (`jsonb_to_recordset`). Com o `INSERT … VALUES` de muitas linhas, montar e conferir dezenas de milhares de
+ * parâmetros custava mais que gravar. Vale para o PGlite e para o Postgres do ar, sem `COPY`.
+ *
+ * `colunas` diz o nome e o tipo de cada coluna, na ordem; as chaves de cada linha são os mesmos nomes. Tabela,
+ * nomes e tipos vêm do código do motor, nunca do extrato: só os valores passam pelo parâmetro.
+ */
+async function inserirEmMassa(
+  tx: Transacao,
+  tabela: string,
+  colunas: readonly (readonly [nome: string, tipo: string])[],
+  linhas: readonly Record<string, unknown>[],
+): Promise<void> {
+  const nomes = sql.raw(colunas.map(([nome]) => nome).join(", "));
+  const definicao = sql.raw(colunas.map(([nome, tipo]) => `${nome} ${tipo}`).join(", "));
+  for (let i = 0; i < linhas.length; i += LOTE_EM_MASSA) {
+    const lote = JSON.stringify(linhas.slice(i, i + LOTE_EM_MASSA));
+    await tx.execute(
+      sql`insert into ${sql.raw(tabela)} (${nomes}) select ${nomes} from jsonb_to_recordset(${lote}::jsonb) as x(${definicao})`,
+    );
+  }
+}
+
 function cronometro() {
   const tempos: Record<string, number> = {};
   let marca = performance.now();
@@ -158,16 +185,7 @@ async function executar(
   entrada: EntradaDaExecucao,
   modo: ModoDaExecucao,
 ): Promise<ResultadoDaExecucao> {
-  const {
-    execucoes,
-    extratos,
-    extratoLinhas,
-    extratoStaging,
-    problemas,
-    funil,
-    funilLinhas,
-    avisos,
-  } = schema;
+  const { execucoes, extratos, funil, avisos } = schema;
   const relogio = cronometro();
   const sha256 = createHash("sha256").update(entrada.texto).digest("hex");
   const contagens: Record<string, number> = {};
@@ -247,9 +265,19 @@ async function executar(
     })
     .returning({ id: extratos.id });
   if (!extrato) throw new Error("O banco não devolveu o extrato criado");
-  await emLotes(
-    dados.map((campos, i) => ({ extratoId: extrato.id, linha: i + 1, campos })),
-    (lote) => tx.insert(extratoLinhas).values(lote),
+  await inserirEmMassa(
+    tx,
+    "raw.extrato_linhas",
+    [
+      ["extrato_id", "uuid"],
+      ["linha", "integer"],
+      ["campos", "text[]"],
+    ],
+    dados.map((campos, i) => ({
+      extrato_id: extrato.id,
+      linha: i + 1,
+      campos,
+    })),
   );
   relogio.etapa("raw");
 
@@ -300,26 +328,45 @@ async function executar(
     .from(schema.parceirosFora);
 
   // staging: os campos tipados e os problemas de cada linha.
-  await emLotes(
+  await inserirEmMassa(
+    tx,
+    "staging.extrato",
+    [
+      ["extrato_id", "uuid"],
+      ["linha", "integer"],
+      ["protocolo", "text"],
+      ["parceiro", "text"],
+      ["parceiro_normalizado", "text"],
+      ["area", "crp.area"],
+      ["status", "crp.status"],
+      ["valor", "numeric(14, 2)"],
+      ["data_deposito", "date"],
+      ["data_entrada", "date"],
+    ],
     lido.linhas.map((l) => ({
-      extratoId: extrato.id,
+      extrato_id: extrato.id,
       linha: l.linha,
       protocolo: l.protocolo,
       parceiro: l.parceiro,
-      parceiroNormalizado: l.parceiroNormalizado,
+      parceiro_normalizado: l.parceiroNormalizado,
       area: l.area,
       status: l.status,
       valor: l.valorCentavos === null ? null : centavosParaNumeric(l.valorCentavos),
-      dataDeposito: l.dataDeposito,
-      dataEntrada: l.dataEntrada,
+      data_deposito: l.dataDeposito,
+      data_entrada: l.dataEntrada,
     })),
-    (lote) => tx.insert(extratoStaging).values(lote),
   );
-  await emLotes(
+  await inserirEmMassa(
+    tx,
+    "staging.problemas",
+    [
+      ["extrato_id", "uuid"],
+      ["linha", "integer"],
+      ["codigo", "staging.problema"],
+    ],
     lido.linhas.flatMap((l) =>
-      l.problemas.map((codigo) => ({ extratoId: extrato.id, linha: l.linha, codigo })),
+      l.problemas.map((codigo) => ({ extrato_id: extrato.id, linha: l.linha, codigo })),
     ),
-    (lote) => tx.insert(problemas).values(lote),
   );
   contagens["linhas_com_problema"] = lido.linhas.filter((l) => l.problemas.length > 0).length;
   relogio.etapa("staging");
@@ -337,9 +384,16 @@ async function executar(
     .values(
       RESULTADOS_DO_FUNIL.map((r) => ({ execucaoId, resultado: r, linhas: resultado.contagem[r] })),
     );
-  await emLotes(
-    resultado.linhas.map((l) => ({ execucaoId, ...l })),
-    (lote) => tx.insert(funilLinhas).values(lote),
+  await inserirEmMassa(
+    tx,
+    "audit.funil_linhas",
+    [
+      ["execucao_id", "uuid"],
+      ["linha", "integer"],
+      ["protocolo", "text"],
+      ["resultado", "audit.resultado_funil"],
+    ],
+    resultado.linhas.map((l) => ({ execucao_id: execucaoId, ...l })),
   );
   // Os avisos da execução: o parceiro parecido (RN-11) e o depósito em ano sem base (RN-01, item 4).
   await emLotes(
