@@ -94,6 +94,10 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   registra cada campo alterado. Antes do `COMMIT`, reconta no banco o que mudou e compara com o plano (ADR-0003). Um
   dia é gravado uma vez só, e nunca depois de um dia posterior. O teste grava 3 dias seguidos e confere a CRP contra
   o ERP simulado ([gravacao.test.ts](packages/engine/src/gravacao.test.ts)).
+- **Equipes simuladas, com o gabarito da RN-07.** O gerador também faz o papel das equipes: edita o acompanhamento
+  como a aplicação (`orv_web`, só os campos delas) e marca `DEVOLVIDO` em ~1 % dos protocolos nos dois estágios e em
+  ~1 % num só. O teste confere que a gravação seguinte manda para devoluções exatamente os do gabarito
+  ([equipes.ts](packages/synth/src/equipes.ts)).
 - **Histórico e trilha com as regras no banco.** O histórico de fases é SCD tipo 2 com um período aberto por
   protocolo, garantido por índice único parcial, e a fase gerada pela mesma expressão do protocolo. A trilha de
   alterações exige a execução quando o autor é o motor e o usuário quando é uma pessoa, e recusa registro que não
@@ -193,6 +197,7 @@ npm run synth -- --start 2026-01-05 --days 60 --seed 42  # mundo, ERP e extratos
 npm run implantar   # implantação da CRP: cadastro, parceiros de fora conhecidos e carga inicial, uma vez só
 npm run engine -- --date 2026-01-05  # motor em simulação sobre o extrato do dia
 npm run engine -- --date 2026-01-05 --mode gravacao  # grava o dia na CRP (um por vez, em ordem)
+npm run equipes -- --date 2026-01-05  # as equipes editam o acompanhamento (DEVOLVIDO da RN-07)
 npm run avaliar:matching -- --sementes 200  # precisão × revocação do aviso de nome parecido (RN-11)
 npm run dev         # aplicação web em http://localhost:3000
 npm run build       # build de produção da aplicação, igual ao CI

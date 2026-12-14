@@ -57,6 +57,9 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
   `data/raw/synth/` (fora do Git, ~10 MB por dia) e o estado do ERP para o schema `erp`. Nos testes, use poucos dias.
 - `npm run implantar`: implantação da CRP (cadastro, parceiros de fora conhecidos e carga inicial em `crp`), reconstruída pela semente e pelo início
   gravados em `erp.calendario`. Roda como `orv_engine` e só num `crp` vazio; para refazer, apague o banco local.
+- `npm run equipes -- --date AAAA-MM-DD`: as equipes simuladas editam o acompanhamento no dia, como `orv_web` (só os
+  campos delas), e o gabarito da RN-07 da gravação seguinte vai para `data/raw/synth/equipes/`. Rode depois da
+  gravação do dia.
 - `normalizarNome` fica no `@orvalia/db`: define o `nome_normalizado` de `crp.parceiros_carteira` e
   `crp.parceiros_fora`, então a implantação e o motor usam a mesma função.
 - `npm run engine -- --date AAAA-MM-DD [--mode simulacao|gravacao] [--in pasta]`: roda o motor sobre

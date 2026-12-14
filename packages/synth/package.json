@@ -9,7 +9,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "synth": "node src/scripts/synth.ts",
-    "implantar": "node src/scripts/implantar.ts"
+    "implantar": "node src/scripts/implantar.ts",
+    "equipes": "node src/scripts/equipes.ts"
   },
   "dependencies": {
     "@orvalia/db": "0.0.0",

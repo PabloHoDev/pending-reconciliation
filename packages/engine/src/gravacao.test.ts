@@ -2,9 +2,11 @@ import type { ConexaoPGlite } from "@orvalia/db/client";
 import { criarBancoDeTeste } from "@orvalia/db/testing";
 import {
   criarSimulacao,
+  editarCrp,
   gerarMundo,
   implantarCrp,
   type DiaSimulado,
+  type GabaritoDasEquipes,
   type Simulacao,
 } from "@orvalia/synth";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -18,6 +20,8 @@ let sim: Simulacao;
 let carga: number;
 const dias: DiaSimulado[] = [];
 const execucoes: ResultadoDaExecucao[] = [];
+/** O que as equipes deixaram depois de cada gravação, menos a última: o gabarito da RN-07 da gravação seguinte. */
+const equipes: GabaritoDasEquipes[] = [];
 
 const consultar = async <T = Record<string, unknown>>(sql: string, params: unknown[] = []) =>
   (await conexao.client.query<T>(sql, params)).rows;
@@ -42,6 +46,7 @@ beforeAll(async () => {
     execucoes.push(
       await gravar(conexao.db, { dia: dia.dia, arquivo: dia.arquivo, texto: dia.csv }),
     );
+    if (i < DIAS - 1) equipes.push(await editarCrp(conexao.db, dia.dia, 42));
   }
 }, TIMEOUT_MS);
 
@@ -90,6 +95,37 @@ describe(`gravar ${DIAS} dias seguidos (semente 42)`, () => {
     for (const e of execucoes.slice(1)) {
       expect(e.funil!.contagem.novo).toBe(dias[execucoes.indexOf(e)]!.gabarito.novos.length);
     }
+  });
+
+  it("RN-07: a gravação seguinte às edições das equipes manda para devoluções o que o gabarito diz", async () => {
+    const devolvidos = equipes.reduce((s, g) => s + g.paraDevolucao.length, 0);
+    expect(devolvidos).toBeGreaterThan(0);
+    equipes.forEach((gabarito, i) => {
+      const estados = execucoes[i + 1]!.estados!;
+      const foram = estados.mudancas
+        .filter((m) => m.depois.destino === "devolucao" && m.antes.destino === "acompanhamento")
+        .map((m) => m.protocolo)
+        .sort();
+      expect(foram).toEqual([...gabarito.paraDevolucao].sort());
+      expect(estados.contagem.paraDevolucao).toBe(gabarito.paraDevolucao.length);
+      expect(estados.contagem.devolucaoParcial).toBe(gabarito.devolucaoParcial.length);
+    });
+    expect(await contar("crp.protocolos where destino = 'devolucao'")).toBe(devolvidos);
+  });
+
+  it("RN-07: o devolvido não vai para o arquivo, e o DEVOLVIDO num estágio só fica onde estava", async () => {
+    const parciais = equipes.at(-1)!.devolucaoParcial;
+    expect(parciais.length).toBeGreaterThan(0);
+    const destinos = await consultar<{ destino: string }>(
+      "select destino::text from crp.protocolos where protocolo = any($1)",
+      [parciais],
+    );
+    expect(destinos.every((d) => d.destino !== "devolucao")).toBe(true);
+    expect(
+      await contar(
+        "crp.protocolos where destino = 'arquivo' and estagio_hub = 'DEVOLVIDO' and estagio_central = 'DEVOLVIDO'",
+      ),
+    ).toBe(0);
   });
 
   it("RN-03: no fim, área e status da CRP são os do ERP (menos as linhas do dia em branco)", async () => {
