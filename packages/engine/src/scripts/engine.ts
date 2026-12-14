@@ -76,7 +76,7 @@ try {
       ].join("\n"),
     );
   }
-  if (r.situacao === "gravada") {
+  if (r.situacao === "gravada" || r.situacao === "gravada_com_pendencia_painel") {
     console.log(
       `Gravado na CRP: ${r.contagens["gravados_novos"]} protocolos novos e ` +
         `${r.contagens["gravadas_mudancas"]} com mudança, conferidos no banco.`,

@@ -140,7 +140,10 @@ export async function semear(
   };
 }
 
-/** Bytes de cada schema e das 10 maiores tabelas (dados, índices e TOAST: `pg_total_relation_size`). */
+/**
+ * Bytes de cada schema e das 10 maiores tabelas, views materializadas incluídas (dados, índices e TOAST:
+ * `pg_total_relation_size`).
+ */
 export async function medirTamanho(
   db: Banco,
 ): Promise<Pick<ResumoDaSemeadura, "schemas" | "tabelas" | "total">> {
@@ -148,7 +151,7 @@ export async function medirTamanho(
     select n.nspname as schema, n.nspname || '.' || c.relname as tabela,
       pg_total_relation_size(c.oid)::text as bytes
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
-    where c.relkind = 'r' and n.nspname in ('crp', 'audit', 'raw', 'staging', 'erp')`);
+    where c.relkind in ('r', 'm') and n.nspname in ('analytics', 'crp', 'audit', 'raw', 'staging', 'erp')`);
   const linhas = r.rows.map((l) => ({
     schema: l.schema,
     tabela: l.tabela,

@@ -37,7 +37,24 @@ export const ANO_DA_BASE = 2026;
 export const DIAS_NA_JANELA = 7;
 
 /** O código de saída de cada situação, que a linha de comando devolve ao agendador. */
-export const CODIGOS_DE_SAIDA = { simulada: 0, gravada: 0, erro: 1, recusada: 2 } as const;
+/**
+ * Código de saída por situação. `gravada_com_pendencia_painel` (RN-10) tem o seu: o dia está gravado, mas o
+ * orquestrador precisa saber que o painel ficou para trás.
+ */
+export const CODIGOS_DE_SAIDA = {
+  simulada: 0,
+  gravada: 0,
+  erro: 1,
+  recusada: 2,
+  gravada_com_pendencia_painel: 3,
+} as const;
+
+/** As views materializadas do painel, na ordem do refresh (RN-10). */
+export const VIEWS_DO_PAINEL = [
+  "analytics.mv_aging",
+  "analytics.mv_throughput_semanal",
+  "analytics.mv_lead_time_fase",
+] as const;
 
 /** Seção 4: simulação por padrão; gravar na CRP exige o modo de gravação, que só o operador usa. */
 export type ModoDaExecucao = "simulacao" | "gravacao";
@@ -64,8 +81,8 @@ export interface EntradaDaExecucao {
 export interface ResultadoDaExecucao {
   execucaoId: string;
   modo: ModoDaExecucao;
-  situacao: "simulada" | "gravada" | "recusada";
-  /** Por que a execução foi recusada. */
+  situacao: "simulada" | "gravada" | "recusada" | "gravada_com_pendencia_painel";
+  /** Por que a execução foi recusada, ou por que o painel não foi atualizado. */
   mensagem: string | null;
   /** O funil do dia; `null` quando a execução foi recusada antes dele. */
   funil: Funil | null;
@@ -160,8 +177,9 @@ async function rodar(
   });
   if (!execucao) throw new Error("O banco não devolveu a execução criada");
 
+  let resultado: ResultadoDaExecucao;
   try {
-    return await db.transaction(async (tx) => {
+    resultado = await db.transaction(async (tx) => {
       await tx.execute(sql.raw(`set local role ${PAPEL_DO_MOTOR}`));
       return executar(tx, execucao.id, entrada, modo);
     });
@@ -177,6 +195,63 @@ async function rodar(
       .where(eq(execucoes.id, execucao.id));
     throw e;
   }
+  return resultado.situacao === "gravada" ? depoisDeGravar(db, resultado) : resultado;
+}
+
+/**
+ * Atualiza as views materializadas do painel (RN-10), numa transação própria, como `orv_engine` (que tem `MAINTAIN`
+ * nelas, sem ser dono). `CONCURRENTLY` deixa o painel lendo a versão anterior enquanto a nova é calculada. Cada
+ * refresh recalcula tudo: rodar de novo depois de uma falha põe o painel em dia.
+ */
+export async function atualizarPainel(db: Banco): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.execute(sql.raw(`set local role ${PAPEL_DO_MOTOR}`));
+    for (const view of VIEWS_DO_PAINEL) {
+      await tx.execute(sql.raw(`refresh materialized view concurrently ${view}`));
+    }
+  });
+}
+
+/**
+ * RN-10: o painel é atualizado **depois** do `COMMIT` da gravação. Se o refresh falhar, o dia continua gravado e a
+ * execução termina como `gravada_com_pendencia_painel`, com o motivo; a próxima gravação atualiza tudo de novo.
+ */
+async function depoisDeGravar(
+  db: Banco,
+  gravado: ResultadoDaExecucao,
+): Promise<ResultadoDaExecucao> {
+  const { execucoes } = schema;
+  const inicio = performance.now();
+  let falha: string | null = null;
+  try {
+    await atualizarPainel(db);
+  } catch (e) {
+    falha = e instanceof Error ? e.message : String(e);
+  }
+  const temposMs = { ...gravado.temposMs, painel: Math.round(performance.now() - inicio) };
+  const resultado: ResultadoDaExecucao =
+    falha === null
+      ? { ...gravado, temposMs }
+      : {
+          ...gravado,
+          situacao: "gravada_com_pendencia_painel",
+          mensagem: `O dia está gravado, mas o painel não foi atualizado: ${falha}`,
+          temposMs,
+        };
+  await db.transaction(async (tx) => {
+    await tx.execute(sql.raw(`set local role ${PAPEL_DO_MOTOR}`));
+    await tx
+      .update(execucoes)
+      .set({
+        situacao: resultado.situacao,
+        codigoSaida: CODIGOS_DE_SAIDA[resultado.situacao],
+        terminadaEm: new Date(),
+        temposMs,
+        mensagem: resultado.mensagem,
+      })
+      .where(eq(execucoes.id, resultado.execucaoId));
+  });
+  return resultado;
 }
 
 async function executar(

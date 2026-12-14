@@ -11,7 +11,13 @@ import {
   type Simulacao,
 } from "@orvalia/synth";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { gravar, simular, type ResultadoDaExecucao } from "./execucao.ts";
+import {
+  atualizarPainel,
+  CODIGOS_DE_SAIDA,
+  gravar,
+  simular,
+  type ResultadoDaExecucao,
+} from "./execucao.ts";
 
 const TIMEOUT_MS = 600_000;
 const DIAS = 3;
@@ -86,7 +92,7 @@ describe(`gravar ${DIAS} dias seguidos (semente 42)`, () => {
   it("o banco depois dos dias gravados não muda sem querer (equivalência das otimizações, #61)", () => {
     // Mudou o resultado de propósito (regra, gerador ou esquema)? Confira e atualize este hash no mesmo commit.
     expect(hashDepoisDaGravacao).toBe(
-      "d3f0c1c3b6f2267b7197f35585f67da9a3d2b3f6f9d0c3c919398b64572d3832",
+      "5c456c8050617f7e46723929885e997a37d72a925b9fd3fc9456cb3911f7e669",
     );
   });
 
@@ -286,6 +292,186 @@ describe(`gravar ${DIAS} dias seguidos (semente 42)`, () => {
       expect(r.estados!.mudancas).toEqual([]);
       expect(r.funil!.contagem.novo).toBe(0);
       expect(await contagens()).toEqual(antes);
+    },
+    TIMEOUT_MS,
+  );
+});
+
+const diasEntre = (de: string, ate: string) => (Date.parse(ate) - Date.parse(de)) / 86_400_000;
+
+/** Percentil contínuo, como o `percentile_cont` do Postgres. */
+function percentil(valores: number[], p: number): number {
+  const v = [...valores].sort((a, b) => a - b);
+  const pos = (v.length - 1) * p;
+  const base = Math.floor(pos);
+  return v[base]! + (v[Math.min(base + 1, v.length - 1)]! - v[base]!) * (pos - base);
+}
+const umaCasa = (n: number) => Math.round(n * 10) / 10;
+
+describe("RN-10: painel atualizado depois de cada gravação", () => {
+  it("cada gravação mede o refresh do painel, fora da transação do dia", () => {
+    for (const e of execucoes) expect(e.temposMs["painel"]).toBeGreaterThanOrEqual(0);
+  });
+
+  it("a consolidada traz todos os protocolos, com a idade até o último dia gravado", async () => {
+    const ultimo = dias.at(-1)!.dia;
+    expect(await consultar("select dia::text from analytics.dia_referencia")).toEqual([
+      { dia: ultimo },
+    ]);
+    expect(await contar("analytics.consolidada")).toBe(await contar("crp.protocolos"));
+    const errados = await consultar(
+      `
+      select c.protocolo from analytics.consolidada c join crp.protocolos p using (protocolo)
+      where c.destino <> p.destino or c.fase <> p.fase
+        or c.idade_dias <> coalesce(p.data_conclusao, $1::date) - p.data_inicio`,
+      [ultimo],
+    );
+    expect(errados).toEqual([]);
+  });
+
+  it("mv_aging: contagem, percentis e faixas do acompanhamento por região e fase", async () => {
+    const ultimo = dias.at(-1)!.dia;
+    const abertos = await consultar<{ regiao: string; fase: string; inicio: string }>(`
+      select regiao, fase::text, data_inicio::text as inicio from crp.protocolos
+      where destino = 'acompanhamento'`);
+    const esperado = [...Map.groupBy(abertos, (p) => `${p.regiao}|${p.fase}`)]
+      .map(([chave, ps]) => {
+        const idades = ps.map((p) => diasEntre(p.inicio, ultimo));
+        const [regiao, fase] = chave.split("|");
+        return {
+          regiao,
+          fase,
+          protocolos: ps.length,
+          p50: umaCasa(percentil(idades, 0.5)),
+          p90: umaCasa(percentil(idades, 0.9)),
+          faixas: [
+            idades.filter((i) => i <= 30).length,
+            idades.filter((i) => i > 30 && i <= 60).length,
+            idades.filter((i) => i > 60 && i <= 90).length,
+            idades.filter((i) => i > 90).length,
+          ],
+        };
+      })
+      .sort((a, b) => `${a.regiao}|${a.fase}`.localeCompare(`${b.regiao}|${b.fase}`));
+    const mv = await consultar<{
+      regiao: string;
+      fase: string;
+      protocolos: number;
+      p50: string;
+      p90: string;
+      faixas: number[];
+    }>(`
+      select regiao, fase::text, protocolos, idade_p50::text as p50, idade_p90::text as p90,
+        array[ate_30, de_31_a_60, de_61_a_90, acima_de_90] as faixas
+      from analytics.mv_aging order by regiao || '|' || fase::text collate "C"`);
+    expect(esperado.length).toBeGreaterThan(0);
+    expect(mv.map((l) => ({ ...l, p50: Number(l.p50), p90: Number(l.p90) }))).toEqual(esperado);
+  });
+
+  it("mv_throughput_semanal: entradas e conclusões da semana gravada, em todas as regiões", async () => {
+    const semana = "2026-01-05";
+    const fim = "2026-01-12";
+    const mv = await consultar<{
+      semana: string;
+      entradas: number;
+      conclusoes: number;
+      saldo: number;
+    }>(`
+      select semana::text, sum(entradas)::int as entradas, sum(conclusoes)::int as conclusoes,
+        sum(saldo)::int as saldo
+      from analytics.mv_throughput_semanal group by semana`);
+    const entradas = await contar("crp.protocolos where data_inicio >= $1 and data_inicio < $2", [
+      semana,
+      fim,
+    ]);
+    const conclusoes = await contar(
+      "crp.protocolos where data_conclusao >= $1 and data_conclusao < $2",
+      [semana, fim],
+    );
+    expect(conclusoes).toBeGreaterThan(0);
+    expect(mv).toEqual([{ semana, entradas, conclusoes, saldo: entradas! - conclusoes! }]);
+    expect(await contar("analytics.mv_throughput_semanal")).toBe(await contar("crp.regioes"));
+  });
+
+  it("mv_lead_time_fase: passagens terminadas por fase, juntando períodos seguidos na mesma fase", async () => {
+    const periodos = await consultar<{
+      protocolo: string;
+      fase: string;
+      de: string;
+      ate: string | null;
+      execucao: string | null;
+    }>(`
+      select protocolo, fase::text, valido_de::text as de, valido_ate::text as ate, execucao_id as execucao
+      from crp.protocolos_historico order by protocolo, valido_de, id`);
+    const duracoes = new Map<string, number[]>();
+    for (const ps of Map.groupBy(periodos, (p) => p.protocolo).values()) {
+      let i = 0;
+      while (i < ps.length) {
+        let j = i;
+        while (j + 1 < ps.length && ps[j + 1]!.fase === ps[i]!.fase) j++;
+        const ate = ps[j]!.ate;
+        if (ate !== null && ps[i]!.execucao !== null && ps[i]!.fase !== "CONCLUIDO") {
+          const lista = duracoes.get(ps[i]!.fase) ?? [];
+          lista.push(diasEntre(ps[i]!.de, ate));
+          duracoes.set(ps[i]!.fase, lista);
+        }
+        i = j + 1;
+      }
+    }
+    const esperado = [...duracoes]
+      .map(([fase, d]) => ({ fase, passagens: d.length, p50: umaCasa(percentil(d, 0.5)) }))
+      .sort((a, b) => a.fase.localeCompare(b.fase));
+    const mv = await consultar<{ fase: string; passagens: number; p50: string }>(`
+      select fase::text, passagens, dias_p50::text as p50 from analytics.mv_lead_time_fase
+      order by fase::text collate "C"`);
+    expect(esperado.length).toBeGreaterThan(0);
+    expect(mv.map((l) => ({ ...l, p50: Number(l.p50) }))).toEqual(esperado);
+  });
+
+  it(
+    "uma falha no painel não desfaz a gravação: o dia fica gravado com pendência e o refresh seguinte resolve",
+    async () => {
+      const antes = await contar("crp.protocolos");
+      const dia = sim.avancar();
+      expect(dia.gabarito.trava).toBeNull();
+      await conexao.client.query("revoke maintain on analytics.mv_lead_time_fase from orv_engine");
+      let r: ResultadoDaExecucao;
+      try {
+        r = await gravar(conexao.db, { dia: dia.dia, arquivo: dia.arquivo, texto: dia.csv });
+      } finally {
+        await conexao.client.query("grant maintain on analytics.mv_lead_time_fase to orv_engine");
+      }
+      expect(r.situacao).toBe("gravada_com_pendencia_painel");
+      expect(r.mensagem).toMatch(/O dia está gravado, mas o painel não foi atualizado/);
+      expect(await contar("crp.protocolos")).toBe(antes! + dia.gabarito.novos.length);
+      expect(
+        await consultar("select situacao::text, codigo_saida from audit.execucoes where id = $1", [
+          r.execucaoId,
+        ]),
+      ).toEqual([
+        {
+          situacao: "gravada_com_pendencia_painel",
+          codigo_saida: CODIGOS_DE_SAIDA.gravada_com_pendencia_painel,
+        },
+      ]);
+      // A transação do refresh voltou inteira: o mv_aging, atualizado antes da falha, ainda é o do dia anterior.
+      const somaAging = async () =>
+        (
+          await consultar<{ n: number }>("select sum(protocolos)::int as n from analytics.mv_aging")
+        )[0]!.n;
+      const abertos = await contar("crp.protocolos where destino = 'acompanhamento'");
+      expect(await somaAging()).not.toBe(abertos);
+
+      await atualizarPainel(conexao.db);
+      expect(await somaAging()).toBe(abertos);
+
+      const deNovo = await gravar(conexao.db, {
+        dia: dia.dia,
+        arquivo: dia.arquivo,
+        texto: dia.csv,
+      });
+      expect(deNovo.situacao).toBe("recusada");
+      expect(deNovo.mensagem).toMatch(/já foi gravado/);
     },
     TIMEOUT_MS,
   );

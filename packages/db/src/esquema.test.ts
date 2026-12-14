@@ -99,11 +99,18 @@ beforeEach(async () => {
 });
 
 describe("migrations", () => {
-  it("criam os schemas crp, audit, erp, raw e staging", async () => {
+  it("criam os schemas analytics, crp, audit, erp, raw e staging", async () => {
     const { rows } = await conexao.client.query<{ nspname: string }>(
-      "select nspname from pg_namespace where nspname in ('crp', 'audit', 'erp', 'raw', 'staging') order by 1",
+      "select nspname from pg_namespace where nspname in ('analytics', 'crp', 'audit', 'erp', 'raw', 'staging') order by 1",
     );
-    expect(rows.map((r) => r.nspname)).toEqual(["audit", "crp", "erp", "raw", "staging"]);
+    expect(rows.map((r) => r.nspname)).toEqual([
+      "analytics",
+      "audit",
+      "crp",
+      "erp",
+      "raw",
+      "staging",
+    ]);
   });
 
   it("os enums do banco têm os códigos do domínio, na mesma ordem", async () => {

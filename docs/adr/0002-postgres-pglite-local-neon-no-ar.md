@@ -60,3 +60,6 @@ O banco é o centro do projeto: substitui as planilhas compartilhadas e guarda a
   não é necessário fora do ar.
 - O cliente Neon serverless faz uma conexão HTTP/WebSocket por requisição. Consultas pesadas do painel leem views
   materializadas, não as tabelas transacionais.
+- O motor dá o refresh das views do painel com o privilégio `MAINTAIN` (migration `0007`), sem ser dono delas. Esse
+  privilégio só existe a partir do **Postgres 17**: o PGlite já é 17, e o projeto Neon tem de ser criado no 17 ou
+  mais novo.
