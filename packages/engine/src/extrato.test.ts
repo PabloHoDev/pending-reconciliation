@@ -1,5 +1,5 @@
 import type { DefeitoDeLinha, DiaSimulado } from "@orvalia/synth";
-import { simulacaoDeReferencia } from "@orvalia/synth/testing";
+import { simulacaoDeReferencia, type SimulacaoDeReferencia } from "@orvalia/synth/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Problema } from "./contrato.ts";
 import { ExtratoInvalido, lerExtrato, type ExtratoLido } from "./extrato.ts";
@@ -106,13 +106,15 @@ const PROBLEMA_DO_DEFEITO: Record<DefeitoDeLinha, Problema | null> = {
 
 describe("contra o gabarito do gerador (semente 42)", () => {
   const TIMEOUT_MS = 120_000;
-  const ref = simulacaoDeReferencia(5);
-  const nomeOficial = new Map(
-    [...ref.mundo.carteira, ...ref.mundo.fora].map((p) => [p.codigo, p.nome]),
-  );
+  let ref: SimulacaoDeReferencia;
+  let nomeOficial: Map<string, string>;
   const dias: { simulado: DiaSimulado; lido: ExtratoLido }[] = [];
 
-  beforeAll(() => {
+  beforeAll(async () => {
+    ref = await simulacaoDeReferencia(5);
+    nomeOficial = new Map(
+      [...ref.mundo.carteira, ...ref.mundo.fora].map((p) => [p.codigo, p.nome]),
+    );
     for (const simulado of ref.dias) dias.push({ simulado, lido: lerExtrato(simulado.csv) });
   }, TIMEOUT_MS);
 

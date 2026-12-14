@@ -41,7 +41,7 @@ const br = (iso: string) => iso.split("-").reverse().join("/");
 beforeAll(async () => {
   conexao = await criarBancoDeTeste();
   // A implantação usa o ERP antes do primeiro dia: o mesmo estado que o gabarito toma como já conhecido.
-  const ref = simulacaoDeReferencia(1);
+  const ref = await simulacaoDeReferencia(1);
   await implantarCrp(conexao.db, ref.legado);
   parceiro = ref.mundo.carteira[0]!.nome;
   protocolosNaCrp = (await contar("crp.protocolos"))!;

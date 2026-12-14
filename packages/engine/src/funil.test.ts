@@ -208,8 +208,8 @@ describe("contra o gabarito do gerador (semente 42)", () => {
   const DIAS = 10;
   const dias: { simulado: DiaSimulado; funil: Funil | null }[] = [];
 
-  beforeAll(() => {
-    const { mundo, cargaInicial, dias: simulados } = simulacaoDeReferencia(DIAS);
+  beforeAll(async () => {
+    const { mundo, cargaInicial, dias: simulados } = await simulacaoDeReferencia(DIAS);
     // O motor tem a própria memória: começa na carga inicial e só soma o que ele mesmo criou.
     const conhecidos = new Set(cargaInicial);
     const contexto: ContextoDoFunil = {

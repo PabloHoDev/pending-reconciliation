@@ -1,27 +1,31 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as esperar } from "node:timers/promises";
 import { inject } from "vitest";
-import { diaUtilAnterior } from "./calendario.ts";
-import type { Repasse } from "./erp.ts";
-import { existe } from "./existe.ts";
-import type { Legado } from "./implantacao.ts";
-import { gerarMundo, type Mundo } from "./mundo.ts";
-import { criarSimulacao, type DiaSimulado } from "./simulacao.ts";
+import {
+  ERRO,
+  montarSimulacaoDeReferencia,
+  PRONTO,
+  type SimulacaoDeReferencia,
+} from "./referencia.ts";
+
+export {
+  DIAS_EM_CACHE,
+  INICIO_DE_REFERENCIA,
+  SEMENTE_DE_REFERENCIA,
+  type SimulacaoDeReferencia,
+} from "./referencia.ts";
 
 /**
- * A simulação da semente 42 a partir de 05/01/2026, que vários arquivos de teste usam como mundo de referência.
+ * A simulação de referência nos testes (`referencia.ts`).
  *
  * Aquecer o ERP leva ~5 s, e cada dia simulado mais ~0,4 s. Em vez de cada arquivo repetir isso, o `globalSetup`
- * da suíte (`testing.global.ts`) gera a simulação uma vez por rodada e a grava numa pasta temporária; cada teste lê
- * só os dias de que precisa. Sem a pasta (modo watch, ou um arquivo rodado fora da suíte), o teste calcula a
- * simulação na hora: o resultado é o mesmo, só mais lento. O `simulacao.test.ts` confere que o que vem da pasta é
- * igual ao que o gerador produz.
+ * da suíte (`testing.global.ts`) gera a simulação uma vez por rodada, em segundo plano, numa pasta temporária: os
+ * testes que não precisam dela começam na hora, e os que precisam esperam a pasta ficar pronta e leem só os dias
+ * pedidos. Sem a pasta (modo watch, ou um arquivo rodado fora da suíte), o teste calcula a simulação na hora: o
+ * resultado é o mesmo, só mais lento. O `simulacao.test.ts` e o `implantacao.test.ts` conferem que o que vem da
+ * pasta é igual ao que o gerador produz.
  */
-
-export const SEMENTE_DE_REFERENCIA = 42;
-export const INICIO_DE_REFERENCIA = "2026-01-05";
-/** Dias guardados na pasta: o teste que pede mais do que isso calcula a simulação na hora. */
-export const DIAS_EM_CACHE = 10;
 
 declare module "vitest" {
   export interface ProvidedContext {
@@ -30,96 +34,25 @@ declare module "vitest" {
   }
 }
 
-export interface SimulacaoDeReferencia {
-  mundo: Mundo;
-  /** Os protocolos da carga inicial, como `Simulacao.cargaInicial`. */
-  cargaInicial: string[];
-  /** O legado da implantação: os repasses da carga inicial no dia útil anterior ao primeiro extrato. */
-  legado: Legado;
-  /** O código do parceiro de cada protocolo que passou pelo ERP nos dias pedidos. Não muda com o tempo. */
-  parceiroDe: ReadonlyMap<string, string>;
-  dias: DiaSimulado[];
-}
+/** Gerar leva ~10 s numa máquina livre; com a máquina disputada pelos outros testes, bem mais. */
+const ESPERA_MAXIMA_MS = 240_000;
 
-interface Inicio {
-  cargaInicial: string[];
-  carga: Repasse[];
-}
-
-interface DiaGravado {
-  dia: DiaSimulado;
-  /** Protocolos que entraram no ERP neste dia, com o parceiro. */
-  parceiros: [string, string][];
-}
-
-/** Simula `dias` dias da referência e entrega cada parte ao `guardar`, na ordem. */
-function simular(
-  dias: number,
-  guardar: { inicio(i: Inicio): void; dia(d: DiaGravado): void },
-): Mundo {
-  const mundo = gerarMundo(SEMENTE_DE_REFERENCIA);
-  const sim = criarSimulacao(mundo, INICIO_DE_REFERENCIA);
-  const carga = sim.cargaInicial.map((p) =>
-    structuredClone(existe(sim.erp.repasses.get(p), `repasse ${p}`)),
-  );
-  guardar.inicio({ cargaInicial: [...sim.cargaInicial], carga });
-  const vistos = new Set<string>();
-  for (const r of sim.erp.repasses.values()) vistos.add(r.protocolo);
-  const iniciais: [string, string][] = [...sim.erp.repasses.values()].map((r) => [
-    r.protocolo,
-    r.parceiro,
-  ]);
-  for (let i = 0; i < dias; i++) {
-    const dia = sim.avancar();
-    const parceiros: [string, string][] = i === 0 ? iniciais : [];
-    for (const r of sim.erp.repasses.values()) {
-      if (vistos.has(r.protocolo)) continue;
-      vistos.add(r.protocolo);
-      parceiros.push([r.protocolo, r.parceiro]);
+async function esperarPronta(pasta: string): Promise<void> {
+  const limite = performance.now() + ESPERA_MAXIMA_MS;
+  while (!existsSync(join(pasta, PRONTO))) {
+    if (existsSync(join(pasta, ERRO))) {
+      throw new Error(
+        `a simulação de referência falhou: ${readFileSync(join(pasta, ERRO), "utf8")}`,
+      );
     }
-    guardar.dia({ dia, parceiros });
+    if (performance.now() > limite) throw new Error("a simulação de referência não ficou pronta");
+    await esperar(100);
   }
-  return mundo;
 }
 
-const arquivoDoDia = (i: number) => `dia-${String(i + 1).padStart(2, "0")}.json`;
-
-/** Grava a simulação de referência na pasta (usado pelo `globalSetup`). */
-export function gravarSimulacaoDeReferencia(pasta: string): void {
-  mkdirSync(pasta, { recursive: true });
-  let i = 0;
-  simular(DIAS_EM_CACHE, {
-    inicio: (inicio) => writeFileSync(join(pasta, "inicio.json"), JSON.stringify(inicio)),
-    dia: (d) => writeFileSync(join(pasta, arquivoDoDia(i++)), JSON.stringify(d)),
-  });
-}
-
-function ler<T>(pasta: string, arquivo: string): T {
-  return JSON.parse(readFileSync(join(pasta, arquivo), "utf8")) as T;
-}
-
-/**
- * Os primeiros `dias` dias da simulação de referência, com a carga inicial e o mundo. Lê da pasta da suíte quando
- * ela existe e tem os dias; senão, calcula.
- */
-export function simulacaoDeReferencia(dias: number): SimulacaoDeReferencia {
+/** Os primeiros `dias` dias da simulação de referência, com a carga inicial, o legado e o mundo. */
+export async function simulacaoDeReferencia(dias: number): Promise<SimulacaoDeReferencia> {
   const pasta = inject("simulacaoDeReferencia") ?? null;
-  let inicio: Inicio | undefined;
-  const gravados: DiaGravado[] = [];
-  let mundo: Mundo;
-  if (pasta !== null && dias <= DIAS_EM_CACHE) {
-    mundo = gerarMundo(SEMENTE_DE_REFERENCIA);
-    inicio = ler<Inicio>(pasta, "inicio.json");
-    for (let i = 0; i < dias; i++) gravados.push(ler<DiaGravado>(pasta, arquivoDoDia(i)));
-  } else {
-    mundo = simular(dias, { inicio: (i) => (inicio = i), dia: (d) => gravados.push(d) });
-  }
-  const { cargaInicial, carga } = existe(inicio, "início da simulação de referência");
-  return {
-    mundo,
-    cargaInicial,
-    legado: { mundo, dia: diaUtilAnterior(INICIO_DE_REFERENCIA), carga },
-    parceiroDe: new Map(gravados.flatMap((d) => d.parceiros)),
-    dias: gravados.map((d) => d.dia),
-  };
+  if (pasta !== null) await esperarPronta(pasta);
+  return montarSimulacaoDeReferencia(pasta, dias);
 }

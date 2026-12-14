@@ -46,8 +46,8 @@ describe("reprodutibilidade", () => {
 
   it(
     "a simulação de referência que os outros testes leem (testing.ts) é a do gerador",
-    () => {
-      const ref = simulacaoDeReferencia(DIAS_EM_CACHE);
+    async () => {
+      const ref = await simulacaoDeReferencia(DIAS_EM_CACHE);
       expect(ref.cargaInicial).toEqual(cargaInicial);
       expect(ref.dias).toHaveLength(DIAS_EM_CACHE);
       ref.dias.forEach((d, i) => {
