@@ -2,10 +2,23 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { schema } from "@orvalia/db";
 import type { ConexaoPGlite } from "@orvalia/db/client";
-import { eq, sql } from "drizzle-orm";
-import { atualizarEstados, type ResultadoDosEstados } from "./estados.ts";
-import { ExtratoInvalido, lerRegistros, tiparExtrato, type ExtratoLido } from "./extrato.ts";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import {
+  atualizarEstados,
+  type CampoDoEstado,
+  type EstadoDoProtocolo,
+  type Mudanca,
+  type ResultadoDosEstados,
+} from "./estados.ts";
+import {
+  ExtratoInvalido,
+  lerRegistros,
+  tiparExtrato,
+  type ExtratoLido,
+  type LinhaTipada,
+} from "./extrato.ts";
 import { aplicarFunil, RESULTADOS_DO_FUNIL, type Funil } from "./funil.ts";
+import { centavosParaNumeric, nascer, type CadastroDoParceiro } from "./nascimento.ts";
 import { VERSAO_REGRAS } from "./versao.ts";
 
 type Banco = ConexaoPGlite["db"];
@@ -24,7 +37,10 @@ export const ANO_DA_BASE = 2026;
 export const DIAS_NA_JANELA = 7;
 
 /** O código de saída de cada situação, que a linha de comando devolve ao agendador. */
-export const CODIGOS_DE_SAIDA = { simulada: 0, erro: 1, recusada: 2 } as const;
+export const CODIGOS_DE_SAIDA = { simulada: 0, gravada: 0, erro: 1, recusada: 2 } as const;
+
+/** Seção 4: simulação por padrão; gravar na CRP exige o modo de gravação, que só o operador usa. */
+export type ModoDaExecucao = "simulacao" | "gravacao";
 
 const VERSAO_MOTOR = (
   JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
@@ -47,7 +63,8 @@ export interface EntradaDaExecucao {
 
 export interface ResultadoDaExecucao {
   execucaoId: string;
-  situacao: "simulada" | "recusada";
+  modo: ModoDaExecucao;
+  situacao: "simulada" | "gravada" | "recusada";
   /** Por que a execução foi recusada. */
   mensagem: string | null;
   /** O funil do dia; `null` quando a execução foi recusada antes dele. */
@@ -56,12 +73,6 @@ export interface ResultadoDaExecucao {
   estados: ResultadoDosEstados | null;
   contagens: Record<string, number>;
   temposMs: Record<string, number>;
-}
-
-/** `81240` centavos → `"812.40"`, sem passar por ponto flutuante. */
-function centavosParaNumeric(centavos: number): string {
-  const abs = Math.abs(centavos);
-  return `${centavos < 0 ? "-" : ""}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;
 }
 
 async function emLotes<T>(linhas: readonly T[], inserir: (lote: T[]) => Promise<unknown>) {
@@ -83,11 +94,30 @@ function cronometro() {
 
 /**
  * Roda o motor em modo **simulação** (seção 4): carrega o extrato em `raw`, aplica o contrato (`staging`) e o funil
- * da RN-01 (`audit.funil`) e calcula o que o dia faria com os protocolos da CRP (RN-03 a RN-08), sem mexer na CRP. Tudo o que a execução grava entra numa transação, como `orv_engine`.
- * Uma execução recusada pelas travas também é gravada, com o motivo; um erro inesperado desfaz tudo e fica registrado
- * na própria execução, e o erro segue para quem chamou.
+ * da RN-01 (`audit.funil`) e calcula o que o dia faria com os protocolos da CRP (RN-03 a RN-08), sem mexer na CRP.
+ * Tudo o que a execução grava entra numa transação, como `orv_engine`. Uma execução recusada pelas travas também é
+ * gravada, com o motivo; um erro inesperado desfaz tudo e fica registrado na própria execução, e o erro segue para
+ * quem chamou.
  */
-export async function simular(db: Banco, entrada: EntradaDaExecucao): Promise<ResultadoDaExecucao> {
+export function simular(db: Banco, entrada: EntradaDaExecucao): Promise<ResultadoDaExecucao> {
+  return rodar(db, entrada, "simulacao");
+}
+
+/**
+ * Roda o motor em modo **gravação**: o mesmo da simulação e, na mesma transação, grava na CRP os protocolos novos
+ * (RN-01) e as mudanças de estado e destino (RN-03 a RN-07), com o histórico (SCD2) e a trilha de alterações. Antes
+ * do `COMMIT`, confere no banco que o resultado é o calculado (ADR-0003). Só existe uma gravação por dia de negócio,
+ * e não se grava um dia anterior a outro já gravado.
+ */
+export function gravar(db: Banco, entrada: EntradaDaExecucao): Promise<ResultadoDaExecucao> {
+  return rodar(db, entrada, "gravacao");
+}
+
+async function rodar(
+  db: Banco,
+  entrada: EntradaDaExecucao,
+  modo: ModoDaExecucao,
+): Promise<ResultadoDaExecucao> {
   const { execucoes } = schema;
   const [execucao] = await db.transaction(async (tx) => {
     await tx.execute(sql.raw(`set local role ${PAPEL_DO_MOTOR}`));
@@ -95,7 +125,7 @@ export async function simular(db: Banco, entrada: EntradaDaExecucao): Promise<Re
       .insert(execucoes)
       .values({
         diaNegocio: entrada.dia,
-        modo: "simulacao",
+        modo,
         versaoMotor: VERSAO_MOTOR,
         versaoRegras: VERSAO_REGRAS,
       })
@@ -106,7 +136,7 @@ export async function simular(db: Banco, entrada: EntradaDaExecucao): Promise<Re
   try {
     return await db.transaction(async (tx) => {
       await tx.execute(sql.raw(`set local role ${PAPEL_DO_MOTOR}`));
-      return executar(tx, execucao.id, entrada);
+      return executar(tx, execucao.id, entrada, modo);
     });
   } catch (e) {
     await db
@@ -126,6 +156,7 @@ async function executar(
   tx: Transacao,
   execucaoId: string,
   entrada: EntradaDaExecucao,
+  modo: ModoDaExecucao,
 ): Promise<ResultadoDaExecucao> {
   const {
     execucoes,
@@ -164,6 +195,7 @@ async function executar(
       .where(eq(execucoes.id, execucaoId));
     return {
       execucaoId,
+      modo,
       situacao,
       mensagem,
       funil: resultadoDoFunil,
@@ -173,6 +205,24 @@ async function executar(
     };
   };
   const recusar = (mensagem: string) => terminar("recusada", mensagem, null);
+
+  // Seção 4: uma gravação por dia de negócio, e nunca um dia anterior ao último gravado (desfaria as atualizações).
+  if (modo === "gravacao") {
+    const gravadas = await tx.execute<{ dia: string }>(sql`
+      select dia_negocio::text as dia from audit.execucoes
+      where modo = 'gravacao' and situacao in ('gravada', 'gravada_com_pendencia_painel')
+        and dia_negocio >= ${entrada.dia}
+      order by dia_negocio desc limit 1`);
+    const ultima = gravadas.rows[0]?.dia;
+    if (ultima === entrada.dia) {
+      return recusar(`O dia ${entrada.dia} já foi gravado: rodar de novo não muda nada`);
+    }
+    if (ultima !== undefined) {
+      return recusar(
+        `O dia ${ultima} já foi gravado: gravar ${entrada.dia} depois dele desfaria as atualizações`,
+      );
+    }
+  }
 
   // raw: o CSV como veio. Um arquivo que nem é CSV não chega ao raw.
   let registros: string[][];
@@ -241,6 +291,7 @@ async function executar(
       dataConclusao: protocolos.dataConclusao,
       estagioHub: protocolos.estagioHub,
       estagioCentral: protocolos.estagioCentral,
+      versao: protocolos.versao,
     })
     .from(protocolos)
     .orderBy(protocolos.protocolo);
@@ -350,7 +401,232 @@ async function executar(
   contagens["avisos_repetido"] = estados.avisos.repetido.length;
   relogio.etapa("estados");
 
-  return terminar("simulada", null, resultado, estados);
+  if (modo === "simulacao") return terminar("simulada", null, resultado, estados);
+
+  const versoes = new Map(naCrp.map((p) => [p.protocolo, p.versao]));
+  await gravarNaCrp(tx, execucaoId, entrada.dia, resultado.novos, estados.mudancas, versoes);
+  contagens["gravados_novos"] = resultado.novos.length;
+  contagens["gravadas_mudancas"] = estados.mudancas.length;
+  relogio.etapa("crp");
+  await conferir(tx, execucaoId, resultado.novos.length, estados.mudancas);
+  relogio.etapa("conferencia");
+  return terminar("gravada", null, resultado, estados);
+}
+
+/** O motor não grava sobre a alteração de outro: alguém mudou o protocolo depois que a execução o leu. */
+export class ConflitoDeVersao extends Error {
+  constructor(protocolo: string) {
+    super(`O protocolo ${protocolo} mudou durante a execução. Nada foi gravado: rode de novo.`);
+    this.name = "ConflitoDeVersao";
+  }
+}
+
+/** ADR-0003: o banco não ficou como o plano calculado. A transação é desfeita. */
+export class ConferenciaFalhou extends Error {
+  constructor(mensagem: string) {
+    super(`Conferência no destino falhou: ${mensagem}. Nada foi gravado.`);
+    this.name = "ConferenciaFalhou";
+  }
+}
+
+/** O nome de cada campo do estado na tabela, para a trilha de alterações. */
+const COLUNA: Record<CampoDoEstado, string> = {
+  area: "area",
+  status: "status",
+  dataConclusao: "data_conclusao",
+  destino: "destino",
+  estagioHub: "estagio_hub",
+  estagioCentral: "estagio_central",
+};
+
+/** Mudou área, status ou destino: o período do histórico (SCD2) fecha e outro abre. */
+const abrePeriodo = (m: Mudanca) =>
+  m.campos.some((c) => c === "area" || c === "status" || c === "destino");
+
+/** O cadastro de cada parceiro da carteira, pelo nome normalizado (RN-01, "Como nasce a linha"). */
+async function lerCadastro(tx: Transacao): Promise<Map<string, CadastroDoParceiro>> {
+  const { rows } = await tx.execute<{
+    id: number;
+    nome: string;
+    regiao: string;
+    cidade_hub: string;
+    cidades: string[];
+    analista_hub: string;
+    analista_central: string;
+    central_ativo: boolean;
+  }>(sql`
+    select p.id, p.nome_normalizado as nome, p.regiao, p.cidade_hub,
+      array(select f.cidade from crp.filiais f where f.regiao = p.regiao order by f.codigo) as cidades,
+      h.nome as analista_hub, c.nome as analista_central, c.ativo as central_ativo
+    from crp.parceiros_carteira p
+    join crp.equipe h on h.id = p.analista_hub_id
+    join crp.equipe c on c.id = p.analista_central_id`);
+  return new Map(
+    rows.map((r) => [
+      r.nome,
+      {
+        id: r.id,
+        regiao: r.regiao,
+        cidadeHub: r.cidade_hub,
+        cidadesDaRegiao: r.cidades,
+        analistaHub: r.analista_hub,
+        analistaCentral: r.analista_central,
+        analistaCentralAtivo: r.central_ativo,
+      },
+    ]),
+  );
+}
+
+/**
+ * Grava o dia na CRP: os protocolos novos (RN-01), as mudanças de estado e destino, os períodos do histórico (SCD2)
+ * e a trilha de alterações. Cada mudança só vale sobre a versão que a execução leu (controle otimista).
+ */
+async function gravarNaCrp(
+  tx: Transacao,
+  execucaoId: string,
+  dia: string,
+  novos: readonly LinhaTipada[],
+  mudancas: readonly Mudanca[],
+  versoes: ReadonlyMap<string, number>,
+): Promise<void> {
+  const { protocolos, protocolosHistorico, alteracoes } = schema;
+
+  if (novos.length > 0) {
+    const cadastro = await lerCadastro(tx);
+    const nascidos = novos.map((linha) => {
+      const doParceiro = cadastro.get(linha.parceiroNormalizado ?? "");
+      if (!doParceiro) throw new Error(`O parceiro da linha ${linha.linha} saiu da carteira`);
+      return nascer(linha, doParceiro, dia);
+    });
+    await emLotes(nascidos, (lote) => tx.insert(protocolos).values(lote));
+    await emLotes(
+      nascidos.map(({ protocolo, area, status, destino }) => ({
+        protocolo,
+        area,
+        status,
+        destino,
+        validoDe: dia,
+        execucaoId,
+      })),
+      (lote) => tx.insert(protocolosHistorico).values(lote),
+    );
+  }
+
+  for (const m of mudancas) {
+    const valores: Partial<typeof protocolos.$inferInsert> = {};
+    for (const campo of m.campos) Object.assign(valores, { [campo]: m.depois[campo] });
+    const versao = versoes.get(m.protocolo);
+    if (versao === undefined) throw new ConflitoDeVersao(m.protocolo);
+    const alterados = await tx
+      .update(protocolos)
+      .set(valores)
+      .where(and(eq(protocolos.protocolo, m.protocolo), eq(protocolos.versao, versao)))
+      .returning({ protocolo: protocolos.protocolo });
+    if (alterados.length !== 1) throw new ConflitoDeVersao(m.protocolo);
+  }
+
+  const comPeriodoNovo = mudancas.filter(abrePeriodo);
+  await emLotes(
+    comPeriodoNovo.map((m) => m.protocolo),
+    (lote) =>
+      tx
+        .update(protocolosHistorico)
+        .set({ validoAte: dia })
+        .where(
+          and(inArray(protocolosHistorico.protocolo, lote), isNull(protocolosHistorico.validoAte)),
+        ),
+  );
+  await emLotes(
+    comPeriodoNovo.map(({ protocolo, depois }) => ({
+      protocolo,
+      area: depois.area,
+      status: depois.status,
+      destino: depois.destino,
+      validoDe: dia,
+      execucaoId,
+    })),
+    (lote) => tx.insert(protocolosHistorico).values(lote),
+  );
+
+  await emLotes(
+    mudancas.flatMap((m) =>
+      m.campos.map((campo) => ({
+        origem: "motor" as const,
+        execucaoId,
+        protocolo: m.protocolo,
+        campo: COLUNA[campo],
+        antes: m.antes[campo],
+        depois: m.depois[campo],
+      })),
+    ),
+    (lote) => tx.insert(alteracoes).values(lote),
+  );
+}
+
+/**
+ * ADR-0003: antes do `COMMIT`, reconta no banco o que deveria ter mudado e compara com o plano. Confere cada
+ * protocolo alterado, os períodos abertos por esta execução e que todo protocolo tem exatamente um período aberto,
+ * igual ao estado dele.
+ */
+async function conferir(
+  tx: Transacao,
+  execucaoId: string,
+  novos: number,
+  mudancas: readonly Mudanca[],
+): Promise<void> {
+  const { protocolos } = schema;
+  const planejado = new Map(mudancas.map((m) => [m.protocolo, m.depois]));
+  const gravados: EstadoDoProtocolo[] = [];
+  await emLotes([...planejado.keys()], async (lote) => {
+    gravados.push(
+      ...(await tx
+        .select({
+          protocolo: protocolos.protocolo,
+          destino: protocolos.destino,
+          base: protocolos.base,
+          area: protocolos.area,
+          status: protocolos.status,
+          dataConclusao: protocolos.dataConclusao,
+          estagioHub: protocolos.estagioHub,
+          estagioCentral: protocolos.estagioCentral,
+        })
+        .from(protocolos)
+        .where(inArray(protocolos.protocolo, lote))),
+    );
+  });
+  if (gravados.length !== planejado.size) {
+    throw new ConferenciaFalhou(`${planejado.size - gravados.length} protocolos alterados sumiram`);
+  }
+  for (const g of gravados) {
+    const esperado = planejado.get(g.protocolo);
+    const diferente = Object.keys(COLUNA).find(
+      (c) => esperado?.[c as CampoDoEstado] !== g[c as CampoDoEstado],
+    );
+    if (diferente) {
+      throw new ConferenciaFalhou(`${g.protocolo} ficou com ${diferente} diferente do calculado`);
+    }
+  }
+
+  const [periodos] = (
+    await tx.execute<{ abertos: number; divergentes: number }>(sql`
+      select
+        (select count(*)::int from crp.protocolos_historico where execucao_id = ${execucaoId}) as abertos,
+        (select count(*)::int from crp.protocolos p
+          left join crp.protocolos_historico h on h.protocolo = p.protocolo and h.valido_ate is null
+          where h.id is null or h.area is distinct from p.area or h.status is distinct from p.status
+            or h.destino <> p.destino) as divergentes`)
+  ).rows;
+  const esperados = novos + mudancas.filter(abrePeriodo).length;
+  if (periodos?.abertos !== esperados) {
+    throw new ConferenciaFalhou(
+      `a execução abriu ${periodos?.abertos} períodos no histórico, e o plano tem ${esperados}`,
+    );
+  }
+  if (periodos.divergentes !== 0) {
+    throw new ConferenciaFalhou(
+      `${periodos.divergentes} protocolos sem período aberto igual ao estado deles`,
+    );
+  }
 }
 
 /**
