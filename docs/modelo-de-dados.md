@@ -94,6 +94,16 @@ fica registrado na execução. No fim, a limpeza deixa em `raw`, `staging` e `au
 negócio mais recentes que têm dados. A simulação não mexe na CRP: rodar dias seguidos repete como novos os
 protocolos que ainda não foram gravados.
 
+**A execução em gravação** (`npm run engine -- --mode gravacao`) faz tudo isso e, na mesma transação, grava o dia na
+CRP. Os protocolos novos nascem pelo cadastro do parceiro (RN-01): região, praça e analistas vêm dele, e
+`data_inicio` é a `DATA_ENTRADA` da linha, ou o dia de negócio quando ela é ilegível, como na implantação. Cada
+mudança de estado ou destino só é aplicada sobre a `versao` que a execução leu; se alguém alterou o protocolo nesse
+meio-tempo, a execução para com erro e nada é gravado. Quem muda de área, status ou destino ganha um período novo em
+`crp.protocolos_historico`, e cada campo alterado vai para `audit.alteracoes`. Antes do `COMMIT`, a conferência
+(ADR-0003) reconta no banco os protocolos alterados, os períodos abertos pela execução e se todo protocolo tem um
+período aberto igual ao estado dele; se algo não bate, desfaz tudo. Um dia já gravado, ou anterior ao último gravado,
+é recusado antes de ler o extrato.
+
 ## 3. `crp` · o domínio
 
 ```mermaid

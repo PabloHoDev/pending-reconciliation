@@ -182,7 +182,8 @@ A linha continua fora da carteira: o aviso não faz o protocolo nascer.
   o operador (agendamento ou administrador) usa.
 - O extrato precisa ser **do dia** (extrato velho desfaz atualizações) e ter **≥ 20 mil linhas** (menos que isso
   indica um extrato filtrado).
-- **Idempotência:** só existe uma execução gravada por dia de negócio. Rodar de novo o mesmo extrato não muda nada.
+- **Idempotência:** só existe uma execução gravada por dia de negócio. Rodar de novo o mesmo extrato é recusado e não
+  muda nada. Também não se grava um dia anterior ao último gravado: o extrato dele desfaria as atualizações.
 - **Volume fora do normal** (novos, mudanças, concluídos, devoluções) é detectado por anomalia sobre o histórico
   das execuções, e não por limite fixo. Uma execução anômala é gravada só com confirmação.
 - Tudo o que uma execução grava acontece numa **transação**: ou entra tudo, ou nada.
