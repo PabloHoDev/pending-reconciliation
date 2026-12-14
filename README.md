@@ -9,9 +9,10 @@ Motor de conciliação diária de repasses pendentes da **Orvalia Distribuição
 dados e aplicação web para operar o processo de ponta a ponta. Tudo roda com **dados sintéticos** gerados por
 semente.
 
-> **Situação:** em construção, na Etapa 5 de um roteiro que vai da 0 à 8. A fundação, o gerador do mundo sintético,
-> o funil de regras, a resolução de entidades e a gravação dos estados, destinos, histórico e auditoria dos protocolos
-> estão prontos; agora vem a camada analítica. Veja o [status por etapa](#status) e o [roteiro](docs/roadmap.md).
+> **Situação:** em construção. As Etapas 0 a 4 de um roteiro que vai da 0 à 8 estão prontas (release `v0.3.0`): a
+> fundação, o gerador do mundo sintético, o funil de regras, a resolução de entidades e a gravação dos estados,
+> destinos, histórico e auditoria dos protocolos. A próxima é a camada analítica (Etapa 5). Veja o
+> [status por etapa](#status) e o [roteiro](docs/roadmap.md).
 
 ## O problema
 
