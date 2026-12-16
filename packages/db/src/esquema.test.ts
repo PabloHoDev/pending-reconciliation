@@ -258,6 +258,50 @@ describe("audit.execucoes", () => {
   });
 });
 
+describe("analytics.dia_referencia (RN-10)", () => {
+  const dia = async () =>
+    (
+      await conexao.client.query<{ dia: string | null }>(
+        "select dia::text from analytics.dia_referencia",
+      )
+    ).rows;
+  const execucao = { versaoMotor: "0.0.0", versaoRegras: "0.0.0" } as const;
+
+  it("sem CRP implantada não há dia de referência, e o relógio real não entra (#102)", async () => {
+    expect(await dia()).toEqual([{ dia: null }]);
+  });
+
+  it("antes da primeira gravação é o dia da implantação, não o relógio real (#102)", async () => {
+    await conexao.db.insert(protocolos).values(protocolo());
+    await conexao.db.insert(protocolosHistorico).values({
+      protocolo: "RP-2026-0000001",
+      area: "TRIAGEM_FINANCEIRA",
+      status: "ABERTO",
+      destino: "acompanhamento",
+      validoDe: "2026-02-06",
+    });
+    await conexao.db
+      .insert(execucoes)
+      .values({ ...execucao, diaNegocio: "2026-02-09", modo: "simulacao", situacao: "simulada" });
+    expect(await dia()).toEqual([{ dia: "2026-02-06" }]);
+  });
+
+  it("depois de gravar é o último dia gravado; simulação e recusa não contam", async () => {
+    await conexao.db.insert(execucoes).values([
+      { ...execucao, diaNegocio: "2026-02-09", modo: "gravacao", situacao: "gravada" },
+      {
+        ...execucao,
+        diaNegocio: "2026-02-10",
+        modo: "gravacao",
+        situacao: "gravada_com_pendencia_painel",
+      },
+      { ...execucao, diaNegocio: "2026-02-11", modo: "gravacao", situacao: "recusada" },
+      { ...execucao, diaNegocio: "2026-02-12", modo: "simulacao", situacao: "simulada" },
+    ]);
+    expect(await dia()).toEqual([{ dia: "2026-02-10" }]);
+  });
+});
+
 describe("raw, staging e audit.funil", () => {
   const SHA = "a".repeat(64);
 
