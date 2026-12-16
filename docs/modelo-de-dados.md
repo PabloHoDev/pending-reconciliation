@@ -152,7 +152,7 @@ erDiagram
 | `crp.parceiros_fora`             | Parceiros conhecidos de fora da carteira, com `nome_normalizado` único, para calar o aviso de nome parecido (RN-11). A implantação traz os que as planilhas já conheciam                                                                                                              |
 | `crp.parceiro_aliases` (Etapa 6) | Grafias já vistas → parceiro. Alimentado pela revisão dos avisos                                                                                                                                                                                                                      |
 | `crp.equipe`                     | Analistas do hub e da Central, com `ativo`                                                                                                                                                                                                                                            |
-| `crp.protocolos`                 | **Um destino por protocolo** (ADR-0003). Views `crp.v_acompanhamento`, `crp.v_arquivo`, `crp.v_devolucoes`                                                                                                                                                                            |
+| `crp.protocolos`                 | **Um destino por protocolo** (ADR-0003). Views `crp.v_acompanhamento`, `crp.v_arquivo`, `crp.v_devolucoes` na Etapa 6                                                                                                                                                                 |
 | `crp.protocolos_historico`       | SCD tipo 2 de `area`, `status`, `fase` (gerada, RN-04) e `destino`: `valido_de` (incluído), `valido_ate` (excluído, nulo no período aberto), `execucao_id` (nulo na implantação). Um período aberto por protocolo, garantido por índice único parcial. É a base do lead time por fase |
 
 **Restrições que carregam regra de negócio:**
@@ -178,8 +178,9 @@ erDiagram
 | `audit.quebras_regra` | Protocolos com campo obrigatório em branco (RN-08), por execução: campo, origem (`extrato`, com a linha, ou `crp`). Fica para sempre                                                                                                                                                                                                       |
 | `audit.alteracoes`    | `origem` (`motor` / `usuario`), `execucao_id` ou usuário (o banco exige o certo para cada origem), protocolo, campo, antes, depois (sempre diferentes), quando. O motor grava as suas no modo de gravação; as das equipes chegam com a aplicação (Etapa 6)                                                                                 |
 
-**Idempotência:** índice único parcial em `audit.execucoes (dia_negocio) WHERE modo = 'gravacao' AND situacao =
-'gravada'`. Uma segunda gravação do mesmo dia é recusada pelo banco, não só pelo código.
+**Idempotência:** índice único parcial em `audit.execucoes (dia_negocio) WHERE modo = 'gravacao' AND situacao IN
+('gravada', 'gravada_com_pendencia_painel')`. Uma segunda gravação do mesmo dia é recusada pelo banco, não só pelo
+código, mesmo quando a primeira terminou com pendência no painel (RN-10).
 
 ## 5. Papéis e permissões (menor privilégio)
 

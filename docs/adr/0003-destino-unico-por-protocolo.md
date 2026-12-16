@@ -14,7 +14,8 @@ A regra de negócio que importa é: **cada protocolo está em exatamente um dest
 ## Decisão
 
 1. Uma tabela só, `crp.protocolos`, com chave primária `protocolo` e uma coluna `destino`
-   (`acompanhamento` | `arquivo` | `devolucao`). Acompanhamento, arquivo e devoluções são **views** sobre ela.
+   (`acompanhamento` | `arquivo` | `devolucao`). Acompanhamento, arquivo e devoluções são **views** sobre ela,
+   criadas com a aplicação (Etapa 6, #9); até lá, são filtros por `destino`.
    Com isso, "estar em dois destinos" não pode acontecer: a chave primária impede.
 2. Mudar de destino é um `UPDATE` de `destino`, junto com os estágios de arquivo (RN-06), **na transação da
    execução**.
