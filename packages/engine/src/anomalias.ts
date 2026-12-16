@@ -80,7 +80,8 @@ export function diasUteisEntre(de: string, ate: string): number {
 function mediana(valores: readonly number[]): number {
   const v = [...valores].sort((a, b) => a - b);
   const meio = Math.floor(v.length / 2);
-  return v.length % 2 === 1 ? v[meio]! : (v[meio - 1]! + v[meio]!) / 2;
+  const alto = v[meio] ?? 0;
+  return v.length % 2 === 1 ? alto : ((v[meio - 1] ?? alto) + alto) / 2;
 }
 
 const arredondar = (n: number) => Math.round(n * 1000) / 1000;
@@ -95,17 +96,15 @@ export function avaliarVolume(
 ): AvaliacaoDeVolume {
   const { janela, historicoMinimo, limite } = PARAMETROS_ANOMALIA;
   const dias = [...anteriores, atual];
-  for (let i = 1; i < dias.length; i++) {
-    if (dias[i - 1]!.dia >= dias[i]!.dia) {
-      throw new RangeError(
-        `As gravações precisam vir em ordem de dia: ${dias[i - 1]!.dia}, ${dias[i]!.dia}`,
-      );
-    }
-  }
   // A primeira gravação conhecida não tem anterior: conta como um dia útil, como a primeira depois da implantação.
-  const cobertos = dias.map((d, i) =>
-    i === 0 ? 1 : Math.max(1, diasUteisEntre(dias[i - 1]!.dia, d.dia)),
-  );
+  const cobertos = dias.map((d, i) => {
+    const anterior = dias[i - 1];
+    if (anterior === undefined) return 1;
+    if (anterior.dia >= d.dia) {
+      throw new RangeError(`As gravações precisam vir em ordem de dia: ${anterior.dia}, ${d.dia}`);
+    }
+    return Math.max(1, diasUteisEntre(anterior.dia, d.dia));
+  });
   const inicioDaJanela = Math.max(0, anteriores.length - janela);
   const historico = anteriores.length - inicioDaJanela;
 
@@ -114,9 +113,9 @@ export function avaliarVolume(
     MetricaDeVolume,
     string,
   ][]) {
-    const taxas = dias.map((d, i) => (d.contagens[chave] ?? 0) / cobertos[i]!);
+    const taxas = dias.map((d, i) => (d.contagens[chave] ?? 0) / (cobertos[i] ?? 1));
     const volume = atual.contagens[chave] ?? 0;
-    const porDiaUtil = taxas.at(-1)!;
+    const porDiaUtil = volume / (cobertos.at(-1) ?? 1);
     if (historico < historicoMinimo) {
       metricas[metrica] = {
         volume,

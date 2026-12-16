@@ -44,7 +44,9 @@ export function avaliarAnomalias(
     let acumulado = 0;
     for (let i = 0; i < diasUteis; i++) {
       const eventos = avancarDia(erp);
-      acumulado += eventos.novos.filter((p) => carteira.has(erp.repasses.get(p)!.parceiro)).length;
+      acumulado += eventos.novos.filter((p) =>
+        carteira.has(erp.repasses.get(p)?.parceiro ?? ""),
+      ).length;
       if (defeitoDoDia(semente, eventos.dia) !== null) continue; // recusado: os novos ficam para amanhã
       const atual = { dia: eventos.dia, contagens: { novos: acumulado } };
       const avaliacao = avaliarVolume(gravadas.slice(-(PARAMETROS_ANOMALIA.janela + 1)), atual);
