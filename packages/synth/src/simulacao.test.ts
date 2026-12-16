@@ -70,7 +70,7 @@ describe("reprodutibilidade", () => {
       const todos = createHash("sha256");
       for (const d of dias) todos.update(resumo(d));
       expect(todos.digest("hex")).toBe(
-        "3c88933a3d73d66dd33a951ac0d5386f3097700344f22613591d8e348b4a42d4",
+        "988d9297de64f625fd5a3c8a0f9c39b331e6ead17e19c7bd65a0e59171d14de9",
       );
     },
     TIMEOUT_MS,
@@ -128,6 +128,19 @@ describe("travas (seção 4)", () => {
       )!;
       expect(`${ano}-${mes}-${dia}`).toBe(d.dia);
     }
+  });
+});
+
+describe("anomalia de volume (seção 4)", () => {
+  it("o gabarito marca o pico de novos do mês, num dia normal, com o triplo dos novos", () => {
+    const picos = dias.filter((d) => d.gabarito.anomalia !== null);
+    expect(picos.map((d) => [d.dia, d.gabarito.anomalia])).toEqual([
+      ["2026-01-19", "pico_de_novos"],
+    ]);
+    const comuns = normais().filter((d) => d.gabarito.anomalia === null);
+    const media = comuns.reduce((s, d) => s + d.gabarito.novos.length, 0) / comuns.length;
+    expect(picos[0]!.gabarito.trava).toBeNull();
+    expect(picos[0]!.gabarito.novos.length).toBeGreaterThan(2 * media);
   });
 });
 

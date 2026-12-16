@@ -17,6 +17,7 @@ import {
   TRANSICOES,
   type Estado,
 } from "./ciclo.ts";
+import { anomaliaDoDia, PARAMETROS_DEFEITOS } from "./defeitos.ts";
 import { escolhaPonderada, logNormal, poisson } from "./distribuicoes.ts";
 import { existe } from "./existe.ts";
 import type { Mundo } from "./mundo.ts";
@@ -237,7 +238,9 @@ function criarNovos(
   eventos: EventosDoDia,
 ): void {
   const { novosPorDia } = PARAMETROS_ERP;
-  const fator = fatorDoDia(dia);
+  // O pico de novos do mês (anomalia de volume) multiplica a chegada normal do dia, sazonalidade incluída.
+  const pico = anomaliaDoDia(motor.mundo.semente, dia) === "pico_de_novos";
+  const fator = fatorDoDia(dia) * (pico ? PARAMETROS_DEFEITOS.fatorPicoDeNovos : 1);
 
   const quantosCarteira = poisson(a.derivar("quantos-carteira"), novosPorDia.carteira * fator);
   const quantosFora = poisson(a.derivar("quantos-fora"), novosPorDia.fora * fator);

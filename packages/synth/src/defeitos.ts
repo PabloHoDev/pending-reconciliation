@@ -28,10 +28,13 @@ export const PARAMETROS_DEFEITOS = {
   fracaoNaCarteira: 0.5,
   /** O extrato filtrado traz só isto de linhas: abaixo do mínimo de 20 mil, a trava recusa. */
   linhasExtratoFiltrado: 3000,
+  /** No dia do pico de novos, os repasses novos do ERP são multiplicados por este fator. */
+  fatorPicoDeNovos: 3,
 } as const;
 
 export type DefeitoDeLinha = keyof typeof PARAMETROS_DEFEITOS.porDia;
 export type DefeitoDoDia = "extrato_filtrado" | "extrato_velho";
+export type AnomaliaDeVolume = "pico_de_novos";
 
 export interface DefeitoAplicado {
   /** Linha de dados no arquivo, contando de 1 (o cabeçalho não conta). */
@@ -44,22 +47,39 @@ const DATAS_INVALIDAS = ["31/02/2026", "2026-02-03", "00/00/0000", "", "3/2/26"]
 const VALORES_ILEGIVEIS = ["1.234,5,6", "#VALOR!", "", "12.34.56", "R$ 1.234,56"] as const;
 
 /**
- * Os dois defeitos do dia de cada mês: um extrato filtrado e um extrato velho, em dias úteis diferentes, nunca no
- * primeiro dia útil do mês. Depende só da semente e do mês, para o agendamento diário e uma simulação longa
- * concordarem sobre os mesmos dias.
+ * Os dias especiais de cada mês, todos dias úteis diferentes e nunca o primeiro dia útil do mês: os dois defeitos do
+ * dia (um extrato filtrado e um extrato velho) e o pico de novos (anomalia de volume, Etapa 5). Dependem só da
+ * semente e do mês, para o agendamento diário e uma simulação longa concordarem sobre os mesmos dias. O pico sai do
+ * mesmo embaralhamento, depois dos defeitos: nunca cai num dia que o motor recusa, e os defeitos não mudaram.
  */
-export function defeitoDoDia(semente: number, dia: string): DefeitoDoDia | null {
-  if (!ehDiaUtil(dia)) return null;
-  const mes = dia.slice(0, 7);
+function diasEspeciaisDoMes(
+  semente: number,
+  mes: string,
+): { filtrado: string | undefined; velho: string | undefined; picoDeNovos: string | undefined } {
   const uteis: string[] = [];
   let d = `${mes}-01`;
   if (!ehDiaUtil(d)) d = proximoDiaUtil(d);
   for (; d.startsWith(mes); d = proximoDiaUtil(d)) uteis.push(d);
   const a = criarAleatorio(semente, `defeitos/${mes}`);
-  const [filtrado, velho] = a.embaralhar(uteis.slice(1));
+  const [filtrado, velho, picoDeNovos] = a.embaralhar(uteis.slice(1));
+  return { filtrado, velho, picoDeNovos };
+}
+
+export function defeitoDoDia(semente: number, dia: string): DefeitoDoDia | null {
+  if (!ehDiaUtil(dia)) return null;
+  const { filtrado, velho } = diasEspeciaisDoMes(semente, dia.slice(0, 7));
   if (dia === filtrado) return "extrato_filtrado";
   if (dia === velho) return "extrato_velho";
   return null;
+}
+
+/**
+ * A anomalia de volume do dia, para o motor provar que a detecta (negocio-orvalia.md, seção 4): um dia por mês, o
+ * ERP recebe `PARAMETROS_DEFEITOS.fatorPicoDeNovos` vezes os repasses novos de sempre.
+ */
+export function anomaliaDoDia(semente: number, dia: string): AnomaliaDeVolume | null {
+  if (!ehDiaUtil(dia)) return null;
+  return diasEspeciaisDoMes(semente, dia.slice(0, 7)).picoDeNovos === dia ? "pico_de_novos" : null;
 }
 
 /** O extrato filtrado: uma amostra das linhas, na ordem original. */
