@@ -64,6 +64,20 @@
       "when": 1797447359861,
       "tag": "0008_dia_referencia_sem_relogio",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797452132420,
+      "tag": "0009_anomalia_nas_execucoes",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797452146873,
+      "tag": "0010_analytics_volume_execucoes",
+      "breakpoints": true
     }
   ]
 }
