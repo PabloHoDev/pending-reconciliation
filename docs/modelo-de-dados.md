@@ -244,19 +244,20 @@ recalcula tudo. Esse dia conta como gravado para a idempotência.
 `staging.*` e `audit.funil_linhas` ficam só com os últimos 7 dias de negócio (limpeza no fim de cada execução).
 As tabelas do domínio, o histórico SCD2 e as contagens por execução crescem devagar e ficam para sempre.
 
-Medido com `npm run seed` (semente 42, 60 dias úteis, 54 gravados e 6 recusados pelas travas), depois do `VACUUM FULL`:
+Medido com `npm run seed` (semente 42, 60 dias úteis, 54 gravados e 6 recusados pelas travas), depois do `VACUUM FULL`,
+já com o gerador do ADR-0007 (um pico de novos por mês):
 
-| Schema      |      Tamanho | Maior tabela                                                                                                               |
-| ----------- | -----------: | -------------------------------------------------------------------------------------------------------------------------- |
-| `raw`       |     138,6 MB | `raw.extrato_linhas`, 138,5 MB                                                                                             |
-| `staging`   |      43,5 MB | `staging.extrato`, 43,5 MB                                                                                                 |
-| `audit`     |      39,0 MB | `audit.funil_linhas`, 33,9 MB                                                                                              |
-| `erp`       |       7,4 MB | `erp.repasses`, 6,9 MB                                                                                                     |
-| `crp`       |       5,2 MB | `crp.protocolos_historico`, 3,3 MB                                                                                         |
-| `analytics` |       0,1 MB | as três primeiras views materializadas do painel (medido antes da `mv_volume_execucoes`, que tem 4 linhas por dia gravado) |
-| **Total**   | **233,8 MB** | 46 % de 0,5 GB                                                                                                             |
+| Schema      |      Tamanho | Maior tabela                             |
+| ----------- | -----------: | ---------------------------------------- |
+| `raw`       |     148,4 MB | `raw.extrato_linhas`, 148,3 MB           |
+| `staging`   |      46,6 MB | `staging.extrato`, 46,6 MB               |
+| `audit`     |      41,8 MB | `audit.funil_linhas`, 36,3 MB            |
+| `erp`       |       7,8 MB | `erp.repasses`, 7,4 MB                   |
+| `crp`       |       5,4 MB | `crp.protocolos_historico`, 3,5 MB       |
+| `analytics` |       0,1 MB | as quatro views materializadas do painel |
+| **Total**   | **250,1 MB** | 49 % de 0,5 GB                           |
 
 A janela de 7 dias é ~92 % do banco; 60 dias de domínio e de trilha (`crp`, `audit.alteracoes`, `audit.execucoes`)
 somam menos de 15 MB. Apagar a janela, porém, não devolve espaço: sem compactar, os mesmos 60 dias ocupavam
-1.978 MB, quase tudo linha apagada. O PGlite não roda o autovacuum, e na Neon ele só reaproveita o espaço. Devolver o
+2.157 MB, quase tudo linha apagada. O PGlite não roda o autovacuum, e na Neon ele só reaproveita o espaço. Devolver o
 espaço da limpeza diária é a #96.
