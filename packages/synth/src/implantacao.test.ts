@@ -177,6 +177,21 @@ describe("implantarCrp (semente 42, primeiro extrato em 05/01/2026)", () => {
     expect(r).toEqual({ periodos: legado.carga.length, diferentes: 0, abertos_outro_dia: 0 });
   });
 
+  it("RN-10: antes da primeira gravação, o painel conta as idades até o dia da implantação (#102)", async () => {
+    expect(await consultar("select dia::text from analytics.dia_referencia")).toEqual([
+      { dia: legado.dia },
+    ]);
+    const [r] = await consultar<{ erradas: number; negativas: number }>(
+      `select
+         count(*) filter (where c.idade_dias <> coalesce(p.data_conclusao, $1::date) - p.data_inicio)::int
+           as erradas,
+         count(*) filter (where c.idade_dias < 0)::int as negativas
+       from analytics.consolidada c join crp.protocolos p using (protocolo)`,
+      [legado.dia],
+    );
+    expect(r).toEqual({ erradas: 0, negativas: 0 });
+  });
+
   it("começa a versão em 1: nada foi atualizado depois de gravado", async () => {
     const [v] = await consultar<{ maior: number }>(
       "select max(versao)::int as maior from crp.protocolos",

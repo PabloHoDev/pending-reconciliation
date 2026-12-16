@@ -57,6 +57,13 @@
       "when": 1797282891335,
       "tag": "0007_analytics_consolidada",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797447359861,
+      "tag": "0008_dia_referencia_sem_relogio",
+      "breakpoints": true
     }
   ]
 }
