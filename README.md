@@ -12,7 +12,7 @@ semente.
 > **Situação:** em construção. As Etapas 0 a 4 de um roteiro que vai da 0 à 8 estão prontas (release `v0.3.0`): a
 > fundação, o gerador do mundo sintético, o funil de regras, a resolução de entidades e a gravação dos estados,
 > destinos, histórico e auditoria dos protocolos. A camada analítica (Etapa 5) está em curso: a consolidada e as
-> views do painel já são atualizadas a cada gravação. Veja o
+> views do painel já são atualizadas a cada gravação, e o motor marca o volume fora do normal. Veja o
 > [status por etapa](#status) e o [roteiro](docs/roadmap.md).
 
 ## O problema
@@ -109,6 +109,13 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   fase. O motor dá o refresh numa transação própria, com `MAINTAIN` e sem ser dono das views; se falhar, o dia fica
   gravado como `gravada_com_pendencia_painel` (código de saída 3). O teste recalcula cada view a partir da CRP e
   força a falha tirando a permissão ([gravacao.test.ts](packages/engine/src/gravacao.test.ts)).
+- **Volume fora do normal, detectado pelo histórico e medido.** Cada execução compara os novos, as mudanças, os
+  concluídos e as devoluções do dia com as 20 gravações anteriores, por z-score robusto (mediana e MAD) do volume por
+  dia útil, para o dia seguinte a uma recusa não virar alarme. O gerador injeta um pico de novos por mês; contra ele,
+  em 20 sementes, a detecção acha 98 % dos picos com alarme falso em ~1 % dos dias comuns
+  (`npm run avaliar:anomalias`, [ADR-0007](docs/adr/0007-anomalias-de-volume.md)). O motor grava o resultado em
+  `audit.execucoes` e a `analytics.mv_volume_execucoes` o abre para o gráfico de controle
+  ([anomalias.ts](packages/engine/src/anomalias.ts)).
 - **Equipes simuladas, com o gabarito da RN-07.** O gerador também faz o papel das equipes: edita o acompanhamento
   como a aplicação (`orv_web`, só os campos delas) e marca `DEVOLVIDO` em ~1 % dos protocolos nos dois estágios e em
   ~1 % num só. O teste confere que a gravação seguinte manda para devoluções exatamente os do gabarito
@@ -178,7 +185,8 @@ antes do `COMMIT`. Cada dia é gravado uma vez só e em ordem. `npm run equipes`
 
 A Etapa 5 está em curso. Cada gravação atualiza, depois do `COMMIT`, a camada que o painel vai ler: a
 `analytics.consolidada` e as views de idade do acompanhamento, de entradas e conclusões por semana e de tempo em cada
-fase. Faltam o volume por execução com detecção de anomalias e a previsão de backlog.
+fase. O motor também avalia o volume de cada execução contra as gravações anteriores e marca o que está fora do
+normal (a trava que exige confirmação para gravar um dia anômalo vem no #109). Falta a previsão de backlog.
 
 ## Stack
 
@@ -193,14 +201,15 @@ fase. Faltam o volume por execução com detecção de anomalias e a previsão d
 
 ## Decisões de arquitetura
 
-| ADR                                                       | Decisão                                                                                              |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| [0001](docs/adr/0001-stack-nextjs-typescript-monorepo.md) | Uma linguagem do gerador à tela: TypeScript, Next.js e monorepo                                      |
-| [0002](docs/adr/0002-postgres-pglite-local-neon-no-ar.md) | Postgres em todos os ambientes: PGlite no local e nos testes, Neon no ar                             |
-| [0003](docs/adr/0003-destino-unico-por-protocolo.md)      | Um destino por protocolo, garantido pela chave primária em vez de por código                         |
-| [0004](docs/adr/0004-seguranca-do-demo-publico.md)        | Segurança do demo aberto: limite de taxa no Postgres, sessão selada e operador pelo ID do GitHub     |
-| [0005](docs/adr/0005-matching-de-parceiro-parecido.md)    | Aviso de parceiro parecido por Damerau-Levenshtein normalizada, limiar 0,94, escolhido por avaliação |
-| [0006](docs/adr/0006-carga-em-massa-por-json.md)          | Carga em massa do extrato por um parâmetro JSON, sem `COPY`: a gravação do dia de 12,9 s para 5,7 s  |
+| ADR                                                       | Decisão                                                                                                  |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [0001](docs/adr/0001-stack-nextjs-typescript-monorepo.md) | Uma linguagem do gerador à tela: TypeScript, Next.js e monorepo                                          |
+| [0002](docs/adr/0002-postgres-pglite-local-neon-no-ar.md) | Postgres em todos os ambientes: PGlite no local e nos testes, Neon no ar                                 |
+| [0003](docs/adr/0003-destino-unico-por-protocolo.md)      | Um destino por protocolo, garantido pela chave primária em vez de por código                             |
+| [0004](docs/adr/0004-seguranca-do-demo-publico.md)        | Segurança do demo aberto: limite de taxa no Postgres, sessão selada e operador pelo ID do GitHub         |
+| [0005](docs/adr/0005-matching-de-parceiro-parecido.md)    | Aviso de parceiro parecido por Damerau-Levenshtein normalizada, limiar 0,94, escolhido por avaliação     |
+| [0006](docs/adr/0006-carga-em-massa-por-json.md)          | Carga em massa do extrato por um parâmetro JSON, sem `COPY`: a gravação do dia de 12,9 s para 5,7 s      |
+| [0007](docs/adr/0007-anomalias-de-volume.md)              | Anomalias de volume por z-score robusto calculadas pelo motor: 98 % dos picos com ~1 % de alarmes falsos |
 
 ## Estrutura
 
@@ -227,6 +236,7 @@ npm run engine -- --date 2026-01-05 --mode gravacao  # grava o dia na CRP (um po
 npm run equipes -- --date 2026-01-05  # as equipes editam o acompanhamento (DEVOLVIDO da RN-07)
 npm run seed -- --start 2026-01-05 --days 60 --seed 42  # num banco vazio: tudo acima, 60 dias gravados (~7 min)
 npm run avaliar:matching -- --sementes 200  # precisão × revocação do aviso de nome parecido (RN-11)
+npm run avaliar:anomalias -- --sementes 20 --dias 120  # detecção de anomalias de volume contra os picos do gerador
 npm run medir:execucao -- --repeticoes 7    # tempo de cada etapa da gravação de um dia (ADR-0006)
 npm run dev         # aplicação web em http://localhost:3000
 npm run build       # build de produção da aplicação, igual ao CI
