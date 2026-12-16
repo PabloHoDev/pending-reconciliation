@@ -36,10 +36,9 @@ export const ANO_DA_BASE = 2026;
 /** Quantos dias de negócio ficam em raw, staging e audit.funil_linhas. */
 export const DIAS_NA_JANELA = 7;
 
-/** O código de saída de cada situação, que a linha de comando devolve ao agendador. */
 /**
- * Código de saída por situação. `gravada_com_pendencia_painel` (RN-10) tem o seu: o dia está gravado, mas o
- * orquestrador precisa saber que o painel ficou para trás.
+ * O código de saída de cada situação, que a linha de comando devolve ao agendador. `gravada_com_pendencia_painel`
+ * (RN-10) tem o seu: o dia está gravado, mas o orquestrador precisa saber que o painel ficou para trás.
  */
 export const CODIGOS_DE_SAIDA = {
   simulada: 0,

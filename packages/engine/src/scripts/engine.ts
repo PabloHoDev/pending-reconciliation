@@ -3,7 +3,8 @@
  *
  * Roda o motor sobre o extrato do dia (`EXR_AAAAMMDD.csv`, por padrão em `data/raw/synth/extratos/`) no banco do
  * ambiente, aberto por `abrirBanco()` (ADR-0002). `--mode gravacao` grava o dia na CRP; o padrão é a simulação
- * (seção 4). Sai com 0 (simulada ou gravada), 2 (recusada pelas travas) ou 1 (erro).
+ * (seção 4). Sai com 0 (simulada ou gravada), 1 (erro), 2 (recusada pelas travas) ou 3 (gravada, mas o painel não
+ * foi atualizado, RN-10).
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
