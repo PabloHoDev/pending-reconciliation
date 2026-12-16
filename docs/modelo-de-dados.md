@@ -221,10 +221,12 @@ garante a segunda camada: mesmo com um bug na aplicação, o papel `orv_web` nã
 O schema chega com a camada analítica (Etapa 5, #8), em SQL escrito à mão (migration `0007`), fora do
 `schemaFilter` do Drizzle. As idades contam dias corridos até o **dia de referência**, o último dia de negócio
 gravado (`analytics.dia_referencia`): entre uma gravação e outra, o painel mostra o mesmo número a qualquer hora.
+Antes da primeira gravação, é o dia da implantação. O relógio real nunca entra, porque misturaria o calendário
+fictício com a data de hoje (#102, migration `0008`).
 
 | Objeto                            | Tipo               | Conteúdo                                                                                                                                                                                                                 |
 | --------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `analytics.dia_referencia`        | view               | O último dia de negócio gravado (hoje, antes da primeira gravação)                                                                                                                                                       |
+| `analytics.dia_referencia`        | view               | O último dia de negócio gravado; antes da primeira gravação, o dia da implantação; sem CRP, nulo                                                                                                                         |
 | `analytics.consolidada`           | view               | A "visão única" (RN-10): todos os protocolos com destino, base, região, praça, parceiro, área, status, fase, valor, datas e `idade_dias` (até a conclusão ou o dia de referência). Sem os campos das equipes             |
 | `analytics.mv_aging`              | view materializada | Acompanhamento por região e fase: protocolos, valor, idade p50 e p90 e as faixas até 30, 31 a 60, 61 a 90 e acima de 90 dias                                                                                             |
 | `analytics.mv_throughput_semanal` | view materializada | Por semana gravada (segunda a domingo) e região: entradas (`data_inicio`), conclusões (`data_conclusao`), saldo e conclusões por entrada (acima de 1, o acompanhamento encolheu)                                         |
