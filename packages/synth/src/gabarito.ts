@@ -1,4 +1,4 @@
-import type { DefeitoAplicado, DefeitoDoDia } from "./defeitos.ts";
+import type { AnomaliaDeVolume, DefeitoAplicado, DefeitoDoDia } from "./defeitos.ts";
 import type { LinhaComVerdade } from "./extrato.ts";
 import type { Mundo } from "./mundo.ts";
 
@@ -44,6 +44,11 @@ export interface Gabarito {
   linhas: number;
   /** Defeito do arquivo inteiro: o motor precisa recusar o extrato antes de olhar as linhas (seção 4). */
   trava: DefeitoDoDia | null;
+  /**
+   * Anomalia de volume injetada no ERP hoje (seção 4): o motor deveria marcar o dia como fora do normal, se já tiver
+   * histórico suficiente para comparar. Nunca cai num dia travado.
+   */
+  anomalia: AnomaliaDeVolume | null;
   /** Defeitos de linha aplicados hoje, com a linha do arquivo em que cada um caiu. */
   defeitos: DefeitoAplicado[];
   /** Quantas linhas terminam em cada resultado do funil. Tudo zero num dia travado. */
@@ -163,6 +168,7 @@ export function avaliarExtrato(
     arquivo,
     linhas: linhas.length,
     trava: null,
+    anomalia: null,
     defeitos: comLinha,
     funil,
     novos,

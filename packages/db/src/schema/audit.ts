@@ -50,6 +50,11 @@ export const execucoes = audit.table(
     contagens: jsonb("contagens").$type<Record<string, number>>().notNull().default({}),
     temposMs: jsonb("tempos_ms").$type<Record<string, number>>().notNull().default({}),
     mensagem: text("mensagem"),
+    /**
+     * Anomalia de volume (seção 4, ADR-0007): cada volume vigiado contra as gravações anteriores, com o score. Nula
+     * quando a execução foi recusada antes de contar o dia.
+     */
+    anomalia: jsonb("anomalia").$type<object>(),
   },
   (t) => [
     index("execucoes_dia_idx").on(t.diaNegocio),

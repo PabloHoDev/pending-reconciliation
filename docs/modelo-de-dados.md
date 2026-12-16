@@ -169,14 +169,14 @@ erDiagram
 
 ## 4. `audit` · rastreabilidade
 
-| Tabela                | Conteúdo                                                                                                                                                                                                                                                                                                                                   |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `audit.execucoes`     | `id` (o `execucao_id` das outras tabelas), `dia_negocio`, `modo` (`simulacao` / `gravacao`), início, fim, situação, código de saída, `extrato_sha256` (fica depois da limpeza de `raw.extratos`), linhas do extrato, versões do motor e das regras, contagens (`jsonb`), tempo por etapa (`jsonb`), mensagem; score de anomalia na Etapa 5 |
-| `audit.funil`         | Por execução e resultado do funil (enum `audit.resultado_funil`): quantas linhas terminaram em cada um (RN-01)                                                                                                                                                                                                                             |
-| `audit.funil_linhas`  | O resultado **de cada linha**, inclusive `novo`, só dos últimos 7 dias de negócio                                                                                                                                                                                                                                                          |
-| `audit.avisos`        | Um aviso por linha do extrato e tipo (enum `audit.tipo_aviso`): `parceiro_parecido` (RN-11, com o nome como veio, o da carteira e a similaridade em `detalhe`) e `ano_sem_base` (RN-01, item 4), `reaberto` (RN-05, com o destino e a data que tinha) e `repetido` (RN-03, na primeira linha, com todas em `detalhe`). Fica para sempre    |
-| `audit.quebras_regra` | Protocolos com campo obrigatório em branco (RN-08), por execução: campo, origem (`extrato`, com a linha, ou `crp`). Fica para sempre                                                                                                                                                                                                       |
-| `audit.alteracoes`    | `origem` (`motor` / `usuario`), `execucao_id` ou usuário (o banco exige o certo para cada origem), protocolo, campo, antes, depois (sempre diferentes), quando. O motor grava as suas no modo de gravação; as das equipes chegam com a aplicação (Etapa 6)                                                                                 |
+| Tabela                | Conteúdo                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audit.execucoes`     | `id` (o `execucao_id` das outras tabelas), `dia_negocio`, `modo` (`simulacao` / `gravacao`), início, fim, situação, código de saída, `extrato_sha256` (fica depois da limpeza de `raw.extratos`), linhas do extrato, versões do motor e das regras, contagens (`jsonb`), tempo por etapa (`jsonb`), mensagem; `anomalia` (`jsonb`, ADR-0007: cada volume vigiado contra as gravações anteriores, com o score; nula nas recusadas) |
+| `audit.funil`         | Por execução e resultado do funil (enum `audit.resultado_funil`): quantas linhas terminaram em cada um (RN-01)                                                                                                                                                                                                                                                                                                                    |
+| `audit.funil_linhas`  | O resultado **de cada linha**, inclusive `novo`, só dos últimos 7 dias de negócio                                                                                                                                                                                                                                                                                                                                                 |
+| `audit.avisos`        | Um aviso por linha do extrato e tipo (enum `audit.tipo_aviso`): `parceiro_parecido` (RN-11, com o nome como veio, o da carteira e a similaridade em `detalhe`) e `ano_sem_base` (RN-01, item 4), `reaberto` (RN-05, com o destino e a data que tinha) e `repetido` (RN-03, na primeira linha, com todas em `detalhe`). Fica para sempre                                                                                           |
+| `audit.quebras_regra` | Protocolos com campo obrigatório em branco (RN-08), por execução: campo, origem (`extrato`, com a linha, ou `crp`). Fica para sempre                                                                                                                                                                                                                                                                                              |
+| `audit.alteracoes`    | `origem` (`motor` / `usuario`), `execucao_id` ou usuário (o banco exige o certo para cada origem), protocolo, campo, antes, depois (sempre diferentes), quando. O motor grava as suas no modo de gravação; as das equipes chegam com a aplicação (Etapa 6)                                                                                                                                                                        |
 
 **Idempotência:** índice único parcial em `audit.execucoes (dia_negocio) WHERE modo = 'gravacao' AND situacao IN
 ('gravada', 'gravada_com_pendencia_painel')`. Uma segunda gravação do mesmo dia é recusada pelo banco, não só pelo
@@ -202,7 +202,7 @@ garante a segunda camada: mesmo com um bug na aplicação, o papel `orv_web` nã
 - Não há `ALTER DEFAULT PRIVILEGES`: **cada migration que cria tabela ou schema concede, ali mesmo**, o que cada
   papel pode fazer nela. Por isso a tabela acima mostra o destino; hoje valem as permissões sobre `crp`,
   `audit`, `raw` e `staging` (migrations `0001`, `0003`, `0004`, `0005` e `0006`), as do `orv_synth` sobre `erp` (lê, escreve e apaga)
-  e as de `analytics` (migration `0007`): `orv_engine`, `orv_web` e `orv_readonly` só leem, e o motor tem `MAINTAIN`
+  e as de `analytics` (migrations `0007` e `0010`): `orv_engine`, `orv_web` e `orv_readonly` só leem, e o motor tem `MAINTAIN`
   nas views materializadas para dar o refresh sem ser dono delas (Postgres 17 ou mais novo). `orv_readonly` lê a
   consolidada sem ler a CRP: a view roda com a permissão do dono. `raw` e `staging` são só do motor: nem a aplicação lê.
 - `orv_engine` tem `SELECT`, `INSERT` e `UPDATE`, sem `DELETE` nem `TRUNCATE`: protocolo não some, muda de destino.
@@ -224,15 +224,15 @@ gravado (`analytics.dia_referencia`): entre uma gravação e outra, o painel mos
 Antes da primeira gravação, é o dia da implantação. O relógio real nunca entra, porque misturaria o calendário
 fictício com a data de hoje (#102, migration `0008`).
 
-| Objeto                            | Tipo               | Conteúdo                                                                                                                                                                                                                 |
-| --------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `analytics.dia_referencia`        | view               | O último dia de negócio gravado; antes da primeira gravação, o dia da implantação; sem CRP, nulo                                                                                                                         |
-| `analytics.consolidada`           | view               | A "visão única" (RN-10): todos os protocolos com destino, base, região, praça, parceiro, área, status, fase, valor, datas e `idade_dias` (até a conclusão ou o dia de referência). Sem os campos das equipes             |
-| `analytics.mv_aging`              | view materializada | Acompanhamento por região e fase: protocolos, valor, idade p50 e p90 e as faixas até 30, 31 a 60, 61 a 90 e acima de 90 dias                                                                                             |
-| `analytics.mv_throughput_semanal` | view materializada | Por semana gravada (segunda a domingo) e região: entradas (`data_inicio`), conclusões (`data_conclusao`), saldo e conclusões por entrada (acima de 1, o acompanhamento encolheu)                                         |
-| `analytics.mv_lead_time_fase`     | view materializada | Por fase, menos Concluído: passagens, média, p50 e p90 em dias. Períodos seguidos do histórico na mesma fase viram uma passagem; entram só as que começaram numa execução (a implantação não sabe o início) e terminaram |
-| `analytics.mv_volume_execucoes`   | view materializada | Volumes por execução com **z-score robusto** (mediana e MAD em janela móvel) e marcação de anomalia. A seguir                                                                                                            |
-| `analytics.previsao_backlog`      | tabela             | Previsão de backlog por semana (baseline ingênuo × suavização exponencial), com o erro medido. A seguir                                                                                                                  |
+| Objeto                            | Tipo               | Conteúdo                                                                                                                                                                                                                                                                      |
+| --------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `analytics.dia_referencia`        | view               | O último dia de negócio gravado; antes da primeira gravação, o dia da implantação; sem CRP, nulo                                                                                                                                                                              |
+| `analytics.consolidada`           | view               | A "visão única" (RN-10): todos os protocolos com destino, base, região, praça, parceiro, área, status, fase, valor, datas e `idade_dias` (até a conclusão ou o dia de referência). Sem os campos das equipes                                                                  |
+| `analytics.mv_aging`              | view materializada | Acompanhamento por região e fase: protocolos, valor, idade p50 e p90 e as faixas até 30, 31 a 60, 61 a 90 e acima de 90 dias                                                                                                                                                  |
+| `analytics.mv_throughput_semanal` | view materializada | Por semana gravada (segunda a domingo) e região: entradas (`data_inicio`), conclusões (`data_conclusao`), saldo e conclusões por entrada (acima de 1, o acompanhamento encolheu)                                                                                              |
+| `analytics.mv_lead_time_fase`     | view materializada | Por fase, menos Concluído: passagens, média, p50 e p90 em dias. Períodos seguidos do histórico na mesma fase viram uma passagem; entram só as que começaram numa execução (a implantação não sabe o início) e terminaram                                                      |
+| `analytics.mv_volume_execucoes`   | view materializada | Por gravação e métrica (novos, atualizados, concluídos, para devolução): o volume, o volume por dia útil, a mediana, o MAD, o z-score robusto, a faixa normal e a marcação de anomalia. Só abre o `audit.execucoes.anomalia` que o motor calcula (ADR-0007, migration `0010`) |
+| `analytics.previsao_backlog`      | tabela             | Previsão de backlog por semana (baseline ingênuo × suavização exponencial), com o erro medido. A seguir                                                                                                                                                                       |
 
 O refresh roda depois da gravação, **fora** da transação da execução (RN-10), numa transação própria como
 `orv_engine` e com `REFRESH MATERIALIZED VIEW CONCURRENTLY` (cada view tem um índice único), para o painel continuar
@@ -244,19 +244,20 @@ recalcula tudo. Esse dia conta como gravado para a idempotência.
 `staging.*` e `audit.funil_linhas` ficam só com os últimos 7 dias de negócio (limpeza no fim de cada execução).
 As tabelas do domínio, o histórico SCD2 e as contagens por execução crescem devagar e ficam para sempre.
 
-Medido com `npm run seed` (semente 42, 60 dias úteis, 54 gravados e 6 recusados pelas travas), depois do `VACUUM FULL`:
+Medido com `npm run seed` (semente 42, 60 dias úteis, 54 gravados e 6 recusados pelas travas), depois do `VACUUM FULL`,
+já com o gerador do ADR-0007 (um pico de novos por mês):
 
-| Schema      |      Tamanho | Maior tabela                           |
-| ----------- | -----------: | -------------------------------------- |
-| `raw`       |     138,6 MB | `raw.extrato_linhas`, 138,5 MB         |
-| `staging`   |      43,5 MB | `staging.extrato`, 43,5 MB             |
-| `audit`     |      39,0 MB | `audit.funil_linhas`, 33,9 MB          |
-| `erp`       |       7,4 MB | `erp.repasses`, 6,9 MB                 |
-| `crp`       |       5,2 MB | `crp.protocolos_historico`, 3,3 MB     |
-| `analytics` |       0,1 MB | as três views materializadas do painel |
-| **Total**   | **233,8 MB** | 46 % de 0,5 GB                         |
+| Schema      |      Tamanho | Maior tabela                             |
+| ----------- | -----------: | ---------------------------------------- |
+| `raw`       |     148,4 MB | `raw.extrato_linhas`, 148,3 MB           |
+| `staging`   |      46,6 MB | `staging.extrato`, 46,6 MB               |
+| `audit`     |      41,8 MB | `audit.funil_linhas`, 36,3 MB            |
+| `erp`       |       7,8 MB | `erp.repasses`, 7,4 MB                   |
+| `crp`       |       5,4 MB | `crp.protocolos_historico`, 3,5 MB       |
+| `analytics` |       0,1 MB | as quatro views materializadas do painel |
+| **Total**   | **250,1 MB** | 49 % de 0,5 GB                           |
 
 A janela de 7 dias é ~92 % do banco; 60 dias de domínio e de trilha (`crp`, `audit.alteracoes`, `audit.execucoes`)
 somam menos de 15 MB. Apagar a janela, porém, não devolve espaço: sem compactar, os mesmos 60 dias ocupavam
-1.978 MB, quase tudo linha apagada. O PGlite não roda o autovacuum, e na Neon ele só reaproveita o espaço. Devolver o
+2.157 MB, quase tudo linha apagada. O PGlite não roda o autovacuum, e na Neon ele só reaproveita o espaço. Devolver o
 espaço da limpeza diária é a #96.

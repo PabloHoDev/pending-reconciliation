@@ -17,8 +17,10 @@ export {
   type Repasse,
 } from "./erp.ts";
 export {
+  anomaliaDoDia,
   defeitoDoDia,
   PARAMETROS_DEFEITOS,
+  type AnomaliaDeVolume,
   type DefeitoAplicado,
   type DefeitoDeLinha,
   type DefeitoDoDia,

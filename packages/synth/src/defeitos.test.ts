@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { criarAleatorio } from "./aleatorio.ts";
 import { ehDiaUtil, proximoDiaUtil } from "./calendario.ts";
-import { aplicarDefeitosDeLinha, defeitoDoDia, filtrarExtrato } from "./defeitos.ts";
+import { anomaliaDoDia, aplicarDefeitosDeLinha, defeitoDoDia, filtrarExtrato } from "./defeitos.ts";
 import { COLUNAS_EXR, type LinhaComVerdade, type LinhaExr } from "./extrato.ts";
 import { anoDaData, valorLegivel } from "./gabarito.ts";
 
@@ -45,6 +45,25 @@ describe("defeitos do dia (seção 4)", () => {
     const dias = diasUteisDoMes("2026-01");
     expect(dias.map((d) => defeitoDoDia(42, d))).not.toEqual(dias.map((d) => defeitoDoDia(7, d)));
     expect(defeitoDoDia(42, "2026-01-10")).toBeNull(); // sábado
+  });
+
+  it.each(["2026-01", "2026-02", "2026-03", "2026-06"])(
+    "%s tem um pico de novos (anomalia de volume), fora dos defeitos do dia e do primeiro dia útil",
+    (mes) => {
+      for (const semente of [42, 7]) {
+        const dias = diasUteisDoMes(mes);
+        const picos = dias.filter((d) => anomaliaDoDia(semente, d) === "pico_de_novos");
+        expect(picos).toHaveLength(1);
+        expect(defeitoDoDia(semente, picos[0]!)).toBeNull();
+        expect(picos[0]).not.toBe(dias[0]);
+      }
+    },
+  );
+
+  it("o pico de novos depende só da semente e do dia", () => {
+    const dias = diasUteisDoMes("2026-02");
+    expect(dias.map((d) => anomaliaDoDia(42, d))).not.toEqual(dias.map((d) => anomaliaDoDia(7, d)));
+    expect(anomaliaDoDia(42, "2026-01-10")).toBeNull(); // sábado
   });
 
   it("o extrato filtrado tem 3 mil linhas, na ordem original", () => {

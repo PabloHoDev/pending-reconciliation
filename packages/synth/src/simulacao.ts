@@ -1,5 +1,5 @@
 import { criarAleatorio } from "./aleatorio.ts";
-import { aplicarDefeitosDeLinha, defeitoDoDia, filtrarExtrato } from "./defeitos.ts";
+import { anomaliaDoDia, aplicarDefeitosDeLinha, defeitoDoDia, filtrarExtrato } from "./defeitos.ts";
 import { avancarDia, iniciarErp, type Erp, type EventosDoDia } from "./erp.ts";
 import { criarExportador, nomeDoArquivo, paraCsv } from "./extrato.ts";
 import { avaliarExtrato, criarContexto, funilVazio, type Gabarito } from "./gabarito.ts";
@@ -76,13 +76,10 @@ export function criarSimulacao(mundo: Mundo, inicio: string): Simulacao {
     }
 
     const comDefeitos = aplicarDefeitosDeLinha(a.derivar("defeitos"), linhas, carteira);
-    const gabarito = avaliarExtrato(
-      dia,
-      arquivo,
-      comDefeitos.linhas,
-      comDefeitos.defeitos,
-      contextoDoDia,
-    );
+    const gabarito: Gabarito = {
+      ...avaliarExtrato(dia, arquivo, comDefeitos.linhas, comDefeitos.defeitos, contextoDoDia),
+      anomalia: anomaliaDoDia(mundo.semente, dia),
+    };
     for (const protocolo of gabarito.novos) conhecidos.add(protocolo);
     const csv = paraCsv(comDefeitos.linhas);
     anterior = { csv, linhas: comDefeitos.linhas.length };
@@ -103,6 +100,7 @@ function diaTravado(
     arquivo,
     linhas,
     trava,
+    anomalia: null,
     defeitos: [],
     funil: funilVazio(),
     novos: [],

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { ehDiaUtil } from "./calendario.ts";
 import { ehConcluido, ESTADO_FINAL, ESTADOS_INICIAIS, type Estado } from "./ciclo.ts";
+import { anomaliaDoDia, PARAMETROS_DEFEITOS } from "./defeitos.ts";
 import { avancarDia, fatorDoDia, iniciarErp, type Erp, type EventosDoDia } from "./erp.ts";
 import { gerarMundo } from "./mundo.ts";
 import { chaveDeNome } from "./nomes.ts";
@@ -53,7 +54,7 @@ describe("reprodutibilidade", () => {
 
   it("o ERP da semente 42 não muda sem querer", () => {
     // Mudou o gerador de propósito? Confira o novo ERP e atualize este hash no mesmo commit.
-    expect(hashDe(erp)).toBe("0a380e764f8b49ad66ba1b7cd14aa586b3b2f6d19b8af432221a14c917746b3c");
+    expect(hashDe(erp)).toBe("a2e346eb987a29d266c05817fe33ba20748a90e9bd5b53f52c78b8b75b902535");
   });
 
   it("começa no dia útil anterior ao pedido e anda só em dias úteis", () => {
@@ -88,10 +89,21 @@ describe("volume (seção 6)", () => {
     expect(fatorDoDia("2026-01-28")).toBe(1.25); // antepenúltimo dia útil de janeiro
     expect(fatorDoDia("2026-03-30")).toBeCloseTo(1.3 * 1.25); // segunda no fim de março
     const mediaNovos = (filtro: (f: number) => boolean) => {
-      const sel = dias.filter((d) => filtro(fatorDoDia(d.dia)));
+      const sel = dias.filter((d) => filtro(fatorDoDia(d.dia)) && !anomaliaDoDia(42, d.dia));
       return sel.reduce((s, d) => s + d.novos.length, 0) / sel.length;
     };
     expect(mediaNovos((f) => f > 1)).toBeGreaterThan(mediaNovos((f) => f === 1));
+  });
+  it("no pico de novos do mês, o ERP recebe o triplo dos novos de um dia comum", () => {
+    const comuns = dias.filter((d) => !anomaliaDoDia(42, d.dia));
+    // Novos por unidade de sazonalidade, para comparar o pico com os dias comuns sem a segunda e o fim de mês.
+    const porFator = (d: EventosDoDia) => d.novos.length / fatorDoDia(d.dia);
+    const comum = comuns.reduce((s, d) => s + porFator(d), 0) / comuns.length;
+    const picos = dias.filter((d) => anomaliaDoDia(42, d.dia) === "pico_de_novos");
+    expect(picos).toHaveLength(2); // janeiro e fevereiro; o de março cai depois dos 60 dias
+    for (const d of picos) {
+      expect(porFator(d) / comum, d.dia).toBeCloseTo(PARAMETROS_DEFEITOS.fatorPicoDeNovos, 0);
+    }
   });
 });
 

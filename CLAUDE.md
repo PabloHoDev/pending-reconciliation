@@ -83,6 +83,11 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
 - `npm run avaliar:matching -- --sementes 200`: avalia o aviso de parceiro parecido (RN-11) contra o gerador e imprime,
   em Markdown, o resumo das medidas e a curva de precisão × revocação (~6 min com 200 sementes). A medida e o limiar do
   motor ficam em `packages/engine/src/parecidos.ts`; mudou um dos dois, refaça a avaliação e atualize o ADR-0005.
+- `npm run avaliar:anomalias -- --sementes 20 --dias 120`: mede a detecção de anomalias de volume contra os picos de
+  novos do gerador e imprime a curva de precisão × revocação por limiar (~4 min). A regra e os parâmetros ficam em
+  `packages/engine/src/anomalias.ts` (`PARAMETROS_ANOMALIA`); mudou um deles, refaça a avaliação e atualize o
+  ADR-0007. A `analytics.mv_volume_execucoes` só abre o `audit.execucoes.anomalia` que o motor grava: a regra não
+  se repete em SQL.
 - `npm run medir:execucao -- --repeticoes 7`: mede cada etapa da gravação do primeiro dia da semente 42, num PGlite
   novo por repetição, e imprime a mediana em Markdown. Mudou a carga (`inserirEmMassa`, ADR-0006), meça antes e
   depois na mesma máquina. O hash do banco no `gravacao.test.ts` prova que o resultado não mudou; se mudou de

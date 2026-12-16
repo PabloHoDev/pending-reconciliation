@@ -29,6 +29,7 @@
     "equipes": "npm run equipes -w @orvalia/synth --",
     "engine": "npm run engine -w @orvalia/engine --",
     "avaliar:matching": "npm run avaliar:matching -w @orvalia/engine --",
+    "avaliar:anomalias": "npm run avaliar:anomalias -w @orvalia/engine --",
     "medir:execucao": "npm run medir:execucao -w @orvalia/engine --",
     "seed": "npm run seed -w @orvalia/engine --"
   },

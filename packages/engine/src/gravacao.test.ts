@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { schema } from "@orvalia/db";
 import type { ConexaoPGlite } from "@orvalia/db/client";
 import { criarBancoDeTeste } from "@orvalia/db/testing";
 import {
@@ -11,6 +12,7 @@ import {
   type Simulacao,
 } from "@orvalia/synth";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { METRICAS_DE_VOLUME } from "./anomalias.ts";
 import {
   atualizarPainel,
   CODIGOS_DE_SAIDA,
@@ -92,7 +94,7 @@ describe(`gravar ${DIAS} dias seguidos (semente 42)`, () => {
   it("o banco depois dos dias gravados não muda sem querer (equivalência das otimizações, #61)", () => {
     // Mudou o resultado de propósito (regra, gerador ou esquema)? Confira e atualize este hash no mesmo commit.
     expect(hashDepoisDaGravacao).toBe(
-      "5c456c8050617f7e46723929885e997a37d72a925b9fd3fc9456cb3911f7e669",
+      "7ed294690fc7b4a5aea1d48df4a6abf9604d7501efab5094762d9bbd888dd5cd",
     );
   });
 
@@ -115,11 +117,14 @@ describe(`gravar ${DIAS} dias seguidos (semente 42)`, () => {
     const nascidos = await consultar<{
       protocolo: string;
       base: string;
+      base_do_deposito: string;
       data_conclusao: string | null;
       estagio_hub: string | null;
+      versao: number;
       cadastro_ok: boolean;
     }>(
-      `select p.protocolo, p.base::text, p.data_conclusao::text, p.estagio_hub,
+      `select p.protocolo, p.base::text, p.data_conclusao::text, p.estagio_hub, p.versao,
+         case when p.data_deposito >= '2026-01-01' then '2026' else '2024_2025' end as base_do_deposito,
          p.regiao = c.regiao and p.analista_hub = h.nome and p.analista_central = e.nome as cadastro_ok
        from crp.protocolos p
        join crp.parceiros_carteira c on c.id = p.parceiro_id
@@ -129,9 +134,13 @@ describe(`gravar ${DIAS} dias seguidos (semente 42)`, () => {
       [primeiro],
     );
     expect(nascidos).toHaveLength(primeiro.length);
+    // RN-02: a base sai do ano do depósito, que pode ser do ano anterior à entrada no ERP. O estágio nasce vazio;
+    // quem mudou depois de nascer (concluiu e foi para o arquivo, por exemplo) já tem o estágio do destino.
     for (const n of nascidos) {
-      expect(n).toMatchObject({ base: "2026", estagio_hub: null, cadastro_ok: true });
+      expect(n).toMatchObject({ base: n.base_do_deposito, cadastro_ok: true });
+      if (n.versao === 1) expect(n.estagio_hub, n.protocolo).toBeNull();
     }
+    expect(nascidos.filter((n) => n.versao === 1).length).toBeGreaterThan(nascidos.length / 2);
   });
 
   it("RN-01: o novo de ontem não volta como novo hoje", () => {
@@ -472,6 +481,71 @@ describe("RN-10: painel atualizado depois de cada gravação", () => {
       });
       expect(deNovo.situacao).toBe("recusada");
       expect(deNovo.mensagem).toMatch(/já foi gravado/);
+    },
+    TIMEOUT_MS,
+  );
+});
+
+describe("seção 4: anomalia de volume (ADR-0007)", () => {
+  // As gravações do beforeAll e a do teste da RN-10, que grava mais um dia depois delas.
+  const GRAVADAS = "audit.execucoes where modo = 'gravacao' and situacao <> 'recusada'";
+
+  it("cada gravação guarda a anomalia; com menos de 10 gravações anteriores, nada é marcado", async () => {
+    execucoes.forEach((e, i) => {
+      expect(e.anomalia?.historico).toBe(i);
+      expect(e.anomalia?.anomala).toBe(false);
+      expect(e.anomalia?.metricas.novos.volume).toBe(e.contagens["novos"]);
+    });
+    expect(await contar(`${GRAVADAS} and anomalia is not null`)).toBe(await contar(GRAVADAS));
+    expect(await contar(`${GRAVADAS} and (anomalia ->> 'anomala')::boolean`)).toBe(0);
+  });
+
+  it("mv_volume_execucoes abre a anomalia de cada gravação, uma linha por métrica", async () => {
+    const linhas = await consultar<{
+      dia: string;
+      metrica: string;
+      volume: number;
+      anomalo: boolean;
+    }>(
+      `select dia_negocio::text as dia, metrica, volume, anomalo from analytics.mv_volume_execucoes
+       order by dia_negocio, metrica`,
+    );
+    expect(linhas).toHaveLength((await contar(GRAVADAS))! * Object.keys(METRICAS_DE_VOLUME).length);
+    for (const [i, d] of dias.entries()) {
+      const novos = linhas.find((l) => l.dia === d.dia && l.metrica === "novos");
+      expect(novos).toEqual({
+        dia: d.dia,
+        metrica: "novos",
+        volume: execucoes[i]!.contagens["novos"],
+        anomalo: false,
+      });
+    }
+  });
+
+  it(
+    "com histórico suficiente, a simulação marca o dia com o triplo dos novos de sempre",
+    async () => {
+      // Dez gravações de dezembro com um terço dos novos: o dia seguinte, normal, fica com o triplo delas.
+      const base = execucoes.map((e) => e.contagens);
+      const historico = Array.from({ length: 10 }, (_, i) => {
+        const c = base[i % base.length]!;
+        return {
+          diaNegocio: `2025-12-${String(i + 15).padStart(2, "0")}`,
+          modo: "gravacao" as const,
+          situacao: "gravada" as const,
+          versaoMotor: "0.0.0",
+          versaoRegras: "0.0.0",
+          contagens: { ...c, novos: Math.round((c["novos"] ?? 0) / 3) },
+        };
+      }).filter((h) => ![0, 6].includes(new Date(`${h.diaNegocio}T00:00:00Z`).getUTCDay()));
+      await conexao.db.insert(schema.execucoes).values(historico);
+      const gravadas = await contar(GRAVADAS);
+      const dia = sim.avancar();
+      const r = await simular(conexao.db, { dia: dia.dia, arquivo: dia.arquivo, texto: dia.csv });
+      expect(r.situacao).toBe("simulada");
+      expect(r.anomalia?.historico).toBe(gravadas);
+      expect(r.anomalia?.metricas.novos.anomalo).toBe(true);
+      expect(r.anomalia?.anomala).toBe(true);
     },
     TIMEOUT_MS,
   );

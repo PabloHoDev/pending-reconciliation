@@ -29,6 +29,16 @@ export {
   type QuebraDeRegra,
   type ResultadoDosEstados,
 } from "./estados.ts";
+export {
+  avaliarVolume,
+  diasUteisEntre,
+  METRICAS_DE_VOLUME,
+  PARAMETROS_ANOMALIA,
+  type AvaliacaoDeVolume,
+  type DiaDeVolume,
+  type MetricaDeVolume,
+  type VolumeAvaliado,
+} from "./anomalias.ts";
 export { derivarFase } from "./fase.ts";
 export {
   AREAS_DO_FUNIL,

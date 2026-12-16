@@ -185,7 +185,10 @@ A linha continua fora da carteira: o aviso não faz o protocolo nascer.
 - **Idempotência:** só existe uma execução gravada por dia de negócio. Rodar de novo o mesmo extrato é recusado e não
   muda nada. Também não se grava um dia anterior ao último gravado: o extrato dele desfaria as atualizações.
 - **Volume fora do normal** (novos, mudanças, concluídos, devoluções) é detectado por anomalia sobre o histórico
-  das execuções, e não por limite fixo. Uma execução anômala é gravada só com confirmação.
+  das execuções, e não por limite fixo: z-score robusto (mediana e MAD) do volume por dia útil contra as últimas 20
+  gravações, com |z| acima de 3,5 marcado, a partir de 10 gravações de histórico
+  ([ADR-0007](adr/0007-anomalias-de-volume.md)). Uma execução anômala é gravada só com confirmação (a trava vem no
+  #109; hoje o motor só detecta e registra).
 - Tudo o que uma execução grava acontece numa **transação**: ou entra tudo, ou nada.
 
 ## 5. Saídas
@@ -200,7 +203,7 @@ A linha continua fora da carteira: o aviso não faz o protocolo nascer.
 O mundo da Orvalia é gerado pelo `packages/synth` com semente fixa, para que toda execução seja reproduzível. O
 gerador grava também o **gabarito** (o que cada regra deveria fazer), usado nos testes e na avaliação do matching.
 Para cada extrato, ele diz o resultado do funil (RN-01) de cada linha, os protocolos novos, os avisos e a linha de
-cada defeito. É calculado pelo parceiro verdadeiro de cada linha, que o arquivo não traz, e não importa o motor.
+cada defeito, e a anomalia de volume injetada no dia. É calculado pelo parceiro verdadeiro de cada linha, que o arquivo não traz, e não importa o motor.
 
 | Elemento              | Como é simulado                                                                                                                                                                                                                                                                                                        |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -211,6 +214,7 @@ cada defeito. É calculado pelo parceiro verdadeiro de cada linha, que o arquivo
 | Backlog               | Um estoque antigo de 6 mil repasses com depósito em 2024-2025, que andam a 10 % do ritmo dos outros; 1/6 deles é da carteira. É o backlog da CRP quando o ano vira (RN-02)                                                                                                                                             |
 | Devoluções            | ~1 % marcados nos dois estágios e outro ~1 % em um só, para exercitar a RN-07. As equipes simuladas (`npm run equipes`) marcam entre 1 e 15 dias depois do início, editando a CRP como a aplicação (`orv_web`), e anotam estágio e observação no dia a dia sem nunca escrever `DEVOLVIDO`                              |
 | Defeitos de propósito | Por extrato, algumas linhas com protocolo repetido, data inválida, valor ilegível, área ou status em branco (RN-08) ou depósito num ano sem base; metade delas na carteira. Por mês, um dia com extrato filtrado (3 mil linhas) e outro com extrato velho (o arquivo do dia útil anterior), nunca no primeiro dia útil |
+| Anomalia de volume    | Por mês, um dia com pico de novos: o ERP recebe o triplo dos repasses novos. Nunca cai no primeiro dia útil nem num dia de defeito, e vai para o gabarito (seção 4, ADR-0007)                                                                                                                                          |
 | Equipe                | 13 analistas de hub e 4 da Central, com nomes gerados                                                                                                                                                                                                                                                                  |
 
 ## 7. Glossário
