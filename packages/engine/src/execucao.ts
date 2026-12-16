@@ -17,6 +17,7 @@ import {
   type ExtratoLido,
   type LinhaTipada,
 } from "./extrato.ts";
+import { avaliarVolume, PARAMETROS_ANOMALIA, type AvaliacaoDeVolume } from "./anomalias.ts";
 import { aplicarFunil, RESULTADOS_DO_FUNIL, type Funil } from "./funil.ts";
 import { centavosParaNumeric, nascer, type CadastroDoParceiro } from "./nascimento.ts";
 import { VERSAO_REGRAS } from "./versao.ts";
@@ -53,6 +54,7 @@ export const VIEWS_DO_PAINEL = [
   "analytics.mv_aging",
   "analytics.mv_throughput_semanal",
   "analytics.mv_lead_time_fase",
+  "analytics.mv_volume_execucoes",
 ] as const;
 
 /** Seção 4: simulação por padrão; gravar na CRP exige o modo de gravação, que só o operador usa. */
@@ -88,6 +90,8 @@ export interface ResultadoDaExecucao {
   /** O que o dia faria com os protocolos da CRP (RN-03 a RN-08); `null` quando a execução foi recusada antes. */
   estados: ResultadoDosEstados | null;
   contagens: Record<string, number>;
+  /** Seção 4: o volume do dia contra as gravações anteriores (ADR-0007); `null` quando foi recusada antes de contar. */
+  anomalia: AvaliacaoDeVolume | null;
   temposMs: Record<string, number>;
 }
 
@@ -263,6 +267,7 @@ async function executar(
   const relogio = cronometro();
   const sha256 = createHash("sha256").update(entrada.texto).digest("hex");
   const contagens: Record<string, number> = {};
+  let anomalia: AvaliacaoDeVolume | null = null;
 
   const terminar = async (
     situacao: ResultadoDaExecucao["situacao"],
@@ -281,6 +286,7 @@ async function executar(
         extratoSha256: sha256,
         linhasExtrato: contagens["linhas"] ?? null,
         contagens,
+        anomalia,
         temposMs: relogio.tempos,
         mensagem,
       })
@@ -293,6 +299,7 @@ async function executar(
       funil: resultadoDoFunil,
       estados,
       contagens,
+      anomalia,
       temposMs: relogio.tempos,
     };
   };
@@ -528,6 +535,16 @@ async function executar(
   contagens["avisos_reaberto"] = estados.avisos.reaberto.length;
   contagens["avisos_repetido"] = estados.avisos.repetido.length;
   relogio.etapa("estados");
+
+  // Seção 4: o volume do dia contra o das gravações anteriores, sem limite fixo (ADR-0007). Vale também para a
+  // simulação, que mostra o resultado antes de alguém gravar.
+  const anteriores = await tx.execute<{ dia: string; contagens: Record<string, number> }>(sql`
+    select dia_negocio::text as dia, contagens from audit.execucoes
+    where modo = 'gravacao' and situacao in ('gravada', 'gravada_com_pendencia_painel')
+      and dia_negocio < ${entrada.dia}
+    order by dia_negocio desc limit ${PARAMETROS_ANOMALIA.janela + 1}`);
+  anomalia = avaliarVolume([...anteriores.rows].reverse(), { dia: entrada.dia, contagens });
+  relogio.etapa("anomalia");
 
   if (modo === "simulacao") return terminar("simulada", null, resultado, estados);
 
