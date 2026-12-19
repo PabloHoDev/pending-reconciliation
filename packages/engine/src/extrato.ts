@@ -6,7 +6,7 @@ import {
   type CampoDoContrato,
   type Problema,
 } from "./contrato.ts";
-import { CsvInvalido, lerCsv } from "./csv.ts";
+import { CsvInvalido, lerCsvComLinhas, type LeituraCsv } from "./csv.ts";
 import { normalizarNome } from "@orvalia/db";
 
 /**
@@ -52,21 +52,31 @@ export class ExtratoInvalido extends Error {
  * errado de campos, mais de um dia de negócio) param a leitura. Falhas de uma linha viram problemas dela.
  */
 export function lerExtrato(texto: string): ExtratoLido {
-  return tiparExtrato(lerRegistros(texto));
+  const lidos = lerRegistros(texto);
+  return tiparExtrato(lidos.registros, lidos.linhas);
 }
 
-/** Só o CSV: cabeçalho e campos como texto, o que vai para o `raw`. Um CSV quebrado vira `ExtratoInvalido`. */
-export function lerRegistros(texto: string): string[][] {
+/**
+ * Só o CSV: cabeçalho e campos como texto, o que vai para o `raw`, com a linha física de cada registro e quantas
+ * linhas em branco foram ignoradas. Um CSV quebrado vira `ExtratoInvalido`.
+ */
+export function lerRegistros(texto: string): LeituraCsv {
   try {
-    return lerCsv(texto);
+    return lerCsvComLinhas(texto);
   } catch (e) {
     if (e instanceof CsvInvalido) throw new ExtratoInvalido(e.message);
     throw e;
   }
 }
 
-/** Aplica o contrato aos registros já lidos do CSV (raw → staging). */
-export function tiparExtrato(registros: readonly (readonly string[])[]): ExtratoLido {
+/**
+ * Aplica o contrato aos registros já lidos do CSV (raw → staging). `linhasFisicas` diz em que linha do arquivo cada
+ * registro começa, para a mensagem apontar o que se vê no editor; sem ela, conta uma linha por registro.
+ */
+export function tiparExtrato(
+  registros: readonly (readonly string[])[],
+  linhasFisicas: readonly number[] = registros.map((_, i) => i + 1),
+): ExtratoLido {
   const [cabecalho, ...dados] = registros;
   if (!cabecalho || dados.length === 0) throw new ExtratoInvalido("Extrato vazio");
 
@@ -85,7 +95,7 @@ export function tiparExtrato(registros: readonly (readonly string[])[]): Extrato
   const linhas = dados.map((campos, i): LinhaTipada => {
     if (campos.length !== cabecalho.length) {
       throw new ExtratoInvalido(
-        `A linha ${i + 1} tem ${campos.length} campos; o cabeçalho tem ${cabecalho.length}`,
+        `A linha ${linhasFisicas[i + 1] ?? i + 2} do arquivo tem ${campos.length} campos; o cabeçalho tem ${cabecalho.length}`,
       );
     }
     datasDoExtrato.add(campos[iDataExtrato] ?? "");

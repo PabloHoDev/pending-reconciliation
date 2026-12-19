@@ -323,6 +323,40 @@ describe("RN-08: valor acima do que o banco guarda (#100)", () => {
   );
 });
 
+describe("RN-08: linha em branco e aspa solta no extrato (#114)", () => {
+  it(
+    "RN-08: o extrato segue, a linha em branco vira aviso nas contagens e a aspa fica no raw como veio",
+    async () => {
+      const [cabecalho, primeira, segunda, terceira] = extrato(br("2026-01-06")).split("\r\n");
+      const comPolegada = primeira!.replace(parceiro, `${parceiro} 5" POL`);
+      const r = await simular(conexao.db, {
+        dia: "2026-01-06",
+        arquivo: "EXR_20260106.csv",
+        texto: [cabecalho, comPolegada, "", segunda, terceira, "", ""].join("\r\n"),
+        minimoDeLinhas: 1,
+      });
+      expect(r.situacao, r.mensagem ?? "").toBe("simulada");
+      const [execucao] = await consultar<{ contagens: Record<string, number> }>(
+        "select contagens from audit.execucoes where id = $1",
+        [r.execucaoId],
+      );
+      expect(execucao!.contagens).toMatchObject({ linhas: 3, linhas_em_branco: 2 });
+      expect(
+        await consultar(
+          `select l.linha, l.campos[2] as parceiro from raw.extrato_linhas l
+           join raw.extratos e on e.id = l.extrato_id where e.execucao_id = $1 order by l.linha`,
+          [r.execucaoId],
+        ),
+      ).toEqual([
+        { linha: 1, parceiro: `${parceiro} 5" POL` },
+        { linha: 2, parceiro },
+        { linha: 3, parceiro },
+      ]);
+    },
+    TIMEOUT_MS,
+  );
+});
+
 describe("travas da seção 4", () => {
   it(
     "recusa o extrato de outro dia, mas guarda o raw para conferência",
