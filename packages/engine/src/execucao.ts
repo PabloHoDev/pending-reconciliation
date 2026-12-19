@@ -18,6 +18,7 @@ import {
   type LinhaTipada,
 } from "./extrato.ts";
 import { avaliarVolume, PARAMETROS_ANOMALIA, type AvaliacaoDeVolume } from "./anomalias.ts";
+import { mensagemDoErro } from "./erros.ts";
 import { aplicarFunil, RESULTADOS_DO_FUNIL, type Funil } from "./funil.ts";
 import { centavosParaNumeric, nascer, type CadastroDoParceiro } from "./nascimento.ts";
 import { VERSAO_REGRAS } from "./versao.ts";
@@ -193,7 +194,7 @@ async function rodar(
         situacao: "erro",
         codigoSaida: CODIGOS_DE_SAIDA.erro,
         terminadaEm: new Date(),
-        mensagem: e instanceof Error ? e.message : String(e),
+        mensagem: mensagemDoErro(e),
       })
       .where(eq(execucoes.id, execucao.id));
     throw e;
@@ -229,7 +230,7 @@ async function depoisDeGravar(
   try {
     await atualizarPainel(db);
   } catch (e) {
-    falha = e instanceof Error ? e.message : String(e);
+    falha = mensagemDoErro(e);
   }
   const temposMs = { ...gravado.temposMs, painel: Math.round(performance.now() - inicio) };
   const resultado: ResultadoDaExecucao =

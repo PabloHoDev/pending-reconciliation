@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { abrirBanco } from "@orvalia/db/client";
+import { mensagemDoErro } from "../erros.ts";
 import { CODIGOS_DE_SAIDA, gravar, simular } from "../execucao.ts";
 
 const PASTA_PADRAO = fileURLToPath(new URL("../../../../data/raw/synth/extratos", import.meta.url));
@@ -85,6 +86,10 @@ try {
   }
   console.log(`${(total / 1000).toFixed(1)} s (${JSON.stringify(r.temposMs)}).`);
   process.exitCode = CODIGOS_DE_SAIDA[r.situacao];
+} catch (e) {
+  // A causa, sem os parâmetros da consulta (#101): é isso que vai para o log do agendamento.
+  console.error(`A execução terminou com erro: ${mensagemDoErro(e)}`);
+  process.exitCode = 1;
 } finally {
   await conexao.fechar();
 }

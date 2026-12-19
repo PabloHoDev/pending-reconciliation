@@ -416,3 +416,34 @@ describe("janela de 7 dias", () => {
     TIMEOUT_MS,
   );
 });
+
+describe("erro de banco na carga (#101)", () => {
+  it(
+    "grava a causa do Postgres em poucas linhas, sem os parâmetros da carga em massa",
+    async () => {
+      // Sem INSERT em staging.extrato, a carga em massa falha no meio da execução, com o lote inteiro como parâmetro.
+      await conexao.client.query('revoke insert on "staging"."extrato" from "orv_engine"');
+      try {
+        await expect(
+          simular(conexao.db, {
+            dia: "2026-01-06",
+            arquivo: "EXR_20260106.csv",
+            texto: extrato(br("2026-01-06"), 50),
+            minimoDeLinhas: 1,
+          }),
+        ).rejects.toThrow();
+      } finally {
+        await conexao.client.query('grant insert on "staging"."extrato" to "orv_engine"');
+      }
+      const [e] = await consultar<{ situacao: string; codigo_saida: number; mensagem: string }>(
+        `select situacao::text, codigo_saida, mensagem from audit.execucoes
+         order by iniciada_em desc limit 1`,
+      );
+      expect(e).toMatchObject({ situacao: "erro", codigo_saida: 1 });
+      expect(e!.mensagem).toMatch(/permission denied .*\(SQLSTATE 42501\)/);
+      expect(e!.mensagem).not.toMatch(/params:|RP-2026-9/);
+      expect(e!.mensagem.length).toBeLessThan(500);
+    },
+    TIMEOUT_MS,
+  );
+});
