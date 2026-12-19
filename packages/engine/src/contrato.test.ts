@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { CAMPOS_DO_CONTRATO, dataBrParaIso, tiparCampos, valorBrParaCentavos } from "./contrato.ts";
+import {
+  CAMPOS_DO_CONTRATO,
+  dataBrParaIso,
+  tiparCampos,
+  VALOR_MAXIMO_CENTAVOS,
+  valorBrParaCentavos,
+} from "./contrato.ts";
 
 const valida = {
   PROTOCOLO: "RP-2026-0481273",
@@ -66,6 +72,7 @@ describe("contrato da linha", () => {
     ["STATUS", "aberto", "status_desconhecido"],
     ["VALOR", "#VALOR!", "valor_ilegivel"],
     ["VALOR", "0,00", "valor_nao_positivo"],
+    ["VALOR", "1.000.000.000.000,00", "valor_fora_da_faixa"],
     ["DATA_DEPOSITO", "31/02/2026", "data_deposito_invalida"],
     ["DATA_ENTRADA", "", "data_entrada_invalida"],
   ] as const)("RN-08: %s = %j vira %s, e o campo fica nulo", (campo, texto, problema) => {
@@ -75,6 +82,16 @@ describe("contrato da linha", () => {
     for (const outro of CAMPOS_DO_CONTRATO.filter((c) => c !== campo)) {
       expect(valores[outro], outro).not.toBeNull();
     }
+  });
+
+  it("RN-08: o maior valor que cabe em numeric(14,2) passa; um centavo a mais, não (#100)", () => {
+    expect(tiparCampos({ ...valida, VALOR: "999.999.999.999,99" }).problemas).toEqual([]);
+    expect(tiparCampos({ ...valida, VALOR: "999.999.999.999,99" }).valores.VALOR).toBe(
+      VALOR_MAXIMO_CENTAVOS,
+    );
+    expect(tiparCampos({ ...valida, VALOR: "1.000.000.000.000,00" }).problemas).toEqual([
+      "valor_fora_da_faixa",
+    ]);
   });
 
   it("junta os problemas de vários campos da mesma linha", () => {

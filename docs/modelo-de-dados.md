@@ -70,12 +70,13 @@ num `crp` vazio e recusa o resto.
 | `raw.extratos`       | `extrato_id`                      | `execucao_id` (um por execução), `dia_negocio`, nome do arquivo, `sha256`, `cabecalho`, `linhas`, `carregado_em`                    |
 | `raw.extrato_linhas` | (`extrato_id`, `linha`)           | Os campos como **texto** (`text[]`, na ordem do cabeçalho), sem nenhuma conversão                                                   |
 | `staging.extrato`    | (`extrato_id`, `linha`)           | Colunas tipadas (`numeric(14,2)`, `date`, enums) e `parceiro_normalizado`, o nome que o funil compara com a carteira (RN-01, RN-11) |
-| `staging.problemas`  | (`extrato_id`, `linha`, `codigo`) | Problemas de qualidade (enum `staging.problema`): data inválida, valor ilegível, área/status em branco, repetido                    |
+| `staging.problemas`  | (`extrato_id`, `linha`, `codigo`) | Problemas de qualidade (enum `staging.problema`): data inválida, valor ilegível ou fora da faixa, área/status em branco, repetido   |
 
 Os contratos de esquema (Zod, em `packages/engine/src/contrato.ts`) validam cada linha de `raw` para `staging`. Uma
 linha com problema **não some**: ela segue com o problema anotado e o campo ruim nulo, e o funil decide o que fazer.
 Os códigos são `protocolo_invalido`, `parceiro_em_branco`, `area_em_branco`, `area_desconhecida`, `status_em_branco`,
-`status_desconhecido`, `valor_ilegivel`, `valor_nao_positivo`, `data_deposito_invalida`, `data_entrada_invalida` e
+`status_desconhecido`, `valor_ilegivel`, `valor_nao_positivo`, `valor_fora_da_faixa` (acima de 999.999.999.999,99, o
+que cabe em `numeric(14,2)`), `data_deposito_invalida`, `data_entrada_invalida` e
 `repetido` (da segunda ocorrência em diante). Já um arquivo que não dá para ler (cabeçalho sem coluna obrigatória,
 linha com número errado de campos, mais de um `DATA_EXTRATO`) para a execução antes do funil.
 
@@ -83,7 +84,7 @@ O funil (`packages/engine/src/funil.ts`) dá a cada linha tipada um resultado, o
 barra: `parceiro_fora_da_carteira`, `area_fora_do_funil`, `status_fora_do_funil`, `data_deposito_invalida`,
 `backlog`, `ano_sem_base`, `protocolo_invalido`, `ja_acompanhado`, `repetido`, `valor_ilegivel` ou `novo`. São esses
 os motivos de `audit.funil` e `audit.funil_linhas`. Um campo que o contrato não leu barra a linha no filtro dele
-(área em branco não está no funil; valor ilegível ou não positivo não deixa o protocolo nascer), e o problema
+(área em branco não está no funil; valor ilegível, não positivo ou fora da faixa não deixa o protocolo nascer), e o problema
 exato continua em `staging.problemas`.
 
 **A execução em simulação** (`npm run engine`, `packages/engine/src/execucao.ts`) registra a execução em

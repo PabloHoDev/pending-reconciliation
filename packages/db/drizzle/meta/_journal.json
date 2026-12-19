@@ -78,6 +78,13 @@
       "when": 1797452146873,
       "tag": "0010_analytics_volume_execucoes",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797720476492,
+      "tag": "0011_valor_fora_da_faixa",
+      "breakpoints": true
     }
   ]
 }

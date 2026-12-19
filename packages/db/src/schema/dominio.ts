@@ -76,6 +76,7 @@ export const PROBLEMAS = [
   "status_desconhecido",
   "valor_ilegivel",
   "valor_nao_positivo",
+  "valor_fora_da_faixa",
   "data_deposito_invalida",
   "data_entrada_invalida",
   "repetido",

@@ -1,0 +1,2 @@
+-- #100: VALOR acima do que numeric(14,2) guarda vira problema da linha (RN-08), em vez de derrubar a carga do dia.
+ALTER TYPE "staging"."problema" ADD VALUE 'valor_fora_da_faixa' BEFORE 'data_deposito_invalida';

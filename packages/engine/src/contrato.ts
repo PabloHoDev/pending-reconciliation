@@ -27,6 +27,12 @@ export function dataBrParaIso(texto: string): string | null {
 }
 
 /** `1.234,56` → 123456 centavos; o milhar é opcional e os dois decimais, obrigatórios. */
+/**
+ * O maior valor que cabe em `numeric(14,2)`, a coluna `valor` de `staging.extrato` e de `crp.protocolos`
+ * (999.999.999.999,99). Acima disso a linha vira problema (RN-08), em vez de derrubar a carga do dia (#100).
+ */
+export const VALOR_MAXIMO_CENTAVOS = 99_999_999_999_999;
+
 export function valorBrParaCentavos(texto: string): number | null {
   if (!/^-?(\d{1,3}(\.\d{3})+|\d+),\d{2}$/.test(texto)) return null;
   const negativo = texto.startsWith("-");
@@ -64,7 +70,8 @@ export const CONTRATO_DA_LINHA = {
   VALOR: z.string().transform((texto, ctx) => {
     const centavos = valorBrParaCentavos(texto);
     if (centavos === null) return falhar(ctx, "valor_ilegivel");
-    return centavos > 0 ? centavos : falhar(ctx, "valor_nao_positivo");
+    if (centavos <= 0) return falhar(ctx, "valor_nao_positivo");
+    return centavos <= VALOR_MAXIMO_CENTAVOS ? centavos : falhar(ctx, "valor_fora_da_faixa");
   }),
   DATA_DEPOSITO: data("data_deposito_invalida"),
   DATA_ENTRADA: data("data_entrada_invalida"),
