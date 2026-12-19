@@ -65,12 +65,12 @@ num `crp` vazio e recusa o resto.
 
 ## 2. `raw` e `staging` · o extrato do dia
 
-| Tabela               | Chave                             | Conteúdo                                                                                                                            |
-| -------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `raw.extratos`       | `extrato_id`                      | `execucao_id` (um por execução), `dia_negocio`, nome do arquivo, `sha256`, `cabecalho`, `linhas`, `carregado_em`                    |
-| `raw.extrato_linhas` | (`extrato_id`, `linha`)           | Os campos como **texto** (`text[]`, na ordem do cabeçalho), sem nenhuma conversão                                                   |
-| `staging.extrato`    | (`extrato_id`, `linha`)           | Colunas tipadas (`numeric(14,2)`, `date`, enums) e `parceiro_normalizado`, o nome que o funil compara com a carteira (RN-01, RN-11) |
-| `staging.problemas`  | (`extrato_id`, `linha`, `codigo`) | Problemas de qualidade (enum `staging.problema`): data inválida, valor ilegível ou fora da faixa, área/status em branco, repetido   |
+| Tabela               | Chave                             | Conteúdo                                                                                                                                                     |
+| -------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `raw.extratos`       | `extrato_id`                      | `execucao_id` (um por execução), `dia_negocio`, nome do arquivo, `sha256`, `cabecalho`, `linhas`, `carregado_em`                                             |
+| `raw.extrato_linhas` | (`extrato_id`, `linha`)           | Os campos como **texto** (`text[]`, na ordem do cabeçalho), sem nenhuma conversão. `linha` conta registros de dados, sem o cabeçalho nem as linhas em branco |
+| `staging.extrato`    | (`extrato_id`, `linha`)           | Colunas tipadas (`numeric(14,2)`, `date`, enums) e `parceiro_normalizado`, o nome que o funil compara com a carteira (RN-01, RN-11)                          |
+| `staging.problemas`  | (`extrato_id`, `linha`, `codigo`) | Problemas de qualidade (enum `staging.problema`): data inválida, valor ilegível ou fora da faixa, área/status em branco, repetido                            |
 
 Os contratos de esquema (Zod, em `packages/engine/src/contrato.ts`) validam cada linha de `raw` para `staging`. Uma
 linha com problema **não some**: ela segue com o problema anotado e o campo ruim nulo, e o funil decide o que fazer.
@@ -94,7 +94,7 @@ grava `staging` e roda o funil contra a carteira, os parceiros de fora conhecido
 `audit.funil`, `audit.funil_linhas` e os avisos em `audit.avisos`. Depois, calcula o que o dia faria com os
 protocolos da CRP (`packages/engine/src/estados.ts`): área e status (RN-03), conclusões e reabertos (RN-05),
 devoluções (RN-07), arquivo (RN-06) e quebras de regra (RN-08). As contagens vão para `audit.execucoes.contagens`
-(`estados_*`), os avisos de reaberto e de repetido para `audit.avisos` e as quebras para `audit.quebras_regra`;
+(`estados_*`; `linhas_em_branco` quando o arquivo trouxe linha vazia, que não entra no `raw`), os avisos de reaberto e de repetido para `audit.avisos` e as quebras para `audit.quebras_regra`;
 gravar as mudanças na CRP é do modo de gravação, descrito abaixo. Uma recusa também é gravada, com o motivo e o `raw` para conferência; um erro desfaz tudo e
 fica registrado na execução. No fim, a limpeza deixa em `raw`, `staging` e `audit.funil_linhas` só os 7 dias de
 negócio mais recentes que têm dados. A simulação não mexe na CRP: rodar dias seguidos repete como novos os
