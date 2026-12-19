@@ -99,9 +99,16 @@ export function anoDaData(texto: string): number | null {
   return valida ? ano : null;
 }
 
-/** Valor no formato do ERP: `1.234,56`, com milhar opcional e sempre dois decimais. */
+/**
+ * Valor no formato do ERP (`1.234,56`, com milhar opcional e sempre dois decimais) e que cabe em `numeric(14,2)`, até
+ * 999.999.999.999,99 (RN-08, #100). Fora disso o protocolo não pode nascer.
+ */
 export function valorLegivel(texto: string): boolean {
-  return /^-?(\d{1,3}(\.\d{3})+|\d+),\d{2}$/.test(texto);
+  if (!/^-?(\d{1,3}(\.\d{3})+|\d+),\d{2}$/.test(texto)) return false;
+  const inteiros = (texto.replace("-", "").split(",")[0] ?? "")
+    .replaceAll(".", "")
+    .replace(/^0+/, "");
+  return inteiros.length <= 12;
 }
 
 /** Classifica uma linha no funil (RN-01). `jaNovos` são os protocolos que já entraram neste mesmo extrato. */

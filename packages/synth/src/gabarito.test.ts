@@ -51,6 +51,8 @@ describe("leitura de campos", () => {
     ["R$ 1.234,56", false],
     ["12.34.56", false],
     ["", false],
+    ["999.999.999.999,99", true],
+    ["1.000.000.000.000,00", false],
   ])("valorLegivel(%j) = %s", (texto, legivel) => {
     expect(valorLegivel(texto)).toBe(legivel);
   });

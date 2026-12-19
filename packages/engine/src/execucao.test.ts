@@ -297,6 +297,32 @@ describe("repetido e quebra de regra num protocolo da CRP", () => {
   );
 });
 
+describe("RN-08: valor acima do que o banco guarda (#100)", () => {
+  it(
+    "RN-08: a linha com VALOR acima de numeric(14,2) vira problema só dela, e a execução segue",
+    async () => {
+      const [cabecalho, primeira, segunda, ...resto] = extrato(br("2026-01-06"), 2).split("\r\n");
+      const enorme = primeira!.replace("812,40", "1.000.000.000.000,00");
+      const r = await simular(conexao.db, {
+        dia: "2026-01-06",
+        arquivo: "EXR_20260106.csv",
+        texto: [cabecalho, enorme, segunda, ...resto].join("\r\n"),
+        minimoDeLinhas: 1,
+      });
+      expect(r.situacao, r.mensagem ?? "").toBe("simulada");
+      expect(
+        await consultar(
+          `select p.linha, p.codigo::text from staging.problemas p
+           join raw.extratos e on e.id = p.extrato_id where e.execucao_id = $1`,
+          [r.execucaoId],
+        ),
+      ).toEqual([{ linha: 1, codigo: "valor_fora_da_faixa" }]);
+      expect(r.funil!.contagem.valor_ilegivel).toBe(1);
+    },
+    TIMEOUT_MS,
+  );
+});
+
 describe("travas da seção 4", () => {
   it(
     "recusa o extrato de outro dia, mas guarda o raw para conferência",
