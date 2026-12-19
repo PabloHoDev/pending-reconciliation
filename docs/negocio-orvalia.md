@@ -90,7 +90,8 @@ cada descarte:
    base = aviso. Data ilegível não entra (o motivo é a própria data).
 5. O protocolo não está em **nenhum** destino (acompanhamento, arquivo ou devoluções).
 6. Repetido no extrato: entra uma vez.
-7. `VALOR` legível: sem ele o protocolo não pode nascer, então a linha fica de fora com o problema anotado.
+7. `VALOR` legível, positivo e de até 999.999.999.999,99: sem ele o protocolo não pode nascer, então a linha fica
+   de fora com o problema anotado. Um valor maior que isso é problema só da linha, nunca para a execução.
 
 Uma linha recebe o **primeiro** motivo que a barra, nessa ordem. Sem `PROTOCOLO` válido não dá para conferir os
 destinos (item 5), então a linha para ali, com o motivo `protocolo_invalido`.
