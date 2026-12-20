@@ -46,8 +46,24 @@ O ERP é a outra ponta do processo, e simulá-lo é o que faz o sistema "rodar d
 área e status por repasse, novos repasses com sazonalidade) e **exporta o EXR** de cada dia: um CSV com `;`, valores
 e datas no formato brasileiro. Os extratos e os gabaritos vão para `data/raw/synth/` (fora do Git) e o estado final do
 ERP vai para o schema `erp`, gravado como `orv_synth`. O motor **só conhece o CSV**, nunca lê `erp.*` diretamente, como numa integração real:
-o papel dele nem tem permissão para isso. Avançar um dia a partir do estado gravado, que é o que o agendamento diário
-faz, chega com o deploy (Etapa 7).
+o papel dele nem tem permissão para isso.
+
+**Avançar um dia.** `npm run synth -- --advance` é o passo do agendamento diário (Etapa 7): lê a semente, o início e o
+dia de `erp.calendario`, retoma o ERP de `erp.repasses` sem refazer o aquecimento e grava o extrato e o gabarito do
+dia útil seguinte ao lado dos que já estão em `data/raw/synth/`. O resultado é **o mesmo da simulação contínua**
+(`--days` com um dia a mais), byte a byte nos arquivos e linha a linha em `erp.*`
+([avanco.test.ts](../packages/synth/src/avanco.test.ts)), porque tudo o que a simulação guarda entre um dia e outro
+sai do banco:
+
+- a ordem dos repasses, que decide os sorteios do dia, é a ordem de criação: dia de entrada e número do protocolo;
+- o contador de protocolo de cada ano é o maior número já usado naquele ano;
+- o que a CRP já conhece, para o gabarito do funil (RN-01, item 5): a carteira que entrou antes do `inicio` (a carga
+  inicial) e os `novos` de `erp.gabaritos`;
+- no dia de extrato velho, o arquivo do dia anterior, lido de `data/raw/synth/extratos/`. Sem ele, o avanço é
+  recusado (sai com 2) e nada muda.
+
+O avanço roda numa transação como `orv_synth`, com `erp.calendario` travado (`for update`): dois avanços ao mesmo
+tempo não simulam o mesmo dia.
 
 **Equipes simuladas.** `npm run equipes -- --date AAAA-MM-DD` faz o papel das equipes no dia: edita estágio e
 observação do acompanhamento como `orv_web`, que só altera os campos delas (RN-09), e marca `DEVOLVIDO` pelo destino

@@ -58,7 +58,9 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
 - **Um ERP simulado, reprodutível por semente.** Um mundo de 13 regiões e ~2 mil parceiros e um ERP de ~40 mil
   repasses que muda todo dia por uma cadeia de Markov de área e status ([ciclo.ts](packages/synth/src/ciclo.ts)), com
   sazonalidade, valores log-normais e reaberturas. Os testes guardam os hashes da semente 42, e eles batem no Windows
-  e no Linux do CI ([erp.test.ts](packages/synth/src/erp.test.ts)).
+  e no Linux do CI ([erp.test.ts](packages/synth/src/erp.test.ts)). `npm run synth -- --advance` avança o ERP gravado
+  um dia, sem refazer o aquecimento, e o teste prova que o dia sai igual ao da simulação contínua
+  ([avanco.test.ts](packages/synth/src/avanco.test.ts)).
 - **Extrato com defeitos de propósito e gabarito.** O CSV diário traz linhas repetidas, datas e valores ilegíveis,
   campos em branco, um extrato filtrado e um velho por mês. O gabarito diz o que o motor deve fazer com cada linha,
   calculado pelo parceiro verdadeiro, que o arquivo não traz, e sem importar o motor
@@ -237,6 +239,7 @@ npm install
 npm run check       # format, lint, typecheck e testes, igual ao CI
 npm run db:migrate  # cria o banco local em .pglite/ com o esquema atual
 npm run synth -- --start 2026-01-05 --days 60 --seed 42  # mundo, ERP e extratos (~600 MB em data/raw/synth/)
+npm run synth -- --advance  # avança o ERP gravado um dia útil (o passo do agendamento diário)
 npm run implantar   # implantação da CRP: cadastro, parceiros de fora conhecidos e carga inicial, uma vez só
 npm run engine -- --date 2026-01-05  # motor em simulação sobre o extrato do dia
 npm run engine -- --date 2026-01-05 --mode gravacao  # grava o dia na CRP (um por vez, em ordem)

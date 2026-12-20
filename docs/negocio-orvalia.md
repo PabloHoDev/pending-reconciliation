@@ -219,6 +219,10 @@ gerador grava também o **gabarito** (o que cada regra deveria fazer), usado nos
 Para cada extrato, ele diz o resultado do funil (RN-01) de cada linha, os protocolos novos, os avisos e a linha de
 cada defeito, e a anomalia de volume injetada no dia. É calculado pelo parceiro verdadeiro de cada linha, que o arquivo não traz, e não importa o motor.
 
+O agendamento diário avança o mundo um dia por vez a partir do que está gravado (`npm run synth -- --advance`), e o
+dia sai igual ao de uma simulação longa com a mesma semente: os dias de defeito e de pico dependem só da semente e do
+mês, e o resto da simulação volta do banco (`docs/modelo-de-dados.md`, seção 1).
+
 | Elemento              | Como é simulado                                                                                                                                                                                                                                                                                                        |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Volume diário         | ~40 mil linhas por extrato e poucas dezenas de protocolos novos da carteira por dia, com sazonalidade (segunda-feira e fim de mês mais altos)                                                                                                                                                                          |
