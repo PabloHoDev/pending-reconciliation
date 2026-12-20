@@ -127,6 +127,13 @@
       "when": 1797794477950,
       "tag": "0017_cadastro_da_gestao",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797801149855,
+      "tag": "0018_limites_do_demo",
+      "breakpoints": true
     }
   ]
 }
