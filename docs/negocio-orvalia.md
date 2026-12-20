@@ -196,6 +196,8 @@ A linha continua fora da carteira: o aviso não faz o protocolo nascer.
   muda nada. Também não se grava um dia anterior ao último gravado: o extrato dele desfaria as atualizações.
 - **Uma gravação por vez.** Se duas gravações começam juntas (o agendamento e o operador, por exemplo), a segunda
   espera a primeira terminar e só então confere o último dia gravado ([ADR-0008](adr/0008-uma-gravacao-por-vez.md)).
+- **Edição das equipes no meio da gravação** não derruba o dia: o motor lê a CRP de novo, já com a edição, e refaz o
+  cálculo, até 3 vezes. A edição da equipe fica como ela fez ([ADR-0009](adr/0009-gravacao-tolerante-a-edicoes.md)).
 - **Volume fora do normal** (novos, mudanças, concluídos, devoluções) é detectado por anomalia sobre o histórico
   das execuções, e não por limite fixo: z-score robusto (mediana e MAD) do volume por dia útil contra as últimas 20
   gravações, com |z| acima de 3,5 marcado, a partir de 10 gravações de histórico

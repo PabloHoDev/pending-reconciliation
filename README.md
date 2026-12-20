@@ -102,7 +102,8 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   que o gerador simulou no ERP ([estados.ts](packages/engine/src/estados.ts),
   [execucao.test.ts](packages/engine/src/execucao.test.ts)).
 - **Gravação numa transação só, conferida antes do commit.** No modo de gravação, o motor faz nascer os protocolos
-  novos pelo cadastro (RN-01), aplica as mudanças com controle otimista, fecha e abre os períodos do histórico e
+  novos pelo cadastro (RN-01), aplica as mudanças com controle otimista (se uma equipe editou o protocolo no meio,
+  refaz a tentativa num savepoint sobre a CRP relida, [ADR-0009](docs/adr/0009-gravacao-tolerante-a-edicoes.md)), fecha e abre os períodos do histórico e
   registra cada campo alterado. Antes do `COMMIT`, reconta no banco o que mudou e compara com o plano (ADR-0003). Um
   dia é gravado uma vez só, e nunca depois de um dia posterior. O teste grava 3 dias seguidos e confere a CRP contra
   o ERP simulado ([gravacao.test.ts](packages/engine/src/gravacao.test.ts)).
@@ -214,6 +215,7 @@ normal (a trava que exige confirmação para gravar um dia anômalo vem no #109)
 | [0006](docs/adr/0006-carga-em-massa-por-json.md)          | Carga em massa do extrato por um parâmetro JSON, sem `COPY`: a gravação do dia de 12,9 s para 5,7 s      |
 | [0007](docs/adr/0007-anomalias-de-volume.md)              | Anomalias de volume por z-score robusto calculadas pelo motor: 98 % dos picos com ~1 % de alarmes falsos |
 | [0008](docs/adr/0008-uma-gravacao-por-vez.md)             | Uma gravação por vez, por trava consultiva na transação, para os dias nunca saírem de ordem              |
+| [0009](docs/adr/0009-gravacao-tolerante-a-edicoes.md)     | Edição das equipes no meio da gravação: a tentativa é refeita num savepoint, sobre a CRP relida          |
 
 ## Estrutura
 

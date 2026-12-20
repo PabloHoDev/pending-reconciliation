@@ -1,0 +1,2 @@
+ALTER TABLE "audit"."execucoes" ADD COLUMN "tentativas" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "audit"."execucoes" ADD CONSTRAINT "execucoes_tentativas_positivas" CHECK ("audit"."execucoes"."tentativas" >= 1);

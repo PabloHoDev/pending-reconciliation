@@ -45,6 +45,12 @@ export async function travarGravacao(tx: Transacao): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(${CHAVE_DA_TRAVA_DE_GRAVACAO})`);
 }
 
+/**
+ * ADR-0009: quantas vezes a gravação calcula o dia quando uma equipe edita um protocolo no meio da execução. Cada
+ * tentativa lê a CRP de novo; depois da última, a execução termina com erro e nada é gravado.
+ */
+export const MAXIMO_DE_TENTATIVAS = 3;
+
 /** Seção 4: menos linhas que isso indica um extrato filtrado. */
 export const MINIMO_DE_LINHAS = 20_000;
 
@@ -94,6 +100,11 @@ export interface EntradaDaExecucao {
   texto: string;
   /** Para testes com extratos pequenos; o padrão é o da seção 4. */
   minimoDeLinhas?: number;
+  /**
+   * Só para testes: roda logo antes e logo depois de a tentativa ler a CRP, dentro da transação, para simular uma
+   * edição das equipes que outra conexão confirmou nesse momento (o PGlite tem uma conexão só, ADR-0009).
+   */
+  aoLerCrp?: (tx: Transacao, momento: "antes" | "depois", tentativa: number) => Promise<void>;
 }
 
 export interface ResultadoDaExecucao {
@@ -110,6 +121,8 @@ export interface ResultadoDaExecucao {
   /** Seção 4: o volume do dia contra as gravações anteriores (ADR-0007); `null` quando foi recusada antes de contar. */
   anomalia: AvaliacaoDeVolume | null;
   temposMs: Record<string, number>;
+  /** Quantas vezes o dia foi calculado (ADR-0009); 1 quando ninguém editou a CRP no meio da execução. */
+  tentativas: number;
 }
 
 async function emLotes<T>(linhas: readonly T[], inserir: (lote: T[]) => Promise<unknown>) {
@@ -198,19 +211,34 @@ async function rodar(
   if (!execucao) throw new Error("O banco não devolveu a execução criada");
 
   let resultado: ResultadoDaExecucao;
+  let tentativa = 0;
   try {
     resultado = await db.transaction(async (tx) => {
       await tx.execute(sql.raw(`set local role ${PAPEL_DO_MOTOR}`));
-      return executar(tx, execucao.id, entrada, modo);
+      // A trava fica com a transação de fora: entre uma tentativa e outra, nenhuma gravação entra (ADR-0008).
+      if (modo === "gravacao") await travarGravacao(tx);
+      // ADR-0009: cada tentativa num savepoint. Um conflito de versão desfaz só a tentativa, e a seguinte lê a CRP de
+      // novo (READ COMMITTED), já com a edição que a equipe confirmou.
+      for (;;) {
+        tentativa++;
+        try {
+          return await tx.transaction((sp) => executar(sp, execucao.id, entrada, modo, tentativa));
+        } catch (e) {
+          if (!(e instanceof ConflitoDeVersao) || tentativa >= MAXIMO_DE_TENTATIVAS) throw e;
+        }
+      }
     });
   } catch (e) {
+    const mensagem =
+      e instanceof ConflitoDeVersao ? `${e.message} (${tentativa} tentativas)` : mensagemDoErro(e);
     await db
       .update(execucoes)
       .set({
         situacao: "erro",
         codigoSaida: CODIGOS_DE_SAIDA.erro,
         terminadaEm: new Date(),
-        mensagem: mensagemDoErro(e),
+        mensagem,
+        tentativas: tentativa,
       })
       .where(eq(execucoes.id, execucao.id));
     throw e;
@@ -279,6 +307,7 @@ async function executar(
   execucaoId: string,
   entrada: EntradaDaExecucao,
   modo: ModoDaExecucao,
+  tentativa: number,
 ): Promise<ResultadoDaExecucao> {
   const { execucoes, extratos, funil, avisos } = schema;
   const relogio = cronometro();
@@ -306,6 +335,7 @@ async function executar(
         anomalia,
         temposMs: relogio.tempos,
         mensagem,
+        tentativas: tentativa,
       })
       .where(eq(execucoes.id, execucaoId));
     return {
@@ -318,13 +348,13 @@ async function executar(
       contagens,
       anomalia,
       temposMs: relogio.tempos,
+      tentativas: tentativa,
     };
   };
   const recusar = (mensagem: string) => terminar("recusada", mensagem, null);
 
   // Seção 4: uma gravação por dia de negócio, e nunca um dia anterior ao último gravado (desfaria as atualizações).
   if (modo === "gravacao") {
-    await travarGravacao(tx);
     const gravadas = await tx.execute<{ dia: string }>(sql`
       select dia_negocio::text as dia from audit.execucoes
       where modo = 'gravacao' and situacao in ('gravada', 'gravada_com_pendencia_painel')
@@ -411,6 +441,7 @@ async function executar(
     return recusar("A CRP não tem carteira: rode `npm run implantar` antes do motor");
   }
   const { protocolos } = schema;
+  await entrada.aoLerCrp?.(tx, "antes", tentativa);
   const naCrp = await tx
     .select({
       protocolo: protocolos.protocolo,
@@ -425,6 +456,7 @@ async function executar(
     })
     .from(protocolos)
     .orderBy(protocolos.protocolo);
+  await entrada.aoLerCrp?.(tx, "depois", tentativa);
   const foraConhecidos = await tx
     .select({ nome: schema.parceirosFora.nomeNormalizado })
     .from(schema.parceirosFora);
