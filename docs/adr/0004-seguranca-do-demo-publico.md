@@ -115,6 +115,10 @@ CONFLICT DO UPDATE` atômico), não em memória: numa função serverless cada r
 ## Consequências
 
 - Nasce o schema `demo` (limites e cache de simulação), fora do domínio da CRP, com limpeza diária.
+- Cada simulação carrega o extrato inteiro em `raw`, `staging` e `audit.funil_linhas` (~35 MB vivos no dia da
+  semente 42). A limpeza guarda, por dia, só o detalhe da última simulação e o da gravação (#99): o armazenamento
+  não cresce com o número de visitantes, e com o autovacuum da Neon o banco estabiliza em ~2 cópias do extrato por
+  dia simulado (`modelo-de-dados.md`, orçamento de armazenamento).
 - `.env.example` ganha `RATE_LIMIT_SECRET` e troca `OPERATOR_GITHUB_LOGIN` por `OPERATOR_GITHUB_ID`.
 - A Etapa 6 (#9) implementa os itens 2 a 6, com os testes citados. A Etapa 7 (#10) implementa o item 7 e confere os
   cabeçalhos no ar. Os papéis do banco entram pela #31, e a trava de conexão pela #32.

@@ -321,7 +321,7 @@ async function executar(
     resultadoDoFunil: Funil | null,
     estados: ResultadoDosEstados | null = null,
   ): Promise<ResultadoDaExecucao> => {
-    await limparJanela(tx);
+    await limparJanela(tx, execucaoId, entrada.dia);
     relogio.etapa("limpeza");
     await tx
       .update(execucoes)
@@ -828,11 +828,21 @@ async function conferir(
 }
 
 /**
- * Deixa em raw, staging e audit.funil_linhas só os últimos 7 dias de negócio que têm dados. Apagar o extrato leva
- * junto, em cascata, as linhas, o staging e os problemas. `audit.execucoes`, `audit.funil` e `audit.avisos` ficam
- * para sempre.
+ * Deixa em raw, staging e audit.funil_linhas só os últimos 7 dias de negócio que têm dados e, em cada dia, só o
+ * detalhe da execução atual e o da gravação concluída (#99): simular o mesmo dia de novo troca o detalhe da simulação
+ * anterior em vez de somar outro extrato inteiro. Apagar o extrato leva junto, em cascata, as linhas, o staging e os
+ * problemas. `audit.execucoes`, `audit.funil` e `audit.avisos` ficam para sempre.
  */
-async function limparJanela(tx: Transacao): Promise<void> {
+async function limparJanela(tx: Transacao, execucaoId: string, dia: string): Promise<void> {
+  const substituida = (execucao: ReturnType<typeof sql.raw>) => sql`
+    ${execucao} <> ${execucaoId} and exists (
+      select 1 from audit.execucoes e
+      where e.id = ${execucao} and e.dia_negocio = ${dia}
+        and not (e.modo = 'gravacao' and e.situacao in ('gravada', 'gravada_com_pendencia_painel')))`;
+  await tx.execute(sql`delete from raw.extratos x where ${substituida(sql.raw("x.execucao_id"))}`);
+  await tx.execute(
+    sql`delete from audit.funil_linhas f where ${substituida(sql.raw("f.execucao_id"))}`,
+  );
   await tx.execute(sql`
     delete from raw.extratos where dia_negocio not in (
       select distinct dia_negocio from raw.extratos order by dia_negocio desc limit ${DIAS_NA_JANELA})`);

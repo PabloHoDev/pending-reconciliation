@@ -3,7 +3,7 @@ import { criarBancoDeTeste } from "@orvalia/db/testing";
 import { implantarCrp, type DiaSimulado } from "@orvalia/synth";
 import { simulacaoDeReferencia } from "@orvalia/synth/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { simular, type ResultadoDaExecucao } from "./execucao.ts";
+import { gravar, simular, type ResultadoDaExecucao } from "./execucao.ts";
 import { VERSAO_REGRAS } from "./versao.ts";
 
 const TIMEOUT_MS = 240_000;
@@ -503,6 +503,82 @@ describe("erro de banco na carga (#101)", () => {
       expect(e!.mensagem).toMatch(/permission denied .*\(SQLSTATE 42501\)/);
       expect(e!.mensagem).not.toMatch(/params:|RP-2026-9/);
       expect(e!.mensagem.length).toBeLessThan(500);
+    },
+    TIMEOUT_MS,
+  );
+});
+
+describe("janela por execução: o detalhe de cada dia não cresce com as simulações (#99)", () => {
+  const DIA = "2026-01-16";
+  const entrada = () => ({
+    dia: DIA,
+    arquivo: "EXR_20260116.csv",
+    texto: extrato(br(DIA)),
+    minimoDeLinhas: 1,
+  });
+  /** Execuções do dia que ainda têm detalhe em raw, staging e audit.funil_linhas, e quantas linhas cada tabela guarda. */
+  const detalheDoDia = async () => ({
+    extratos: (
+      await consultar<{ execucao_id: string }>(
+        "select execucao_id from raw.extratos where dia_negocio = $1 order by execucao_id",
+        [DIA],
+      )
+    ).map((x) => x.execucao_id),
+    linhasRaw: await contar(
+      "raw.extrato_linhas l join raw.extratos x on x.id = l.extrato_id where x.dia_negocio = $1",
+      [DIA],
+    ),
+    linhasStaging: await contar(
+      "staging.extrato s join raw.extratos x on x.id = s.extrato_id where x.dia_negocio = $1",
+      [DIA],
+    ),
+    funilLinhas: await contar(
+      "audit.funil_linhas f join audit.execucoes e on e.id = f.execucao_id where e.dia_negocio = $1",
+      [DIA],
+    ),
+  });
+
+  it(
+    "três simulações do mesmo dia deixam o detalhe só da última; execuções e funil das três ficam",
+    async () => {
+      const simuladas: string[] = [];
+      for (let i = 0; i < 3; i++) {
+        const r = await simular(conexao.db, entrada());
+        expect(r.situacao, r.mensagem ?? "").toBe("simulada");
+        simuladas.push(r.execucaoId);
+      }
+      expect(await detalheDoDia()).toEqual({
+        extratos: [simuladas[2]],
+        linhasRaw: 3,
+        linhasStaging: 3,
+        funilLinhas: 3,
+      });
+      for (const id of simuladas) {
+        expect(await contar("audit.funil where execucao_id = $1", [id])).toBeGreaterThan(0);
+      }
+      expect(await contar("audit.execucoes where dia_negocio = $1", [DIA])).toBe(3);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "a gravação do dia guarda o detalhe dela; as simulações seguintes trocam só o da simulação",
+    async () => {
+      const gravada = await gravar(conexao.db, entrada());
+      expect(gravada.situacao, gravada.mensagem ?? "").toBe("gravada");
+      expect((await detalheDoDia()).extratos).toEqual([gravada.execucaoId]);
+      let ultima = "";
+      for (let i = 0; i < 2; i++) {
+        const r = await simular(conexao.db, entrada());
+        expect(r.situacao, r.mensagem ?? "").toBe("simulada");
+        ultima = r.execucaoId;
+      }
+      expect(await detalheDoDia()).toEqual({
+        extratos: [gravada.execucaoId, ultima].sort(),
+        linhasRaw: 6,
+        linhasStaging: 6,
+        funilLinhas: 6,
+      });
     },
     TIMEOUT_MS,
   );

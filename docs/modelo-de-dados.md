@@ -97,7 +97,8 @@ devoluções (RN-07), arquivo (RN-06) e quebras de regra (RN-08). As contagens v
 (`estados_*`; `linhas_em_branco` quando o arquivo trouxe linha vazia, que não entra no `raw`), os avisos de reaberto e de repetido para `audit.avisos` e as quebras para `audit.quebras_regra`;
 gravar as mudanças na CRP é do modo de gravação, descrito abaixo. Uma recusa também é gravada, com o motivo e o `raw` para conferência; um erro desfaz tudo e
 fica registrado na execução. No fim, a limpeza deixa em `raw`, `staging` e `audit.funil_linhas` só os 7 dias de
-negócio mais recentes que têm dados. A simulação não mexe na CRP: rodar dias seguidos repete como novos os
+negócio mais recentes que têm dados e, em cada dia, só o detalhe da execução atual e o da gravação concluída: simular
+de novo um dia troca o detalhe da simulação anterior em vez de somar outro extrato (#99). A simulação não mexe na CRP: rodar dias seguidos repete como novos os
 protocolos que ainda não foram gravados. As tabelas grandes da execução (`raw.extrato_linhas`, `staging.extrato`,
 `staging.problemas` e `audit.funil_linhas`) recebem o lote num parâmetro JSON só, desmontado pelo banco
 (ADR-0006).
@@ -244,7 +245,8 @@ fica, a execução termina como `gravada_com_pendencia_painel` (código de saíd
 recalcula tudo. Esse dia conta como gravado para a idempotência.
 
 **Orçamento de armazenamento (plano gratuito):** o extrato bruto ocupa a maior parte. Por isso `raw.*`,
-`staging.*` e `audit.funil_linhas` ficam só com os últimos 7 dias de negócio (limpeza no fim de cada execução).
+`staging.*` e `audit.funil_linhas` ficam só com os últimos 7 dias de negócio (limpeza no fim de cada execução) e,
+em cada dia, no máximo dois extratos: o da gravação e o da última outra execução (simulação ou recusa, #99).
 As tabelas do domínio, o histórico SCD2 e as contagens por execução crescem devagar e ficam para sempre.
 
 Medido com `npm run seed` (semente 42, 60 dias úteis, 54 gravados e 6 recusados pelas travas), depois do `VACUUM FULL`,
@@ -264,3 +266,12 @@ A janela de 7 dias é ~92 % do banco; 60 dias de domínio e de trilha (`crp`, `a
 somam menos de 15 MB. Apagar a janela, porém, não devolve espaço: sem compactar, os mesmos 60 dias ocupavam
 2.157 MB, quase tudo linha apagada. O PGlite não roda o autovacuum, e na Neon ele só reaproveita o espaço. Devolver o
 espaço da limpeza diária é a #96.
+
+O seed grava cada dia uma vez, então a tabela acima não depende de quantas simulações o demo roda. Simulações
+repetidas do mesmo dia (o caso do demo aberto, ADR-0004) foram medidas à parte, com a semente 42 e a CRP implantada,
+seis vezes 05/01/2026 em `raw` + `staging` + `audit` (#99):
+
+| Seis simulações do mesmo dia                                | Antes (uma cópia por simulação)    | Depois (a última por dia)      |
+| ----------------------------------------------------------- | ---------------------------------- | ------------------------------ |
+| Com `VACUUM` simples depois de cada uma (como o autovacuum) | 35 → 73 → 110 → 145 → 184 → 222 MB | 35 → 73 → 79 → 87 → 84 → 87 MB |
+| Dado vivo (`VACUUM FULL`)                                   | 204 MB                             | 35 MB                          |

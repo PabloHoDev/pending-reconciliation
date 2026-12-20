@@ -52,7 +52,8 @@ O banco é o centro do projeto: substitui as planilhas compartilhadas e guarda a
 
 - O mesmo SQL roda no teste e no ar. Um bug de dialeto aparece no CI, não em produção.
 - O plano gratuito da Neon tem limite de armazenamento (na casa de 0,5 GB). Por isso **não se guarda todo extrato
-  bruto para sempre**: a camada `raw` mantém só os últimos 7 dias de negócio. O histórico vive nas tabelas do
+  bruto para sempre**: a camada `raw` mantém só os últimos 7 dias de negócio, com no máximo a gravação e a última
+  outra execução de cada dia (#99). O histórico vive nas tabelas do
   domínio, no histórico de fases e nas contagens por execução (`modelo-de-dados.md`, seção 6). Medido com o seed do
   demo (#91): 60 dias ocupam 250 MB compactados, ~92 % disso na janela de 7 dias. Sem `VACUUM`, apagar a janela não
   devolve espaço, e o banco chegou a 2,16 GB (#96).
