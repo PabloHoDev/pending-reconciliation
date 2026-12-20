@@ -66,7 +66,9 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   gabarito conhece todos os avisos que existem ([nomes.ts](packages/synth/src/nomes.ts)).
 - **Qualidade de dados medida contra o gabarito.** O contrato Zod de cada linha do extrato converte o texto do ERP
   em tipos e aponta os problemas; o teste confere que o motor acha exatamente os defeitos que o gerador pôs, na linha
-  certa, e nenhum outro ([extrato.test.ts](packages/engine/src/extrato.test.ts)).
+  certa, e nenhum outro ([extrato.test.ts](packages/engine/src/extrato.test.ts)). O leitor do CSV é uma máquina de
+  estados com teste de propriedade (ler o que foi escrito devolve os mesmos campos): aspa solta ou linha em branco
+  não param o dia, e a recusa aponta a linha do arquivo ([csv.ts](packages/engine/src/csv.ts)).
 - **Funil de regras com motivo por linha, conferido contra o gabarito.** O funil da RN-01 é uma função pura sobre as
   linhas tipadas: cada linha recebe o primeiro motivo que a barra (fora da carteira, área, status, data, backlog,
   ano sem base, já acompanhado, repetido, valor). Em 10 dias simulados, o motor cria exatamente os protocolos novos

@@ -18,6 +18,7 @@ import {
   type LinhaTipada,
 } from "./extrato.ts";
 import { avaliarVolume, PARAMETROS_ANOMALIA, type AvaliacaoDeVolume } from "./anomalias.ts";
+import type { LeituraCsv } from "./csv.ts";
 import { mensagemDoErro } from "./erros.ts";
 import { aplicarFunil, RESULTADOS_DO_FUNIL, type Funil } from "./funil.ts";
 import { centavosParaNumeric, nascer, type CadastroDoParceiro } from "./nascimento.ts";
@@ -325,15 +326,18 @@ async function executar(
   }
 
   // raw: o CSV como veio. Um arquivo que nem é CSV não chega ao raw.
-  let registros: string[][];
+  let leitura: LeituraCsv;
   try {
-    registros = lerRegistros(entrada.texto);
+    leitura = lerRegistros(entrada.texto);
   } catch (e) {
     if (e instanceof ExtratoInvalido) return recusar(e.message);
     throw e;
   }
+  const { registros } = leitura;
   const [cabecalho = [], ...dados] = registros;
   contagens["linhas"] = dados.length;
+  // Linha em branco não é registro: fica de fora do raw e só aparece aqui, como aviso da execução.
+  if (leitura.emBranco > 0) contagens["linhas_em_branco"] = leitura.emBranco;
   relogio.etapa("leitura");
   const [extrato] = await tx
     .insert(extratos)
@@ -366,7 +370,7 @@ async function executar(
   // Contrato e travas da seção 4: o arquivo tem que ser lido inteiro, ser do dia e não estar filtrado.
   let lido: ExtratoLido;
   try {
-    lido = tiparExtrato(registros);
+    lido = tiparExtrato(registros, leitura.linhas);
   } catch (e) {
     if (e instanceof ExtratoInvalido) return recusar(e.message);
     throw e;

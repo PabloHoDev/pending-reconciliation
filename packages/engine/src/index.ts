@@ -5,7 +5,7 @@
 export { VERSAO_REGRAS } from "./versao.ts";
 
 export { dataBrParaIso, PROBLEMAS, valorBrParaCentavos, type Problema } from "./contrato.ts";
-export { CsvInvalido, lerCsv } from "./csv.ts";
+export { CsvInvalido, lerCsv, lerCsvComLinhas, type LeituraCsv } from "./csv.ts";
 export {
   COLUNAS_OBRIGATORIAS,
   ExtratoInvalido,

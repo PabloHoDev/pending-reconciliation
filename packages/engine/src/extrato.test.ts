@@ -76,7 +76,16 @@ describe("lerExtrato", () => {
       "PROTOCOLO;AREA\r\nRP-2026-0000001;AUDITORIA\r\n",
       /Faltam colunas.*PARCEIRO/,
     ],
-    ["linha com campos a menos", `${CABECALHO}\r\nRP-2026-0000001;X\r\n`, /linha 1 tem 2 campos/],
+    [
+      "linha com campos a menos",
+      `${CABECALHO}\r\nRP-2026-0000001;X\r\n`,
+      /linha 2 do arquivo tem 2 campos/,
+    ],
+    [
+      "linha com campos a menos, contada no arquivo depois de uma observação com quebra de linha",
+      `${CABECALHO}\r\n${linha("RP-2026-0000001")}"um\r\ndois"\r\n\r\nRP-2026-0000002;X\r\n`,
+      /linha 5 do arquivo tem 2 campos/,
+    ],
     [
       "mais de um dia de negócio",
       `${CABECALHO}\r\n${linha("RP-2026-0000001")}\r\n${linha("RP-2026-0000002", { DATA_EXTRATO: "04/02/2026" })}\r\n`,
@@ -91,6 +100,29 @@ describe("lerExtrato", () => {
   ])("recusa o arquivo %s", (_caso, texto, erro) => {
     expect(() => lerExtrato(texto)).toThrow(ExtratoInvalido);
     expect(() => lerExtrato(texto)).toThrow(erro);
+  });
+
+  it("RN-08: linha em branco no fim ou no meio do arquivo não derruba o extrato (#114)", () => {
+    for (const texto of [
+      `${CABECALHO}\r\n${linha("RP-2026-0000001")}\r\n\r\n`,
+      `${CABECALHO}\n${linha("RP-2026-0000001")}\n\n${linha("RP-2026-0000002")}\n`,
+    ]) {
+      const lido = lerExtrato(texto);
+      expect(lido.linhas.every((l) => l.problemas.length === 0)).toBe(true);
+      expect(lido.linhas.map((l) => l.linha)).toEqual(
+        lido.linhas.map((_, i) => i + 1), // a linha de dados segue contando registros, como no raw
+      );
+    }
+  });
+
+  it("RN-08: aspa solta no nome do parceiro segue como texto, sem derrubar o extrato (#114)", () => {
+    const lido = lerExtrato(
+      `${CABECALHO}\r\n${linha("RP-2026-0000001", { PARCEIRO: 'TUBOS 5" LTDA' })}\r\n${linha("RP-2026-0000002")}\r\n`,
+    );
+    expect(lido.linhas.map((l) => [l.parceiro, l.problemas])).toEqual([
+      ['TUBOS 5" LTDA', []],
+      ["TRANSLUZ CARGAS LTDA", []],
+    ]);
   });
 });
 

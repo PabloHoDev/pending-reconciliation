@@ -69,6 +69,15 @@ aspas, e então entre aspas no CSV). O extrato **não traz o código do parceiro
 A coluna `REGIAO_ENTREGA` também não serve para o protocolo, cuja região vem sempre do cadastro (RN-01). A lista
 completa, na ordem do arquivo, é `COLUNAS_EXR` em `packages/synth/src/extrato.ts`.
 
+**Leitura do arquivo** (`packages/engine/src/csv.ts`). Um defeito de digitação ou de exportação não pode parar o dia
+inteiro: só recusa o arquivo o que impede saber onde um campo termina.
+
+- Aspas só abrem um campo no começo dele. Uma aspa no meio de um campo sem aspas (`TUBOS 5" LTDA`) é texto: a linha
+  segue como veio, sem problema.
+- Linha vazia fora de um campo entre aspas não é registro: é ignorada e contada na execução (`linhas_em_branco`).
+- Campo entre aspas que não fecha até o fim do arquivo, ou texto logo depois de fechar as aspas, recusam o arquivo.
+- Toda recusa do arquivo aponta a **linha física** (a que se vê no editor, com o cabeçalho e as linhas em branco).
+
 **Áreas:** `TRIAGEM_FINANCEIRA`, `APOIO_RELACIONAMENTO`, `RELACIONAMENTO_PARCEIRO`, `AUDITORIA`,
 `CONFERENCIA_PAGAMENTOS`, `CONTAS_A_PAGAR`, `CONFERENCIA_FISCAL`.
 **Status:** `ABERTO`, `RECUSADO`, `ENCERRADO`, `CONTESTADO`.
