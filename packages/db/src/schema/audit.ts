@@ -56,6 +56,11 @@ export const execucoes = audit.table(
      */
     anomalia: jsonb("anomalia").$type<object>(),
     /**
+     * Backlog do dia e a previsão (#122, ADR-0010): os protocolos no acompanhamento por região, ao fim da gravação, e
+     * a previsão dos próximos dias úteis com o erro medido. Só nas gravações; o painel lê pelas views do `analytics`.
+     */
+    backlog: jsonb("backlog").$type<object>(),
+    /**
      * Quantas vezes a gravação calculou o dia (ADR-0009): uma edição das equipes no meio da execução faz o motor
      * desfazer a tentativa e ler a CRP de novo, na mesma transação. A simulação faz sempre uma.
      */

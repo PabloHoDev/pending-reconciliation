@@ -18,6 +18,7 @@ import {
   type LinhaTipada,
 } from "./extrato.ts";
 import { avaliarVolume, PARAMETROS_ANOMALIA, type AvaliacaoDeVolume } from "./anomalias.ts";
+import { preverBacklogDoDia, type PrevisaoDeBacklog } from "./previsao.ts";
 import type { LeituraCsv } from "./csv.ts";
 import { mensagemDoErro } from "./erros.ts";
 import { aplicarFunil, RESULTADOS_DO_FUNIL, type Funil } from "./funil.ts";
@@ -78,6 +79,8 @@ export const VIEWS_DO_PAINEL = [
   "analytics.mv_throughput_semanal",
   "analytics.mv_lead_time_fase",
   "analytics.mv_volume_execucoes",
+  "analytics.mv_backlog_diario",
+  "analytics.mv_previsao_backlog",
 ] as const;
 
 /** Seção 4: simulação por padrão; gravar na CRP exige o modo de gravação, que só o operador usa. */
@@ -120,6 +123,8 @@ export interface ResultadoDaExecucao {
   contagens: Record<string, number>;
   /** Seção 4: o volume do dia contra as gravações anteriores (ADR-0007); `null` quando foi recusada antes de contar. */
   anomalia: AvaliacaoDeVolume | null;
+  /** O backlog do dia e a previsão (#122, ADR-0010); só nas gravações. */
+  backlog: PrevisaoDeBacklog | null;
   temposMs: Record<string, number>;
   /** Quantas vezes o dia foi calculado (ADR-0009); 1 quando ninguém editou a CRP no meio da execução. */
   tentativas: number;
@@ -314,6 +319,7 @@ async function executar(
   const sha256 = createHash("sha256").update(entrada.texto).digest("hex");
   const contagens: Record<string, number> = {};
   let anomalia: AvaliacaoDeVolume | null = null;
+  let backlog: PrevisaoDeBacklog | null = null;
 
   const terminar = async (
     situacao: ResultadoDaExecucao["situacao"],
@@ -333,6 +339,7 @@ async function executar(
         linhasExtrato: contagens["linhas"] ?? null,
         contagens,
         anomalia,
+        backlog,
         temposMs: relogio.tempos,
         mensagem,
         tentativas: tentativa,
@@ -347,6 +354,7 @@ async function executar(
       estados,
       contagens,
       anomalia,
+      backlog,
       temposMs: relogio.tempos,
       tentativas: tentativa,
     };
@@ -608,7 +616,30 @@ async function executar(
   relogio.etapa("crp");
   await conferir(tx, execucaoId, resultado.novos.length, estados.mudancas);
   relogio.etapa("conferencia");
+  backlog = await preverBacklog(tx, entrada.dia);
+  relogio.etapa("previsao");
   return terminar("gravada", null, resultado, estados);
+}
+
+/**
+ * O backlog ao fim da gravação (protocolos no acompanhamento por região, já com o dia aplicado) e a previsão dos
+ * próximos dias úteis, sobre a série das gravações anteriores (#122, ADR-0010).
+ */
+async function preverBacklog(tx: Transacao, dia: string): Promise<PrevisaoDeBacklog> {
+  const hoje = await tx.execute<{ regiao: string; abertos: number }>(sql`
+    select r.codigo as regiao, count(p.protocolo)::int as abertos
+    from crp.regioes r
+    left join crp.protocolos p on p.regiao = r.codigo and p.destino = 'acompanhamento'
+    group by r.codigo`);
+  const anteriores = await tx.execute<{ dia: string; abertos: Record<string, number> }>(sql`
+    select dia_negocio::text as dia, backlog -> 'abertos' as abertos from audit.execucoes
+    where modo = 'gravacao' and situacao in ('gravada', 'gravada_com_pendencia_painel')
+      and dia_negocio < ${dia} and backlog is not null
+    order by dia_negocio`);
+  return preverBacklogDoDia(anteriores.rows, {
+    dia,
+    abertos: Object.fromEntries(hoje.rows.map((r) => [r.regiao, r.abertos])),
+  });
 }
 
 /** O motor não grava sobre a alteração de outro: alguém mudou o protocolo depois que a execução o leu. */
