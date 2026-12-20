@@ -45,5 +45,6 @@ depois de um tempo esgotado. O `concurrency` do workflow (ADR-0004, item 7) prot
   transação dura, como `orv_engine`, e some depois do `COMMIT`; a gravação a pega antes de ler o último dia
   gravado (ordem das consultas, pelo _logger_ do Drizzle); a simulação não a pega. O teste com duas conexões fica
   para quando o driver do Postgres do ar entrar (Etapa 7, #10).
-- A #90 (gravação tolerante às edições das equipes) parte daqui: se a execução for repetida depois de um conflito
-  de versão, a repetição acontece com a trava, e nenhuma outra gravação entra no meio.
+- A #90 (gravação tolerante às edições das equipes) parte daqui: as tentativas depois de um conflito de versão rodam
+  em savepoints da mesma transação, com a trava pega uma vez, e nenhuma outra gravação entra no meio
+  ([ADR-0009](0009-gravacao-tolerante-a-edicoes.md)).
