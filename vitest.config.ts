@@ -1,4 +1,5 @@
 import { availableParallelism, totalmem } from "node:os";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 /**
@@ -21,6 +22,12 @@ export default defineConfig({
       { extends: true, test: { name: "@orvalia/engine", root: "packages/engine" } },
       { extends: true, test: { name: "@orvalia/synth", root: "packages/synth" } },
       { extends: true, test: { name: "scripts", root: "scripts" } },
+      {
+        extends: true,
+        // O alias `@/` é o mesmo do tsconfig da aplicação.
+        resolve: { alias: { "@/": fileURLToPath(new URL("apps/web/src/", import.meta.url)) } },
+        test: { name: "@orvalia/web", root: "apps/web" },
+      },
     ],
     maxWorkers: processos,
     // O tempo limite pega teste travado, não mede desempenho: com a máquina ocupada, um teste de CPU que leva 1 s
