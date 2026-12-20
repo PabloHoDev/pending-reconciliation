@@ -16,10 +16,12 @@ import {
 import {
   CAMPOS_OBRIGATORIOS,
   MODOS_EXECUCAO,
+  OPERACOES_DO_CADASTRO,
   ORIGENS_DE_ALTERACAO,
   ORIGENS_DE_QUEBRA,
   RESULTADOS_DO_FUNIL,
   SITUACOES_EXECUCAO,
+  TABELAS_DO_CADASTRO,
   TIPOS_DE_AVISO,
 } from "./dominio.ts";
 
@@ -32,6 +34,8 @@ export const tipoAvisoEnum = audit.enum("tipo_aviso", TIPOS_DE_AVISO);
 export const origemAlteracaoEnum = audit.enum("origem_alteracao", ORIGENS_DE_ALTERACAO);
 export const campoObrigatorioEnum = audit.enum("campo_obrigatorio", CAMPOS_OBRIGATORIOS);
 export const origemQuebraEnum = audit.enum("origem_quebra", ORIGENS_DE_QUEBRA);
+export const tabelaDoCadastroEnum = audit.enum("tabela_do_cadastro", TABELAS_DO_CADASTRO);
+export const operacaoDoCadastroEnum = audit.enum("operacao_do_cadastro", OPERACOES_DO_CADASTRO);
 
 export const execucoes = audit.table(
   "execucoes",
@@ -199,5 +203,33 @@ export const alteracoes = audit.table(
         or (${t.origem} = 'usuario' and ${t.usuario} is not null and ${t.execucaoId} is null)`,
     ),
     check("alteracoes_mudou_algo", sql`${t.antes} is distinct from ${t.depois}`),
+  ],
+);
+
+/**
+ * RN-13: cada inclusão ou alteração que a gestão da CRP (`orv_cadastro`) faz no cadastro, com a linha antes e depois.
+ * Quem grava é o gatilho das tabelas do cadastro, não a aplicação: a mudança não entra sem o registro. A implantação,
+ * que cria o cadastro, não passa por aqui.
+ */
+export const alteracoesCadastro = audit.table(
+  "alteracoes_cadastro",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    /** Quem alterou: o `orv.usuario` que a aplicação põe na transação. */
+    usuario: text("usuario").notNull(),
+    tabela: tabelaDoCadastroEnum("tabela").notNull(),
+    /** O `id` da linha na tabela do cadastro. */
+    registro: integer("registro").notNull(),
+    operacao: operacaoDoCadastroEnum("operacao").notNull(),
+    antes: jsonb("antes"),
+    depois: jsonb("depois").notNull(),
+    em: timestamp("em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("alteracoes_cadastro_registro_idx").on(t.tabela, t.registro, t.em),
+    check(
+      "alteracoes_cadastro_antes_so_na_alteracao",
+      sql`(${t.operacao} = 'inclusao') = (${t.antes} is null)`,
+    ),
   ],
 );

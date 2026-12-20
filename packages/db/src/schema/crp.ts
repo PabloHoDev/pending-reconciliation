@@ -74,6 +74,11 @@ export const parceirosCarteira = crp.table("parceiros_carteira", {
   analistaCentralId: integer("analista_central_id")
     .notNull()
     .references(() => membrosEquipe.id),
+  /**
+   * RN-13: o parceiro que sai da carteira continua aqui (os protocolos dele apontam para ele), com `ativo` falso. Ele
+   * deixa de gerar protocolo novo, e os que já estão na CRP seguem sendo atualizados.
+   */
+  ativo: boolean("ativo").notNull().default(true),
 });
 
 /**

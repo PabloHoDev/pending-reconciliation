@@ -142,6 +142,12 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   recusa à aplicação o estágio do motor e a mudança fora do acompanhamento, também para os logins membros do
   `orv_web` ([papeis.test.ts](packages/db/src/papeis.test.ts)). A sequência de tratativas fica na trilha de auditoria
   ([ADR-0011](docs/adr/0011-observacao-e-trilha-das-tratativas.md)).
+- **Cadastro mantido pela gestão da CRP, num papel próprio (RN-13).** Revisão dos avisos de parecido, entrada e
+  saída de parceiro da carteira e troca de analista ficam com o `orv_cadastro`, com `INSERT` e `UPDATE` por coluna e
+  sem `DELETE`. O login da aplicação o recebe sem herdar e só entra nele por `SET ROLE`. Gatilhos recusam o cadastro
+  que pararia o motor e gravam cada mudança, com quem fez, em `audit.alteracoes_cadastro`. O parceiro que sai da
+  carteira não gera protocolo novo, e os dele seguem atualizados
+  ([ADR-0012](docs/adr/0012-papel-da-gestao-do-cadastro.md), [papeis.test.ts](packages/db/src/papeis.test.ts)).
 - **Histórico da `main` conferido no PR.** O título do PR vira o commit do _Squash and merge_, então um check
   recusa título fora de Conventional Commits, template sem preencher e `Closes #` sem número
   ([pr.ts](scripts/pr.ts)).
@@ -228,19 +234,20 @@ números vêm do gerador; com dados reais, a mesma avaliação diria se algum mo
 
 ## Decisões de arquitetura
 
-| ADR                                                         | Decisão                                                                                                  |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| [0001](docs/adr/0001-stack-nextjs-typescript-monorepo.md)   | Uma linguagem do gerador à tela: TypeScript, Next.js e monorepo                                          |
-| [0002](docs/adr/0002-postgres-pglite-local-neon-no-ar.md)   | Postgres em todos os ambientes: PGlite no local e nos testes, Neon no ar                                 |
-| [0003](docs/adr/0003-destino-unico-por-protocolo.md)        | Um destino por protocolo, garantido pela chave primária em vez de por código                             |
-| [0004](docs/adr/0004-seguranca-do-demo-publico.md)          | Segurança do demo aberto: limite de taxa no Postgres, sessão selada e operador pelo ID do GitHub         |
-| [0005](docs/adr/0005-matching-de-parceiro-parecido.md)      | Aviso de parceiro parecido por Damerau-Levenshtein normalizada, limiar 0,94, escolhido por avaliação     |
-| [0006](docs/adr/0006-carga-em-massa-por-json.md)            | Carga em massa do extrato por um parâmetro JSON, sem `COPY`: a gravação do dia de 12,9 s para 5,7 s      |
-| [0007](docs/adr/0007-anomalias-de-volume.md)                | Anomalias de volume por z-score robusto calculadas pelo motor: 98 % dos picos com ~1 % de alarmes falsos |
-| [0008](docs/adr/0008-uma-gravacao-por-vez.md)               | Uma gravação por vez, por trava consultiva na transação, para os dias nunca saírem de ordem              |
-| [0009](docs/adr/0009-gravacao-tolerante-a-edicoes.md)       | Edição das equipes no meio da gravação: a tentativa é refeita num savepoint, sobre a CRP relida          |
-| [0010](docs/adr/0010-previsao-de-backlog.md)                | Previsão de backlog: o ingênuo, com o erro medido; nenhum dos 41 modelos comparados o bateu              |
-| [0011](docs/adr/0011-observacao-e-trilha-das-tratativas.md) | Observação num campo só; a sequência de tratativas é a trilha de auditoria, mostrada na linha do tempo   |
+| ADR                                                         | Decisão                                                                                                          |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| [0001](docs/adr/0001-stack-nextjs-typescript-monorepo.md)   | Uma linguagem do gerador à tela: TypeScript, Next.js e monorepo                                                  |
+| [0002](docs/adr/0002-postgres-pglite-local-neon-no-ar.md)   | Postgres em todos os ambientes: PGlite no local e nos testes, Neon no ar                                         |
+| [0003](docs/adr/0003-destino-unico-por-protocolo.md)        | Um destino por protocolo, garantido pela chave primária em vez de por código                                     |
+| [0004](docs/adr/0004-seguranca-do-demo-publico.md)          | Segurança do demo aberto: limite de taxa no Postgres, sessão selada e operador pelo ID do GitHub                 |
+| [0005](docs/adr/0005-matching-de-parceiro-parecido.md)      | Aviso de parceiro parecido por Damerau-Levenshtein normalizada, limiar 0,94, escolhido por avaliação             |
+| [0006](docs/adr/0006-carga-em-massa-por-json.md)            | Carga em massa do extrato por um parâmetro JSON, sem `COPY`: a gravação do dia de 12,9 s para 5,7 s              |
+| [0007](docs/adr/0007-anomalias-de-volume.md)                | Anomalias de volume por z-score robusto calculadas pelo motor: 98 % dos picos com ~1 % de alarmes falsos         |
+| [0008](docs/adr/0008-uma-gravacao-por-vez.md)               | Uma gravação por vez, por trava consultiva na transação, para os dias nunca saírem de ordem                      |
+| [0009](docs/adr/0009-gravacao-tolerante-a-edicoes.md)       | Edição das equipes no meio da gravação: a tentativa é refeita num savepoint, sobre a CRP relida                  |
+| [0010](docs/adr/0010-previsao-de-backlog.md)                | Previsão de backlog: o ingênuo, com o erro medido; nenhum dos 41 modelos comparados o bateu                      |
+| [0011](docs/adr/0011-observacao-e-trilha-das-tratativas.md) | Observação num campo só; a sequência de tratativas é a trilha de auditoria, mostrada na linha do tempo           |
+| [0012](docs/adr/0012-papel-da-gestao-do-cadastro.md)        | Gestão do cadastro num papel próprio, que o login da aplicação só alcança por `SET ROLE`, com trilha por gatilho |
 
 ## Estrutura
 
@@ -279,7 +286,7 @@ npm run build       # build de produção da aplicação, igual ao CI
 
 | Documento                                     | Conteúdo                                             |
 | --------------------------------------------- | ---------------------------------------------------- |
-| [Negócio da Orvalia](docs/negocio-orvalia.md) | Empresa, extrato e regras de negócio (RN-01…RN-12)   |
+| [Negócio da Orvalia](docs/negocio-orvalia.md) | Empresa, extrato e regras de negócio (RN-01…RN-13)   |
 | [Modelo de dados](docs/modelo-de-dados.md)    | Schemas por camada, tabelas, restrições e permissões |
 | [Telas](docs/telas.md)                        | Personas, telas e como o demo funciona no ar         |
 | [Roteiro](docs/roadmap.md)                    | Etapas, critérios de pronto e marcos                 |

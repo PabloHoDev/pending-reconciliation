@@ -5,15 +5,17 @@ dados sintéticos do dia de negócio atual.
 
 ## 1. Personas
 
-| Persona                          | Vê   | Edita                                                                     | Como entra                                          |
-| -------------------------------- | ---- | ------------------------------------------------------------------------- | --------------------------------------------------- |
-| **Visitante**                    | Tudo | Nada. Roda simulações                                                     | Sem login                                           |
-| **Analista do hub** (por região) | Tudo | `analista_hub`, `estagio_hub`, `obs_hub` dos protocolos **da sua região** | Escolhe a persona e a região na tela de entrada     |
-| **Analista da Central**          | Tudo | `analista_central`, `estagio_central`, `obs_central` de qualquer região   | Escolhe a persona                                   |
-| **Operador**                     | Tudo | Grava execuções, avança o calendário, programa defeitos, restaura o demo  | Login real (GitHub OAuth), só o dono do repositório |
+| Persona                          | Vê   | Edita                                                                                                       | Como entra                                          |
+| -------------------------------- | ---- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| **Visitante**                    | Tudo | Nada. Roda simulações                                                                                       | Sem login                                           |
+| **Analista do hub** (por região) | Tudo | `analista_hub`, `estagio_hub`, `obs_hub` dos protocolos **da sua região**                                   | Escolhe a persona e a região na tela de entrada     |
+| **Analista da Central**          | Tudo | `analista_central`, `estagio_central`, `obs_central` de qualquer região                                     | Escolhe a persona                                   |
+| **Gestão da CRP**                | Tudo | O cadastro: decide os avisos de parecido, tira e põe parceiro na carteira, troca e inativa analista (RN-13) | Escolhe a persona                                   |
+| **Operador**                     | Tudo | Grava execuções, avança o calendário, programa defeitos, restaura o demo                                    | Login real (GitHub OAuth), só o dono do repositório |
 
 As personas de demonstração usam uma sessão selada (cookie `httpOnly`, ADR-0004), e a região do hub vem dela, nunca do formulário. A autorização é sempre conferida **no
-servidor**, a cada ação, e o banco tem a segunda camada (`modelo-de-dados.md`, seção 5).
+servidor**, a cada ação, e o banco tem a segunda camada (`modelo-de-dados.md`, seção 5). As ações da gestão rodam
+no papel `orv_cadastro`, que o login da aplicação só alcança por `SET ROLE` ([ADR-0012](adr/0012-papel-da-gestao-do-cadastro.md)).
 
 ## 2. Mapa das telas
 
@@ -29,7 +31,7 @@ servidor**, a cada ação, e o banco tem a segunda camada (`modelo-de-dados.md`,
 | `/arquivo`           | **Arquivo**          | Concluídos por ano do depósito                                                                                                                                                                                            |
 | `/devolucoes`        | **Devoluções**       | Devolvidos (abertos e concluídos) e os marcados em um estágio só, que ainda não são devolução                                                                                                                             |
 | `/quebras-de-regra`  | **Quebras de regra** | Protocolos com área ou status em branco, desde quando e em qual execução                                                                                                                                                  |
-| `/cadastro`          | **Cadastro**         | Carteira, equipe, aliases de parceiros e avisos de nome parecido para revisar                                                                                                                                             |
+| `/cadastro`          | **Cadastro**         | Carteira, equipe, aliases e avisos de nome parecido. A gestão decide cada aviso (é da carteira / não é), mantém carteira e equipe e vê a trilha do cadastro (RN-13)                                                       |
 | `/auditoria`         | **Auditoria**        | Todas as alterações, com filtro por protocolo, campo, origem e período                                                                                                                                                    |
 | `/erp`               | **ERP Orvalia**      | A origem simulada, com visual de sistema legado: o extrato do dia (download CSV), o calendário e, para o operador, defeitos programados                                                                                   |
 | `/sobre`             | **Sobre o projeto**  | Decisões (ADRs), modelo de dados e links para o código                                                                                                                                                                    |
@@ -43,6 +45,8 @@ servidor**, a cada ação, e o banco tem a segunda camada (`modelo-de-dados.md`,
 - **Edições dos visitantes** (personas de analista) valem de verdade: um protocolo marcado `DEVOLVIDO` pelo hub **e**
   pela Central vai para devoluções na próxima execução. Por isso existe o botão "Simular agora", que mostra o efeito na
   hora, sem gravar.
+- **Cadastro na demo:** a persona da gestão decide avisos, troca analistas e tira ou devolve parceiros, e a próxima
+  gravação já usa o cadastro novo. Incluir parceiro ou analista com nome novo é só do operador (RN-13).
 - **Restauração do demo:** uma vez por semana (e sob demanda pelo operador), o branch de banco de produção é reiniciado a
   partir do branch `seed` (ADR-0002). As edições somem e o mundo volta ao estado conhecido.
 - **Proteções de uma demo pública** ([ADR-0004](adr/0004-seguranca-do-demo-publico.md)): limite de taxa por IP nas

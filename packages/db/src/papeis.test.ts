@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ConexaoPGlite } from "./client.ts";
 import { ESTAGIOS, ESTAGIOS_DAS_EQUIPES, ESTAGIOS_DO_MOTOR } from "./schema/dominio.ts";
-import { membrosEquipe, parceirosCarteira, protocolos, regioes } from "./schema/index.ts";
+import { filiais, membrosEquipe, parceirosCarteira, protocolos, regioes } from "./schema/index.ts";
 import { criarBancoDeTeste, TIMEOUT_BANCO_MS } from "./testing.ts";
 
-const PAPEIS = ["orv_synth", "orv_engine", "orv_web", "orv_readonly"] as const;
+const PAPEIS = ["orv_synth", "orv_engine", "orv_web", "orv_readonly", "orv_cadastro"] as const;
 
 /** A janela de 7 dias de negócio: as únicas tabelas em que o motor apaga (limpeza no fim de cada execução). */
 const JANELA_DE_7_DIAS = [
@@ -29,8 +29,29 @@ const CAMPOS_DAS_EQUIPES = [
   "obs_hub",
 ];
 
+/** RN-13: as tabelas do cadastro que a gestão lê, e as colunas que ela inclui e altera em cada uma. */
+const CADASTRO_DA_GESTAO = {
+  "crp.regioes": { insere: [], altera: [] },
+  "crp.filiais": { insere: [], altera: [] },
+  "crp.equipe": { insere: ["equipe", "nome", "regiao"], altera: ["ativo"] },
+  "crp.parceiros_carteira": {
+    insere: [
+      "analista_central_id",
+      "analista_hub_id",
+      "cidade_hub",
+      "nome",
+      "nome_normalizado",
+      "regiao",
+    ],
+    altera: ["analista_central_id", "analista_hub_id", "ativo"],
+  },
+  "crp.parceiros_fora": { insere: ["nome", "nome_normalizado"], altera: [] },
+} as const satisfies Record<string, { insere: string[]; altera: string[] }>;
+
 let conexao: ConexaoPGlite;
 let parceiroId: number;
+let hubId: number;
+let centralId: number;
 
 /**
  * Roda o SQL como `papel`, numa transação desfeita no fim: o `SET LOCAL ROLE` não vaza para o próximo teste e o
@@ -79,6 +100,7 @@ beforeAll(async () => {
   conexao = await criarBancoDeTeste();
   const { db } = conexao;
   await db.insert(regioes).values({ codigo: "R01", nome: "Vale do Aruã" });
+  await db.insert(filiais).values({ codigo: "F001", regiao: "R01", cidade: "Vila Aruã" });
   const [hub, central] = await db
     .insert(membrosEquipe)
     .values([
@@ -86,6 +108,8 @@ beforeAll(async () => {
       { nome: "Analista Central 01", equipe: "central" },
     ])
     .returning({ id: membrosEquipe.id });
+  hubId = hub!.id;
+  centralId = central!.id;
   const [parceiro] = await db
     .insert(parceirosCarteira)
     .values({
@@ -312,6 +336,243 @@ describe("RN-12: catálogo de estágios", () => {
   });
 });
 
+describe("RN-13: cadastro pela gestão da CRP (orv_cadastro)", () => {
+  type Resultado = { linhas: Record<string, unknown>[] } | { erro: string };
+
+  /**
+   * Roda os comandos como a ação da gestão roda: `SET LOCAL ROLE`, quem fez em `orv.usuario` e, no fim, a trilha
+   * lida pelo dono do banco. Tudo numa transação desfeita. Devolve o resultado do último comando (ou o primeiro erro)
+   * e a trilha que ficou.
+   */
+  async function comoGestao(
+    comandos: string[],
+    { usuario = "gestao:teste", papel = "orv_cadastro" } = {},
+  ): Promise<{ resultado: Resultado; trilha: Record<string, unknown>[] }> {
+    let resultado: Resultado = { linhas: [] };
+    let trilha: Record<string, unknown>[] = [];
+    await conexao.client
+      .transaction(async (tx) => {
+        await tx.query(`set local role ${papel}`);
+        if (usuario) await tx.query("select set_config('orv.usuario', $1, true)", [usuario]);
+        try {
+          for (const comando of comandos) {
+            resultado = { linhas: (await tx.query<Record<string, unknown>>(comando)).rows };
+          }
+        } catch (e) {
+          resultado = { erro: (e as Error).message };
+        }
+        await tx.query("reset role");
+        trilha = (
+          await tx.query<Record<string, unknown>>(
+            `select usuario, tabela::text, operacao::text, antes, depois
+             from audit.alteracoes_cadastro order by id`,
+          )
+        ).rows;
+        await tx.rollback();
+      })
+      .catch(() => undefined);
+    return { resultado, trilha };
+  }
+
+  async function colunas(tabela: string): Promise<string[]> {
+    const [schema, nome] = tabela.split(".");
+    const { rows } = await conexao.client.query<{ coluna: string }>(
+      `select column_name as coluna from information_schema.columns
+       where table_schema = $1 and table_name = $2 order by 1`,
+      [schema, nome],
+    );
+    return rows.map((r) => r.coluna);
+  }
+
+  it("RN-13: lê o cadastro e as regiões, e nada mais de crp, audit, raw e staging", async () => {
+    for (const tabela of await tabelas("crp", "audit", "raw", "staging")) {
+      const le = tabela in CADASTRO_DA_GESTAO;
+      expect(await pode("orv_cadastro", tabela, "SELECT"), tabela).toBe(le);
+    }
+    const r = await comoGestao(["select count(*)::int as n from crp.protocolos"]);
+    expect(r.resultado).toEqual({ erro: expect.stringMatching(/permission denied/) });
+  });
+
+  it("RN-13: inclui e altera só as colunas de um cadastro vivo, e não apaga nada", async () => {
+    for (const [tabela, { insere, altera }] of Object.entries(CADASTRO_DA_GESTAO)) {
+      for (const coluna of await colunas(tabela)) {
+        for (const [privilegio, lista] of [
+          ["INSERT", insere],
+          ["UPDATE", altera],
+        ] as const) {
+          const { rows } = await conexao.client.query<{ pode: boolean }>(
+            "select has_column_privilege('orv_cadastro', $1, $2, $3) as pode",
+            [tabela, coluna, privilegio],
+          );
+          expect(rows[0]!.pode, `${privilegio} ${tabela}.${coluna}`).toBe(
+            (lista as readonly string[]).includes(coluna),
+          );
+        }
+      }
+    }
+    for (const tabela of await tabelas("crp", "audit", "raw", "staging", "erp")) {
+      const naTrilha = tabela === "audit.alteracoes_cadastro";
+      const insere =
+        naTrilha ||
+        (tabela in CADASTRO_DA_GESTAO &&
+          CADASTRO_DA_GESTAO[tabela as keyof typeof CADASTRO_DA_GESTAO].insere.length > 0);
+      const { rows } = await conexao.client.query<{ pode: boolean }>(
+        "select has_any_column_privilege('orv_cadastro', $1, 'INSERT') as pode",
+        [tabela],
+      );
+      expect(rows[0]!.pode, `INSERT ${tabela}`).toBe(insere);
+      for (const privilegio of ["DELETE", "TRUNCATE"]) {
+        expect(await pode("orv_cadastro", tabela, privilegio), `${privilegio} ${tabela}`).toBe(
+          false,
+        );
+      }
+    }
+    expect(await tabelas("crp")).not.toContain("crp.parceiro_aliases");
+  });
+
+  it("RN-13: não alcança o protocolo, nem os campos das equipes (RN-09)", async () => {
+    const r = await comoGestao([
+      "update crp.protocolos set analista_central = 'Outro' where protocolo = 'RP-2026-0000001'",
+    ]);
+    expect(r.resultado).toEqual({ erro: expect.stringMatching(/permission denied/) });
+  });
+
+  it("RN-13: a inclusão de analista e de parceiro de fora vai para a trilha, com quem fez", async () => {
+    const r = await comoGestao([
+      "insert into crp.equipe (nome, equipe) values ('Analista Central 02', 'central')",
+      "insert into crp.parceiros_fora (nome, nome_normalizado) values ('TRANSLUS CARGAS', 'TRANSLUS CARGAS')",
+    ]);
+    expect(r.resultado).toEqual({ linhas: [] });
+    expect(r.trilha).toEqual([
+      {
+        usuario: "gestao:teste",
+        tabela: "equipe",
+        operacao: "inclusao",
+        antes: null,
+        depois: expect.objectContaining({ nome: "Analista Central 02", ativo: true }),
+      },
+      {
+        usuario: "gestao:teste",
+        tabela: "parceiros_fora",
+        operacao: "inclusao",
+        antes: null,
+        depois: expect.objectContaining({ nome_normalizado: "TRANSLUS CARGAS" }),
+      },
+    ]);
+  });
+
+  it("RN-13: troca o analista do parceiro e tira o parceiro da carteira, com antes e depois", async () => {
+    const r = await comoGestao([
+      "insert into crp.equipe (nome, equipe) values ('Analista Central 02', 'central')",
+      `update crp.parceiros_carteira set analista_central_id =
+         (select id from crp.equipe where nome = 'Analista Central 02') where id = ${parceiroId}`,
+      `update crp.parceiros_carteira set ativo = false where id = ${parceiroId}`,
+    ]);
+    expect(r.resultado).toEqual({ linhas: [] });
+    const doParceiro = r.trilha.filter((t) => t["tabela"] === "parceiros_carteira");
+    expect(doParceiro).toEqual([
+      expect.objectContaining({
+        operacao: "alteracao",
+        antes: expect.objectContaining({ analista_central_id: centralId, ativo: true }),
+        depois: expect.objectContaining({ analista_central_id: expect.any(Number), ativo: true }),
+      }),
+      expect.objectContaining({
+        operacao: "alteracao",
+        antes: expect.objectContaining({ ativo: true }),
+        depois: expect.objectContaining({ ativo: false }),
+      }),
+    ]);
+    expect(doParceiro[0]!["depois"]).not.toMatchObject({ analista_central_id: centralId });
+  });
+
+  it("RN-13: sem dizer quem fez, a alteração do cadastro é recusada", async () => {
+    const r = await comoGestao(
+      [`update crp.parceiros_carteira set ativo = false where id = ${parceiroId}`],
+      { usuario: "" },
+    );
+    expect(r.resultado).toEqual({ erro: expect.stringMatching(/RN-13: .*quem a fez/) });
+  });
+
+  it("RN-13: o analista que responde por um parceiro ativo não fica inativo", async () => {
+    const inativar = `update crp.equipe set ativo = false where id = ${centralId}`;
+    expect((await comoGestao([inativar])).resultado).toEqual({
+      erro: expect.stringMatching(/RN-13: Analista Central 01 ainda responde por 1 parceiro/),
+    });
+    const depoisDaSaida = await comoGestao([
+      `update crp.parceiros_carteira set ativo = false where id = ${parceiroId}`,
+      inativar,
+    ]);
+    expect(depoisDaSaida.resultado).toEqual({ linhas: [] });
+  });
+
+  it.each([
+    ["o hub de outra região", "hub_r02", "central"],
+    ["um analista da Central no lugar do hub", "central", "central"],
+    ["um analista do hub no lugar da Central", "hub", "hub"],
+    ["um analista inativo", "hub", "central_inativo"],
+  ])("RN-13: o parceiro ativo não fica com %s, para nenhum papel", async (_caso, hub, central) => {
+    const ids: Record<string, string> = {
+      hub: String(hubId),
+      central: String(centralId),
+      hub_r02: "(select id from crp.equipe where nome = 'Analista Hub 02')",
+      central_inativo: "(select id from crp.equipe where nome = 'Analista Central 09')",
+    };
+    const preparo = [
+      "insert into crp.regioes (codigo, nome) values ('R02', 'Serra do Aruã')",
+      "insert into crp.equipe (nome, equipe, regiao) values ('Analista Hub 02', 'hub', 'R02')",
+      "insert into crp.equipe (nome, equipe, ativo) values ('Analista Central 09', 'central', false)",
+    ];
+    const incluir = `insert into crp.parceiros_carteira
+        (nome, nome_normalizado, regiao, cidade_hub, analista_hub_id, analista_central_id)
+        values ('NOVO PARCEIRO', 'NOVO PARCEIRO', 'R01', 'Vila Aruã', ${ids[hub]}, ${ids[central]})`;
+    const trocar = `update crp.parceiros_carteira
+        set analista_hub_id = ${ids[hub]}, analista_central_id = ${ids[central]} where id = ${parceiroId}`;
+    for (const comando of [incluir, trocar]) {
+      const r = await comoGestao([...preparo, comando], { papel: "orv_engine" });
+      expect(r.resultado, comando).toEqual({ erro: expect.stringMatching(/RN-13: o analista/) });
+    }
+  });
+
+  it("RN-13: a cidade do hub do parceiro é a de uma filial da região", async () => {
+    const r = await comoGestao([
+      `insert into crp.parceiros_carteira
+        (nome, nome_normalizado, regiao, cidade_hub, analista_hub_id, analista_central_id)
+        values ('NOVO PARCEIRO', 'NOVO PARCEIRO', 'R01', 'Lugar Nenhum', ${hubId}, ${centralId})`,
+    ]);
+    expect(r.resultado).toEqual({ erro: expect.stringMatching(/RN-13: a cidade do hub/) });
+  });
+
+  it("RN-13: inclui parceiro na carteira com o cadastro certo, e o dono do banco não entra na trilha", async () => {
+    const incluir = `insert into crp.parceiros_carteira
+        (nome, nome_normalizado, regiao, cidade_hub, analista_hub_id, analista_central_id)
+        values ('NOVO PARCEIRO', 'NOVO PARCEIRO', 'R01', 'Vila Aruã', ${hubId}, ${centralId})`;
+    const gestao = await comoGestao([incluir]);
+    expect(gestao.resultado).toEqual({ linhas: [] });
+    expect(gestao.trilha).toEqual([expect.objectContaining({ operacao: "inclusao" })]);
+    const motor = await comoGestao([incluir], { papel: "orv_engine", usuario: "" });
+    expect(motor).toEqual({ resultado: { linhas: [] }, trilha: [] });
+  });
+
+  it("RN-13: o login da aplicação só alcança o cadastro com SET ROLE (membro sem herdar)", async () => {
+    await conexao.client.exec(`
+      do $$ begin
+        if not exists (select 1 from pg_roles where rolname = 'login_da_gestao') then
+          create role login_da_gestao;
+        end if;
+      end $$;
+      grant orv_web to login_da_gestao;
+      grant orv_cadastro to login_da_gestao with inherit false, set true;`);
+    const inativar = `update crp.parceiros_carteira set ativo = false where id = ${parceiroId}`;
+    const semSetRole = await comoGestao([inativar], { papel: "login_da_gestao" });
+    expect(semSetRole.resultado).toEqual({ erro: expect.stringMatching(/permission denied/) });
+    const comSetRole = await comoGestao(["set local role orv_cadastro", inativar], {
+      papel: "login_da_gestao",
+    });
+    expect(comSetRole.resultado).toEqual({ linhas: [] });
+    expect(comSetRole.trilha).toEqual([expect.objectContaining({ usuario: "gestao:teste" })]);
+  });
+});
+
 describe("controle otimista", () => {
   it("toda alteração sobe a versão e carimba atualizado_em", async () => {
     const { rows } = await conexao.client.query<{ versao: string; mudou: boolean }>(
@@ -391,7 +652,7 @@ describe("orv_engine", () => {
 });
 
 describe("raw e staging", () => {
-  it.each(["orv_web", "orv_readonly", "orv_synth"] as const)(
+  it.each(["orv_web", "orv_readonly", "orv_synth", "orv_cadastro"] as const)(
     "%s não alcança o extrato carregado: só o motor mexe em raw e staging",
     async (papel) => {
       for (const tabela of await tabelas("raw", "staging")) {
@@ -440,7 +701,7 @@ describe("erp", () => {
     }
   });
 
-  it.each(["orv_engine", "orv_web", "orv_readonly"] as const)(
+  it.each(["orv_engine", "orv_web", "orv_readonly", "orv_cadastro"] as const)(
     "%s não alcança o erp: o motor só conhece o extrato em CSV",
     async (papel) => {
       expect(await tabelas("erp")).not.toHaveLength(0);
@@ -481,9 +742,9 @@ describe("analytics", () => {
     },
   );
 
-  it("orv_synth não alcança analytics", async () => {
+  it.each(["orv_synth", "orv_cadastro"] as const)("%s não alcança analytics", async (papel) => {
     for (const { nome } of await objetosDoAnalytics()) {
-      expect(await pode("orv_synth", nome, "SELECT"), nome).toBe(false);
+      expect(await pode(papel, nome, "SELECT"), nome).toBe(false);
     }
   });
 

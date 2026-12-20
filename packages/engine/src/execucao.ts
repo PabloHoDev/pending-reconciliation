@@ -442,9 +442,11 @@ async function executar(
     );
   }
 
+  // RN-13: o parceiro que saiu da carteira (`ativo` falso) não gera protocolo novo; os dele seguem sendo atualizados.
   const carteira = await tx
     .select({ nome: schema.parceirosCarteira.nomeNormalizado })
-    .from(schema.parceirosCarteira);
+    .from(schema.parceirosCarteira)
+    .where(eq(schema.parceirosCarteira.ativo, true));
   if (carteira.length === 0) {
     return recusar("A CRP não tem carteira: rode `npm run implantar` antes do motor");
   }
@@ -689,7 +691,8 @@ async function lerCadastro(tx: Transacao): Promise<Map<string, CadastroDoParceir
       h.nome as analista_hub, c.nome as analista_central, c.ativo as central_ativo
     from crp.parceiros_carteira p
     join crp.equipe h on h.id = p.analista_hub_id
-    join crp.equipe c on c.id = p.analista_central_id`);
+    join crp.equipe c on c.id = p.analista_central_id
+    where p.ativo`);
   return new Map(
     rows.map((r) => [
       r.nome,

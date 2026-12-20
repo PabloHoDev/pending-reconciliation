@@ -583,3 +583,47 @@ describe("janela por execução: o detalhe de cada dia não cresce com as simula
     TIMEOUT_MS,
   );
 });
+
+describe("RN-13: parceiro que saiu da carteira", () => {
+  const DIA = "2026-01-19";
+
+  afterAll(async () => {
+    await conexao.client.query("update crp.parceiros_carteira set ativo = true where nome = $1", [
+      parceiro,
+    ]);
+  });
+
+  it(
+    "não gera protocolo novo, e os protocolos dele que já estão na CRP seguem sendo atualizados",
+    async () => {
+      // Os 3 primeiros nasceram na gravação de 16/01; o quarto é novo, e o primeiro foi recusado no ERP.
+      const linhas = extrato(br(DIA), 4).split("\r\n");
+      linhas[1] = linhas[1]!.replace(";ABERTO;", ";RECUSADO;");
+      expect(await contar("crp.protocolos where protocolo = 'RP-2026-9000000'")).toBe(1);
+      await conexao.client.query(
+        "update crp.parceiros_carteira set ativo = false where nome = $1",
+        [parceiro],
+      );
+
+      const r = await gravar(conexao.db, {
+        dia: DIA,
+        arquivo: "EXR_20260119.csv",
+        texto: linhas.join("\r\n"),
+        minimoDeLinhas: 1,
+      });
+
+      expect(r.situacao, r.mensagem ?? "").toBe("gravada");
+      const funil = await consultar<{ protocolo: string; resultado: string }>(
+        "select protocolo, resultado::text from audit.funil_linhas where execucao_id = $1 order by linha",
+        [r.execucaoId],
+      );
+      expect(funil.map((f) => f.resultado)).toEqual(Array(4).fill("parceiro_fora_da_carteira"));
+      expect(await contar("crp.protocolos where protocolo = 'RP-2026-9000003'")).toBe(0);
+      const [recusado] = await consultar<{ status: string }>(
+        "select status::text from crp.protocolos where protocolo = 'RP-2026-9000000'",
+      );
+      expect(recusado?.status).toBe("RECUSADO");
+    },
+    TIMEOUT_MS,
+  );
+});
