@@ -30,6 +30,21 @@ type Transacao = Parameters<Parameters<Banco["transaction"]>[0]>[0];
 /** O papel com que o motor grava: escreve em raw, staging, crp e audit, e só apaga a janela de 7 dias. */
 export const PAPEL_DO_MOTOR = "orv_engine";
 
+/**
+ * Chave da trava consultiva da gravação (ADR-0008): todo processo que grava um dia na CRP a pega antes de ler o último
+ * dia gravado. É fixa e só do motor; outro uso de `pg_advisory_*` no banco escolhe outra chave.
+ */
+export const CHAVE_DA_TRAVA_DE_GRAVACAO = 20_260_103;
+
+/**
+ * Seção 4 e ADR-0008: uma gravação por vez. Espera a que estiver em andamento terminar; a trava se solta sozinha no
+ * `COMMIT` ou no `ROLLBACK`. Sem ela, duas gravações de dias diferentes que começam juntas passam as duas pela
+ * leitura do último dia gravado (READ COMMITTED), e o dia anterior pode terminar por último e desfazer o seguinte.
+ */
+export async function travarGravacao(tx: Transacao): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(${CHAVE_DA_TRAVA_DE_GRAVACAO})`);
+}
+
 /** Seção 4: menos linhas que isso indica um extrato filtrado. */
 export const MINIMO_DE_LINHAS = 20_000;
 
@@ -309,6 +324,7 @@ async function executar(
 
   // Seção 4: uma gravação por dia de negócio, e nunca um dia anterior ao último gravado (desfaria as atualizações).
   if (modo === "gravacao") {
+    await travarGravacao(tx);
     const gravadas = await tx.execute<{ dia: string }>(sql`
       select dia_negocio::text as dia from audit.execucoes
       where modo = 'gravacao' and situacao in ('gravada', 'gravada_com_pendencia_painel')
