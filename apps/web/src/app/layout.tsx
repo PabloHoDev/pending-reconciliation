@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { VERSAO_REGRAS } from "@orvalia/engine";
+import { IndicadorDePersona } from "@/components/indicador-de-persona";
 import { Navegacao } from "@/components/navegacao";
 import { AlternarTema, ProvedorDeTema } from "@/components/tema";
 import "./globals.css";
@@ -32,7 +33,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <div className="flex-1">
                 <Navegacao />
               </div>
-              <AlternarTema />
+              <div className="flex items-center gap-2">
+                <IndicadorDePersona />
+                <AlternarTema />
+              </div>
             </div>
           </header>
           <main id="conteudo" className="mx-auto max-w-7xl px-4 py-8">
