@@ -1,5 +1,7 @@
 import {
   AREAS_RELACIONAMENTO,
+  ESTAGIO_DEVOLVIDO,
+  ESTAGIOS_DO_ARQUIVO,
   type Area,
   type Base,
   type Destino,
@@ -19,15 +21,8 @@ import { derivarFase } from "./fase.ts";
  * devolvido vai para o arquivo do ano (RN-06).
  */
 
-/** RN-07: o valor de estágio que, nos dois campos, manda o protocolo para devoluções. */
-export const ESTAGIO_DEVOLVIDO = "DEVOLVIDO";
-
-/** RN-06: os estágios que o motor grava ao mandar um protocolo para o arquivo. */
-export const ESTAGIOS_DO_ARQUIVO = {
-  estornoAoParceiro: "ESTORNO AO PARCEIRO",
-  dossieEnviado: "DOSSIÊ ENVIADO",
-  finalizado: "FINALIZADO",
-} as const;
+/** RN-07 e RN-06: o catálogo de estágios é do domínio (RN-12, `@orvalia/db`); o motor só lê e grava estes. */
+export { ESTAGIO_DEVOLVIDO, ESTAGIOS_DO_ARQUIVO };
 
 /** O que o motor lê e escreve de um protocolo. Os outros campos das equipes ele não toca. */
 export interface EstadoDoProtocolo {
