@@ -123,6 +123,11 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   (`npm run avaliar:anomalias`, [ADR-0007](docs/adr/0007-anomalias-de-volume.md)). O motor grava o resultado em
   `audit.execucoes` e a `analytics.mv_volume_execucoes` o abre para o gráfico de controle
   ([anomalias.ts](packages/engine/src/anomalias.ts)).
+- **Previsão de backlog com o erro medido, e um baseline que não perdeu.** Cada gravação guarda o backlog por região
+  e prevê os próximos 10 dias úteis com o erro que o modelo teve em cada horizonte na própria série. Em 20 sementes,
+  41 modelos (ingênuo, sazonal, suavização simples e uma grade do Holt amortecido) foram medidos por backtest com
+  origem móvel, e nenhum bateu o ingênuo (`npm run avaliar:previsao`,
+  [ADR-0010](docs/adr/0010-previsao-de-backlog.md), [previsao.ts](packages/engine/src/previsao.ts)).
 - **Equipes simuladas, com o gabarito da RN-07.** O gerador também faz o papel das equipes: edita o acompanhamento
   como a aplicação (`orv_web`, só os campos delas) e marca `DEVOLVIDO` em ~1 % dos protocolos nos dois estágios e em
   ~1 % num só. O teste confere que a gravação seguinte manda para devoluções exatamente os do gabarito
@@ -162,7 +167,7 @@ flowchart LR
 | 2     | Qualidade de dados e funil de regras                   | ✅ pronta    |
 | 3     | Resolução de entidades avaliada (`v0.2.0`)             | ✅ pronta    |
 | 4     | Estados, destinos, SCD2, auditoria e travas (`v0.3.0`) | ✅ pronta    |
-| 5     | Camada analítica, anomalias e previsão (`v0.4.0`)      | 🚧 em curso  |
+| 5     | Camada analítica, anomalias e previsão (`v0.4.0`)      | ✅ pronta    |
 | 6     | Interface web com personas (`v0.5.0`)                  | ⏳ planejada |
 | 7     | Deploy, cron diário e restauração do demo (`v0.9.0`)   | ⏳ planejada |
 | 8     | README final, resultados e release (`v1.0.0`)          | ⏳ planejada |
@@ -190,10 +195,18 @@ antes do `COMMIT`. Cada dia é gravado uma vez só e em ordem. `npm run equipes`
 `DEVOLVIDO` da RN-07, para exercitar as devoluções. A Etapa 4 fecha a release
 [`v0.3.0`](https://github.com/PabloHoDev/pending-reconciliation/releases/tag/v0.3.0).
 
-A Etapa 5 está em curso. Cada gravação atualiza, depois do `COMMIT`, a camada que o painel vai ler: a
-`analytics.consolidada` e as views de idade do acompanhamento, de entradas e conclusões por semana e de tempo em cada
-fase. O motor também avalia o volume de cada execução contra as gravações anteriores e marca o que está fora do
-normal (a trava que exige confirmação para gravar um dia anômalo vem no #109). Falta a previsão de backlog.
+A Etapa 5 também está pronta. Cada gravação atualiza, depois do `COMMIT`, a camada que o painel vai ler: a
+`analytics.consolidada` e as views de idade do acompanhamento, de entradas e conclusões por semana, de tempo em cada
+fase, de volume e de backlog. O motor avalia o volume de cada execução contra as gravações anteriores e marca o que
+está fora do normal (a trava que exige confirmação para gravar um dia anômalo vem no #109), e prevê o backlog dos
+próximos dias úteis com o erro medido.
+
+**Interpretação.** O volume diário da Orvalia tem forma (segunda-feira e fim de mês recebem mais), mas o backlog
+não: as conclusões acompanham as entradas, e o saldo de um dia para o outro não tem tendência que dure. Por isso a
+melhor previsão medida é a mais simples, "amanhã como hoje", e o que ela informa é a faixa: em 10 dias úteis, o
+backlog total costuma estar a ~2 % do atual, e o de uma região a ~7 %. Um dia fora dessa faixa é sinal para olhar o
+gráfico de controle: ou entrou um pico de novos, que a detecção de anomalias marca, ou as conclusões pararam. Os
+números vêm do gerador; com dados reais, a mesma avaliação diria se algum modelo passa a bater o baseline.
 
 ## Stack
 
@@ -219,6 +232,7 @@ normal (a trava que exige confirmação para gravar um dia anômalo vem no #109)
 | [0007](docs/adr/0007-anomalias-de-volume.md)              | Anomalias de volume por z-score robusto calculadas pelo motor: 98 % dos picos com ~1 % de alarmes falsos |
 | [0008](docs/adr/0008-uma-gravacao-por-vez.md)             | Uma gravação por vez, por trava consultiva na transação, para os dias nunca saírem de ordem              |
 | [0009](docs/adr/0009-gravacao-tolerante-a-edicoes.md)     | Edição das equipes no meio da gravação: a tentativa é refeita num savepoint, sobre a CRP relida          |
+| [0010](docs/adr/0010-previsao-de-backlog.md)              | Previsão de backlog: o ingênuo, com o erro medido; nenhum dos 41 modelos comparados o bateu              |
 
 ## Estrutura
 
@@ -247,6 +261,7 @@ npm run equipes -- --date 2026-01-05  # as equipes editam o acompanhamento (DEVO
 npm run seed -- --start 2026-01-05 --days 60 --seed 42  # num banco vazio: tudo acima, 60 dias gravados (~12 min)
 npm run avaliar:matching -- --sementes 200  # precisão × revocação do aviso de nome parecido (RN-11)
 npm run avaliar:anomalias -- --sementes 20 --dias 120  # detecção de anomalias de volume contra os picos do gerador
+npm run avaliar:previsao -- --sementes 20 --dias 120   # erro de cada modelo de previsão de backlog, por horizonte
 npm run medir:execucao -- --repeticoes 7    # tempo de cada etapa da gravação de um dia (ADR-0006)
 npm run dev         # aplicação web em http://localhost:3000
 npm run build       # build de produção da aplicação, igual ao CI

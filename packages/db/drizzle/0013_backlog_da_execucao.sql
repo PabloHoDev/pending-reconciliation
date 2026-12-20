@@ -1,0 +1,1 @@
+ALTER TABLE "audit"."execucoes" ADD COLUMN "backlog" jsonb;

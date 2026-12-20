@@ -13,6 +13,7 @@ import {
 } from "@orvalia/synth";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { METRICAS_DE_VOLUME } from "./anomalias.ts";
+import { proximosDiasUteis, TOTAL } from "./previsao.ts";
 import {
   atualizarPainel,
   CODIGOS_DE_SAIDA,
@@ -94,7 +95,7 @@ describe(`gravar ${DIAS} dias seguidos (semente 42)`, () => {
   it("o banco depois dos dias gravados não muda sem querer (equivalência das otimizações, #61)", () => {
     // Mudou o resultado de propósito (regra, gerador ou esquema)? Confira e atualize este hash no mesmo commit.
     expect(hashDepoisDaGravacao).toBe(
-      "2131217d749469e6bd8af01640462284374dc6d3fabdf86396fa82c6a6125dfe",
+      "f13c95842416fa45bf2b3e3bfdc989395ace6a00f3a4f90c3d3090932e33bca6",
     );
   });
 
@@ -546,6 +547,84 @@ describe("seção 4: anomalia de volume (ADR-0007)", () => {
       expect(r.anomalia?.historico).toBe(gravadas);
       expect(r.anomalia?.metricas.novos.anomalo).toBe(true);
       expect(r.anomalia?.anomala).toBe(true);
+    },
+    TIMEOUT_MS,
+  );
+});
+
+describe("previsão de backlog (#122, ADR-0010)", () => {
+  const somar = (abertos: Readonly<Record<string, number>>) =>
+    Object.values(abertos).reduce((s, n) => s + n, 0);
+
+  it("cada gravação guarda o acompanhamento por região; com menos de 10 gravações, ainda sem previsão", async () => {
+    for (const e of execucoes) {
+      expect(e.backlog?.pontos).toEqual([]);
+      expect(somar(e.backlog!.abertos)).toBeGreaterThan(0);
+    }
+    // A foto da última gravação é a CRP de agora (nada gravou depois dela).
+    const [ultima] = await consultar<{ abertos: Record<string, number> }>(
+      `select backlog -> 'abertos' as abertos from audit.execucoes
+       where backlog is not null order by dia_negocio desc limit 1`,
+    );
+    const crp = await consultar<{ regiao: string; n: number }>(
+      `select r.codigo as regiao, count(p.protocolo)::int as n from crp.regioes r
+       left join crp.protocolos p on p.regiao = r.codigo and p.destino = 'acompanhamento' group by 1`,
+    );
+    expect(ultima?.abertos).toEqual(Object.fromEntries(crp.map((c) => [c.regiao, c.n])));
+
+    // O painel abre a foto de cada gravação, uma linha por região.
+    const mv = await consultar<{ regiao: string; abertos: number }>(
+      "select regiao, abertos from analytics.mv_backlog_diario where dia_negocio = $1",
+      [dias[0]!.dia],
+    );
+    expect(Object.fromEntries(mv.map((l) => [l.regiao, l.abertos]))).toEqual(
+      execucoes[0]!.backlog!.abertos,
+    );
+    expect(await contar("analytics.mv_previsao_backlog")).toBe(0);
+  });
+
+  it(
+    "com 10 gravações anteriores, a gravação prevê os próximos dias úteis de cada região e do total",
+    async () => {
+      // Dez gravações de novembro de 2025, com um backlog 5 % menor: a série chega a 15 pontos com as reais.
+      const base = execucoes[0]!.backlog!.abertos;
+      const novembro = proximosDiasUteis("2025-11-02", 10).map((diaNegocio) => ({
+        diaNegocio,
+        modo: "gravacao" as const,
+        situacao: "gravada" as const,
+        versaoMotor: "0.0.0",
+        versaoRegras: "0.0.0",
+        backlog: {
+          modelo: "ingênuo",
+          pontos: [],
+          abertos: Object.fromEntries(
+            Object.entries(base).map(([r, n]) => [r, Math.round(n * 0.95)]),
+          ),
+        },
+      }));
+      await conexao.db.insert(schema.execucoes).values(novembro);
+      let dia = sim.avancar();
+      while (dia.gabarito.trava !== null) dia = sim.avancar();
+      const r = await gravar(conexao.db, { dia: dia.dia, arquivo: dia.arquivo, texto: dia.csv });
+      expect(r.situacao).toBe("gravada");
+
+      const { abertos, pontos } = r.backlog!;
+      expect(pontos).toHaveLength((Object.keys(abertos).length + 1) * 10);
+      const total = pontos.filter((p) => p.regiao === TOTAL);
+      expect(total.map((p) => p.dia)).toEqual(proximosDiasUteis(dia.dia, 10));
+      // O ingênuo repete o backlog de hoje; o erro do 1º dia já tem amostra, o do 10º ainda não.
+      expect(total.every((p) => p.previsto === somar(abertos))).toBe(true);
+      expect(total[0]!.erroMedio).not.toBeNull();
+      expect(total[9]!.erroMedio).toBeNull();
+
+      await atualizarPainel(conexao.db);
+      const mv = await consultar<{ dia: string; previsto: string; horizonte: number }>(
+        `select dia_referencia::text as dia, previsto::text, horizonte from analytics.mv_previsao_backlog
+         where regiao = 'TOTAL' order by horizonte`,
+      );
+      expect(mv).toHaveLength(10);
+      expect(mv[0]).toEqual({ dia: dia.dia, previsto: `${somar(abertos)}.0`, horizonte: 1 });
+      expect(await contar("analytics.mv_previsao_backlog")).toBe(pontos.length);
     },
     TIMEOUT_MS,
   );

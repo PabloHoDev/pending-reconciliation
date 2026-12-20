@@ -92,6 +92,20 @@
       "when": 1797781771361,
       "tag": "0012_tentativas_da_execucao",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797789954679,
+      "tag": "0013_backlog_da_execucao",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797789961700,
+      "tag": "0014_analytics_backlog",
+      "breakpoints": true
     }
   ]
 }
