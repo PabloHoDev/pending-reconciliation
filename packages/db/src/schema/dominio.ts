@@ -130,3 +130,57 @@ export type CampoObrigatorio = (typeof CAMPOS_OBRIGATORIOS)[number];
  */
 export const ORIGENS_DE_QUEBRA = ["extrato", "crp"] as const;
 export type OrigemDeQuebra = (typeof ORIGENS_DE_QUEBRA)[number];
+
+/** RN-07: o estágio que, no hub e na Central, manda um protocolo do acompanhamento para devoluções. */
+export const ESTAGIO_DEVOLVIDO = "DEVOLVIDO";
+
+/** RN-06: os estágios que o motor grava ao mandar um protocolo para o arquivo. */
+export const ESTAGIOS_DO_ARQUIVO = {
+  estornoAoParceiro: "ESTORNO AO PARCEIRO",
+  dossieEnviado: "DOSSIÊ ENVIADO",
+  finalizado: "FINALIZADO",
+} as const;
+
+/**
+ * RN-12: o catálogo de estágios que cada equipe registra no acompanhamento, na ordem da tela. O `DEVOLVIDO` é o único
+ * que o motor lê (RN-07). Os outros dizem em que pé está a pendência, e o motor não os interpreta.
+ */
+export const ESTAGIOS_DAS_EQUIPES = {
+  hub: [
+    "EM ANÁLISE",
+    "CONTATO COM PARCEIRO",
+    "AGUARDANDO DOCUMENTO",
+    "AGUARDANDO RETORNO",
+    "REENTREGA AGENDADA",
+    ESTAGIO_DEVOLVIDO,
+  ],
+  central: [
+    "EM ANÁLISE",
+    "AGUARDANDO DOCUMENTO",
+    "AGUARDANDO RETORNO",
+    "COBRANÇA AO HUB",
+    "AJUSTE NO ERP",
+    ESTAGIO_DEVOLVIDO,
+  ],
+} as const satisfies Record<Equipe, readonly string[]>;
+
+/** RN-12: os estágios que só o motor escreve, por equipe: os do arquivo (RN-06). */
+export const ESTAGIOS_DO_MOTOR = {
+  hub: [ESTAGIOS_DO_ARQUIVO.estornoAoParceiro, ESTAGIOS_DO_ARQUIVO.dossieEnviado],
+  central: [ESTAGIOS_DO_ARQUIVO.finalizado],
+} as const satisfies Record<Equipe, readonly string[]>;
+
+/** Todo valor que o campo de estágio de cada equipe aceita: o `CHECK` de `crp.protocolos`. */
+export const ESTAGIOS = {
+  hub: [...ESTAGIOS_DAS_EQUIPES.hub, ...ESTAGIOS_DO_MOTOR.hub],
+  central: [...ESTAGIOS_DAS_EQUIPES.central, ...ESTAGIOS_DO_MOTOR.central],
+} as const satisfies Record<Equipe, readonly string[]>;
+
+/**
+ * RN-12: os estágios que a equipe pode registrar num protocolo, pelo destino dele. Só no acompanhamento: no arquivo
+ * o estágio é o que o motor gravou (RN-06), e na devolução a pendência já saiu da CRP (RN-07). Lista vazia quer dizer
+ * que o estágio não se edita ali; o estágio vazio (`null`) a equipe sempre pode deixar no acompanhamento.
+ */
+export function estagiosQueAEquipeRegistra(equipe: Equipe, destino: Destino): readonly string[] {
+  return destino === "acompanhamento" ? ESTAGIOS_DAS_EQUIPES[equipe] : [];
+}

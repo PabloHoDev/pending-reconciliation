@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ConexaoPGlite } from "./client.ts";
+import { ESTAGIOS, ESTAGIOS_DAS_EQUIPES, ESTAGIOS_DO_MOTOR } from "./schema/dominio.ts";
 import { membrosEquipe, parceirosCarteira, protocolos, regioes } from "./schema/index.ts";
 import { criarBancoDeTeste, TIMEOUT_BANCO_MS } from "./testing.ts";
 
@@ -130,14 +131,17 @@ describe("orv_web", () => {
   it("RN-09: orv_web edita estagio_hub", async () => {
     const r = await comoPapel(
       "orv_web",
-      `update crp.protocolos set estagio_hub = 'Aguardando nota', obs_hub = 'Ligar segunda'
+      `update crp.protocolos set estagio_hub = 'AGUARDANDO DOCUMENTO', obs_hub = 'Ligar segunda'
        where protocolo = 'RP-2026-0000001' returning estagio_hub, versao`,
     );
-    expect(r).toEqual({ linhas: [{ estagio_hub: "Aguardando nota", versao: 2 }] });
+    expect(r).toEqual({ linhas: [{ estagio_hub: "AGUARDANDO DOCUMENTO", versao: 2 }] });
   });
 
   it("RN-09: orv_web edita todos os campos das equipes", async () => {
-    const atribuicoes = CAMPOS_DAS_EQUIPES.map((c) => `${c} = 'x'`).join(", ");
+    // RN-12: o estágio vem do catálogo; analista e observação são texto.
+    const atribuicoes = CAMPOS_DAS_EQUIPES.map(
+      (c) => `${c} = '${c.startsWith("estagio_") ? "EM ANÁLISE" : "x"}'`,
+    ).join(", ");
     const r = await comoPapel(
       "orv_web",
       `update crp.protocolos set ${atribuicoes} where protocolo = 'RP-2026-0000001' returning protocolo`,
@@ -167,7 +171,7 @@ describe("orv_web", () => {
   it("RN-09: orv_web não mistura campo da equipe com campo proibido", async () => {
     const r = await comoPapel(
       "orv_web",
-      `update crp.protocolos set estagio_hub = 'ok', status = 'ENCERRADO' where protocolo = 'RP-2026-0000001'`,
+      `update crp.protocolos set estagio_hub = 'EM ANÁLISE', status = 'ENCERRADO' where protocolo = 'RP-2026-0000001'`,
     );
     expect(r).toEqual({ erro: expect.stringMatching(/permission denied/) });
   });
@@ -201,6 +205,113 @@ describe("orv_web", () => {
   });
 });
 
+describe("RN-12: catálogo de estágios", () => {
+  const PROTOCOLO = "RP-2026-0000001";
+  const atualizar = (sql: string) =>
+    conexao.client.query(`update crp.protocolos set ${sql} where protocolo = '${PROTOCOLO}'`);
+  const erroDe = async (promessa: Promise<unknown>) =>
+    promessa.then(
+      () => "",
+      (e: Error) => e.message,
+    );
+
+  it("RN-12: o banco aceita todo estágio do catálogo de cada equipe, e o vazio", async () => {
+    for (const equipe of ["hub", "central"] as const) {
+      for (const estagio of [...ESTAGIOS[equipe], null]) {
+        const valor = estagio === null ? "null" : `'${estagio}'`;
+        expect(
+          await erroDe(atualizar(`estagio_${equipe} = ${valor}`)),
+          `${equipe}: ${estagio}`,
+        ).toBe("");
+      }
+    }
+  });
+
+  it.each([
+    ["hub", "Aguardando nota"],
+    ["hub", "devolvido"],
+    ["hub", "COBRANÇA AO HUB"],
+    ["central", "CONTATO COM PARCEIRO"],
+    ["central", "DOSSIÊ ENVIADO"],
+  ])(
+    "RN-12: o banco recusa estágio fora do catálogo da equipe, mesmo para o dono (%s: %s)",
+    async (equipe, estagio) => {
+      expect(await erroDe(atualizar(`estagio_${equipe} = '${estagio}'`))).toMatch(
+        new RegExp(`protocolos_estagio_${equipe}_do_catalogo`),
+      );
+    },
+  );
+
+  it("RN-12: o DEVOLVIDO da RN-07 está no catálogo das duas equipes", () => {
+    expect(ESTAGIOS_DAS_EQUIPES.hub).toContain("DEVOLVIDO");
+    expect(ESTAGIOS_DAS_EQUIPES.central).toContain("DEVOLVIDO");
+  });
+
+  it.each([
+    ...ESTAGIOS_DO_MOTOR.hub.map((e) => ["hub", e] as const),
+    ...ESTAGIOS_DO_MOTOR.central.map((e) => ["central", e] as const),
+  ])(
+    "RN-12: orv_web não grava estágio que só o motor escreve (%s: %s)",
+    async (equipe, estagio) => {
+      const r = await comoPapel(
+        "orv_web",
+        `update crp.protocolos set estagio_${equipe} = '${estagio}' where protocolo = '${PROTOCOLO}'`,
+      );
+      expect(r).toEqual({ erro: expect.stringMatching(/RN-12: o estágio do arquivo/) });
+      // O motor grava (RN-06).
+      expect(
+        await comoPapel(
+          "orv_engine",
+          `update crp.protocolos set estagio_${equipe} = '${estagio}' where protocolo = '${PROTOCOLO}' returning protocolo`,
+        ),
+      ).toEqual({ linhas: [{ protocolo: PROTOCOLO }] });
+    },
+  );
+
+  it("RN-12: vale também para o login da aplicação, que é membro do orv_web (Etapa 7)", async () => {
+    await conexao.client.exec(`
+      do $$ begin
+        if not exists (select 1 from pg_roles where rolname = 'login_da_aplicacao') then
+          create role login_da_aplicacao;
+        end if;
+      end $$;
+      grant orv_web to login_da_aplicacao;`);
+    let erro = "";
+    await conexao.client
+      .transaction(async (tx) => {
+        await tx.query("set local role login_da_aplicacao");
+        await tx
+          .query(
+            `update crp.protocolos set estagio_central = 'FINALIZADO' where protocolo = '${PROTOCOLO}'`,
+          )
+          .catch((e: Error) => (erro = e.message));
+        await tx.rollback();
+      })
+      .catch(() => undefined);
+    expect(erro).toMatch(/RN-12: o estágio do arquivo/);
+  });
+
+  it("RN-12: fora do acompanhamento, orv_web não muda o estágio, mas anota a observação", async () => {
+    await atualizar(
+      "destino = 'arquivo', data_conclusao = '2026-02-10', estagio_hub = 'DOSSIÊ ENVIADO', estagio_central = 'FINALIZADO'",
+    );
+    expect(
+      await comoPapel(
+        "orv_web",
+        `update crp.protocolos set estagio_hub = 'DEVOLVIDO' where protocolo = '${PROTOCOLO}'`,
+      ),
+    ).toEqual({
+      erro: expect.stringMatching(/RN-12: o estágio do protocolo .* só muda no acompanhamento/),
+    });
+    expect(
+      await comoPapel(
+        "orv_web",
+        `update crp.protocolos set obs_hub = 'Comprovante enviado' where protocolo = '${PROTOCOLO}' returning obs_hub`,
+      ),
+    ).toEqual({ linhas: [{ obs_hub: "Comprovante enviado" }] });
+  });
+});
+
 describe("controle otimista", () => {
   it("toda alteração sobe a versão e carimba atualizado_em", async () => {
     const { rows } = await conexao.client.query<{ versao: string; mudou: boolean }>(
@@ -216,7 +327,7 @@ describe("controle otimista", () => {
     );
     const r = await comoPapel(
       "orv_web",
-      `update crp.protocolos set estagio_hub = 'atrasado'
+      `update crp.protocolos set estagio_hub = 'AGUARDANDO RETORNO'
        where protocolo = 'RP-2026-0000001' and versao = 1 returning protocolo`,
     );
     expect(r).toEqual({ linhas: [] });

@@ -14,7 +14,11 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core";
 import { execucoes } from "./audit.ts";
-import { AREAS, BASES, DESTINOS, EQUIPES, FASES, STATUS } from "./dominio.ts";
+import { AREAS, BASES, DESTINOS, EQUIPES, ESTAGIOS, FASES, STATUS } from "./dominio.ts";
+
+/** `'A', 'B'`: a lista de um `IN` num `CHECK`, tirada das constantes do domínio (aspas simples dobradas). */
+const listaSql = (valores: readonly string[]) =>
+  sql.raw(valores.map((v) => `'${v.replaceAll("'", "''")}'`).join(", "));
 
 export const crp = pgSchema("crp");
 
@@ -147,6 +151,15 @@ export const protocolos = crp.table(
         or (${t.base} = '2024_2025' and extract(year from ${t.dataDeposito}) between 2024 and 2025)`,
     ),
     check("protocolos_valor_positivo", sql`${t.valor} > 0`),
+    // RN-12: o estágio de cada equipe vem do catálogo, mesmo com um bug na aplicação.
+    check(
+      "protocolos_estagio_hub_do_catalogo",
+      sql`${t.estagioHub} is null or ${t.estagioHub} in (${listaSql(ESTAGIOS.hub)})`,
+    ),
+    check(
+      "protocolos_estagio_central_do_catalogo",
+      sql`${t.estagioCentral} is null or ${t.estagioCentral} in (${listaSql(ESTAGIOS.central)})`,
+    ),
     check(
       "protocolos_conclusao_apos_inicio",
       sql`${t.dataConclusao} is null or ${t.dataConclusao} >= ${t.dataInicio}`,
