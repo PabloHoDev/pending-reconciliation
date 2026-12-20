@@ -14,6 +14,7 @@ import {
   extratoLinhas,
   extratos,
   extratoStaging,
+  filiais,
   funil,
   funilLinhas,
   membrosEquipe,
@@ -63,6 +64,7 @@ beforeAll(async () => {
   conexao = await criarBancoDeTeste();
   const { db } = conexao;
   await db.insert(regioes).values({ codigo: "R01", nome: "Vale do Aruã" });
+  await db.insert(filiais).values({ codigo: "F001", regiao: "R01", cidade: "Vila Aruã" });
   const [hub, central] = await db
     .insert(membrosEquipe)
     .values([
