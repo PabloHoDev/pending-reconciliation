@@ -190,3 +190,7 @@ export const ESTAGIOS = {
 export function estagiosQueAEquipeRegistra(equipe: Equipe, destino: Destino): readonly string[] {
   return destino === "acompanhamento" ? ESTAGIOS_DAS_EQUIPES[equipe] : [];
 }
+
+/** ADR-0004, item 1: as ações do demo público com limite de taxa por IP. */
+export const ACOES_LIMITADAS = ["simulacao", "edicao", "download"] as const;
+export type AcaoLimitada = (typeof ACOES_LIMITADAS)[number];

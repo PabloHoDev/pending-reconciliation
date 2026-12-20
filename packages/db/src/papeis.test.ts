@@ -211,7 +211,7 @@ describe("orv_web", () => {
     const { rows } = await conexao.client.query<{ tabela: string; coluna: string }>(
       `select table_schema || '.' || table_name as tabela, column_name as coluna
        from information_schema.column_privileges
-       where grantee = 'orv_web' and privilege_type = 'UPDATE' order by 2`,
+       where grantee = 'orv_web' and privilege_type = 'UPDATE' and table_schema <> 'demo' order by 2`,
     );
     expect(rows).toEqual(
       CAMPOS_DAS_EQUIPES.map((coluna) => ({ tabela: "crp.protocolos", coluna })),
@@ -688,6 +688,50 @@ describe("papéis sem acesso a crp e audit", () => {
       "update crp.protocolos set estagio_hub = 'x' where protocolo = 'RP-2026-0000001'",
     );
     expect(r).toEqual({ erro: expect.stringMatching(/permission denied/) });
+  });
+});
+
+describe("demo (ADR-0004, item 1)", () => {
+  /** O que cada papel pode em toda tabela do schema demo, inclusive nas que vierem depois. */
+  const NO_DEMO: Record<Papel, string[]> = {
+    // O UPDATE do orv_web é só na coluna contagem (abaixo), não na tabela.
+    orv_web: ["SELECT", "INSERT"],
+    orv_engine: ["SELECT", "DELETE"],
+    orv_synth: [],
+    orv_readonly: [],
+    orv_cadastro: [],
+  };
+
+  it("a aplicação conta, o motor limpa, e ninguém mais alcança o demo", async () => {
+    expect(await tabelas("demo")).toEqual(["demo.limites"]);
+    for (const tabela of await tabelas("demo")) {
+      for (const papel of PAPEIS) {
+        for (const privilegio of ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE"]) {
+          expect(await pode(papel, tabela, privilegio), `${papel} ${privilegio} ${tabela}`).toBe(
+            NO_DEMO[papel].includes(privilegio),
+          );
+        }
+      }
+    }
+  });
+
+  it("o UPDATE do orv_web no demo é só na contagem", async () => {
+    const { rows } = await conexao.client.query<{ tabela: string; coluna: string }>(
+      `select table_schema || '.' || table_name as tabela, column_name as coluna
+       from information_schema.column_privileges
+       where grantee = 'orv_web' and privilege_type = 'UPDATE' and table_schema = 'demo'`,
+    );
+    expect(rows).toEqual([{ tabela: "demo.limites", coluna: "contagem" }]);
+  });
+
+  it("orv_web soma a contagem com um upsert só; orv_web não apaga", async () => {
+    const chave = "c".repeat(64);
+    const upsert = `insert into demo.limites (acao, chave, janela_inicio) values ('edicao', '${chave}', '2026-01-05T12:00Z')
+      on conflict (acao, chave, janela_inicio) do update set contagem = demo.limites.contagem + 1 returning contagem`;
+    expect(await comoPapel("orv_web", upsert)).toEqual({ linhas: [{ contagem: 1 }] });
+    expect(await comoPapel("orv_web", "delete from demo.limites")).toEqual({
+      erro: expect.stringMatching(/permission denied/),
+    });
   });
 });
 
