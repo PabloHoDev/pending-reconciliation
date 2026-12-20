@@ -186,6 +186,10 @@ erDiagram
   depois recebe conflito, em vez de sobrescrever. Um gatilho (`protocolos_nova_versao`) sobe a `versao` e carimba
   `atualizado_em` em toda alteração; quem edita filtra por `versao = <a que leu>` e, se nenhuma linha mudou, houve
   conflito. Fica no banco porque a aplicação não tem permissão de escrever nessas colunas.
+- `CHECK` de `estagio_hub` e `estagio_central` pelo catálogo de cada equipe, mais os estágios do arquivo que o motor
+  grava (RN-12, migration `0015`). A lista sai de `ESTAGIOS` (`@orvalia/db`), a mesma que o servidor e o gerador
+  usam. O gatilho `protocolos_estagio_da_equipe` (migration `0016`) completa a regra para a aplicação: estágio só
+  muda no acompanhamento, e os do arquivo são só do motor.
 
 ## 4. `audit` · rastreabilidade
 
@@ -204,12 +208,12 @@ código, mesmo quando a primeira terminou com pendência no painel (RN-10).
 
 ## 5. Papéis e permissões (menor privilégio)
 
-| Papel do banco | Pode                                                                                                                                                                                                                   |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `orv_synth`    | Escrever em `erp.*`                                                                                                                                                                                                    |
-| `orv_engine`   | Escrever em `raw`, `staging`, `crp`, `audit`; dar refresh em `analytics`                                                                                                                                               |
-| `orv_web`      | Ler `crp`, `audit`, `analytics`. **`UPDATE` só nas colunas** `analista_*`, `estagio_*`, `obs_*` de `crp.protocolos` (`GRANT UPDATE (col, …)`). Registrar as próprias alterações em `audit.alteracoes` chega na Etapa 6 |
-| `orv_readonly` | Só leitura de `analytics`, para notebooks e consultas ad hoc                                                                                                                                                           |
+| Papel do banco | Pode                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `orv_synth`    | Escrever em `erp.*`                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `orv_engine`   | Escrever em `raw`, `staging`, `crp`, `audit`; dar refresh em `analytics`                                                                                                                                                                                                                                                                                                                                                              |
+| `orv_web`      | Ler `crp`, `audit`, `analytics`. **`UPDATE` só nas colunas** `analista_*`, `estagio_*`, `obs_*` de `crp.protocolos` (`GRANT UPDATE (col, …)`). O estágio vem do catálogo de cada equipe (`CHECK`, RN-12), e um gatilho recusa ao `orv_web`, e aos logins membros dele, o estágio do arquivo e a mudança de estágio fora do acompanhamento (migration `0016`). Registrar as próprias alterações em `audit.alteracoes` chega na Etapa 6 |
+| `orv_readonly` | Só leitura de `analytics`, para notebooks e consultas ad hoc                                                                                                                                                                                                                                                                                                                                                                          |
 
 A aplicação confere no servidor **qual equipe** pode editar **qual protocolo** (hub só da própria região). O banco
 garante a segunda camada: mesmo com um bug na aplicação, o papel `orv_web` não consegue alterar `area`, `status`,
