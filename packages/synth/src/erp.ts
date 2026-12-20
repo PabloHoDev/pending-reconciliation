@@ -122,18 +122,63 @@ const motores = new WeakMap<Erp, Motor>();
  */
 export function iniciarErp(mundo: Mundo, inicio: string): Erp {
   if (!ehDiaUtil(inicio)) throw new RangeError(`O primeiro dia precisa ser útil, veio ${inicio}`);
-  const raiz = criarAleatorio(mundo.semente, "erp");
-  const pesos = raiz.derivar("pesos");
-  const pesoDe = () => logNormal(pesos, 1, 1);
-  const carteira = mundo.carteira.map((p) => p.codigo);
-  const fora = mundo.fora.map((p) => p.codigo);
-
   let primeiroDia = inicio;
   for (let i = 0; i <= PARAMETROS_ERP.diasDeAquecimento; i++)
     primeiroDia = diaUtilAnterior(primeiroDia);
 
   const erp: Erp = { dia: primeiroDia, repasses: new Map() };
-  const motor: Motor = {
+  const motor = criarMotor(mundo);
+  motores.set(erp, motor);
+
+  criarEstoqueTravado(erp, motor);
+  while (proximoDiaUtil(erp.dia) !== inicio) avancarDia(erp);
+  return erp;
+}
+
+/**
+ * Retoma o ERP de um dia já simulado, a partir do estado gravado em `erp.repasses` (#52), sem refazer o
+ * aquecimento. O `avancarDia` seguinte sorteia exatamente o que a simulação contínua sortearia, porque:
+ *
+ * - os pesos dos parceiros e as distribuições saem só da semente (`criarMotor`);
+ * - os repasses voltam na ordem em que foram criados (dia de entrada e, no dia, o número do protocolo, que cresce a
+ *   cada repasse do ano), e o `movimentar` gasta um sorteio por repasse, nessa ordem;
+ * - o contador de protocolo de cada ano é o maior número daquele ano. O repasse mais novo do ano só sairia do ERP
+ *   depois de `diasNoExtratoAposFim` dias úteis concluído, e o ERP recebe repasses novos todo dia útil.
+ */
+export function retomarErp(mundo: Mundo, dia: string, repasses: readonly Repasse[]): Erp {
+  if (!ehDiaUtil(dia)) throw new RangeError(`O dia do ERP precisa ser útil, veio ${dia}`);
+  const motor = criarMotor(mundo);
+  const numeroDe = (r: Repasse) => {
+    const m = /^RP-(\d{4})-(\d{7})$/.exec(r.protocolo);
+    if (!m) throw new RangeError(`Protocolo fora do formato do ERP: ${r.protocolo}`);
+    return { ano: m[1] as string, numero: Number(m[2]) };
+  };
+  const emOrdem = repasses
+    .map((r) => ({ r, ...numeroDe(r) }))
+    .sort((x, y) =>
+      x.r.dataEntrada === y.r.dataEntrada
+        ? x.numero - y.numero
+        : x.r.dataEntrada < y.r.dataEntrada
+          ? -1
+          : 1,
+    );
+  const erp: Erp = { dia, repasses: new Map() };
+  for (const { r, ano, numero } of emOrdem) {
+    erp.repasses.set(r.protocolo, { ...r });
+    if (numero > (motor.proximoNumero.get(ano) ?? 0)) motor.proximoNumero.set(ano, numero);
+  }
+  motores.set(erp, motor);
+  return erp;
+}
+
+/** O que o ERP sorteia sem depender do dia: pesos dos parceiros e distribuições de estado. Sai só da semente. */
+function criarMotor(mundo: Mundo): Motor {
+  const raiz = criarAleatorio(mundo.semente, "erp");
+  const pesos = raiz.derivar("pesos");
+  const pesoDe = () => logNormal(pesos, 1, 1);
+  const carteira = mundo.carteira.map((p) => p.codigo);
+  const fora = mundo.fora.map((p) => p.codigo);
+  return {
     raiz,
     mundo,
     sortearCarteira: escolhaPonderada(carteira, carteira.map(pesoDe)),
@@ -149,11 +194,6 @@ export function iniciarErp(mundo: Mundo, inicio: string): Erp {
       ESTADOS_DE_REABERTURA.map(([, p]) => p),
     ),
   };
-  motores.set(erp, motor);
-
-  criarEstoqueTravado(erp, motor);
-  while (proximoDiaUtil(erp.dia) !== inicio) avancarDia(erp);
-  return erp;
 }
 
 /** Simula o próximo dia útil: movimenta os repasses, reabre os sorteados, tira os que acabaram e cria os novos. */

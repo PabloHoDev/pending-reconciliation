@@ -28,6 +28,38 @@ export function centavosParaNumeric(centavos: number): string {
   return `${centavos < 0 ? "-" : ""}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;
 }
 
+/** `"812.40"` (o `numeric` do banco) → `81240` centavos, o inverso de `centavosParaNumeric`. */
+export function numericParaCentavos(texto: string): number {
+  const m = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(texto);
+  if (!m) throw new RangeError(`Valor fora do formato numeric: "${texto}"`);
+  const centavos = Number(m[2]) * 100 + Number((m[3] ?? "").padEnd(2, "0"));
+  return m[1] === "-" ? -centavos : centavos;
+}
+
+/** A transação de uma gravação do ERP. */
+export type TransacaoDoSynth = Parameters<Parameters<Banco["transaction"]>[0]>[0];
+
+/** Grava todos os repasses do ERP em `erp.repasses`, em lotes. A tabela precisa estar vazia. */
+export async function inserirRepasses(tx: TransacaoDoSynth, erp: Erp): Promise<void> {
+  const linhas = [...erp.repasses.values()].map((r) => ({
+    protocolo: r.protocolo,
+    parceiro: r.parceiro,
+    nomeDigitado: r.nomeDigitado,
+    area: r.area,
+    status: r.status,
+    valor: centavosParaNumeric(r.valorCentavos),
+    dataDeposito: r.dataDeposito,
+    dataEntrada: r.dataEntrada,
+    travado: r.travado,
+    sementeRuido: r.sementeRuido,
+    reabreEm: r.reabreEm,
+    diasNoFim: r.diasNoFim,
+  }));
+  for (let i = 0; i < linhas.length; i += LOTE) {
+    await tx.insert(schema.repasses).values(linhas.slice(i, i + LOTE));
+  }
+}
+
 /**
  * Grava o ERP simulado no schema `erp`, substituindo o que havia, numa transação só: ou o banco fica com o mundo
  * novo inteiro, ou com o antigo. Rodar duas vezes com a mesma semente e o mesmo período deixa o banco igual. Grava
@@ -57,23 +89,7 @@ export async function gravarErp(db: Banco, estado: EstadoParaGravar): Promise<vo
       await tx.insert(parceirosErp).values(parceiros.slice(i, i + LOTE));
     }
 
-    const linhas = [...estado.erp.repasses.values()].map((r) => ({
-      protocolo: r.protocolo,
-      parceiro: r.parceiro,
-      nomeDigitado: r.nomeDigitado,
-      area: r.area,
-      status: r.status,
-      valor: centavosParaNumeric(r.valorCentavos),
-      dataDeposito: r.dataDeposito,
-      dataEntrada: r.dataEntrada,
-      travado: r.travado,
-      sementeRuido: r.sementeRuido,
-      reabreEm: r.reabreEm,
-      diasNoFim: r.diasNoFim,
-    }));
-    for (let i = 0; i < linhas.length; i += LOTE) {
-      await tx.insert(repasses).values(linhas.slice(i, i + LOTE));
-    }
+    await inserirRepasses(tx, estado.erp);
 
     if (estado.defeitos.length > 0) await tx.insert(defeitosProgramados).values(estado.defeitos);
     if (estado.gabaritos.length > 0) {

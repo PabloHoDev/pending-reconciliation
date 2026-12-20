@@ -4,28 +4,60 @@
  * Gera o mundo Orvalia e simula o ERP no período: os extratos (CSV) e os gabaritos (JSON) vão para
  * `data/raw/synth/` (fora do Git) e o estado do ERP vai para o schema `erp` do banco do ambiente, aberto por
  * `abrirBanco()` (ADR-0002).
+ *
+ * `npm run synth -- --advance` avança o ERP gravado um dia útil (#52): lê a semente e o dia de `erp.calendario`,
+ * por isso não aceita `--start`, `--days` nem `--seed`. Sai com 2 quando o banco não tem de onde avançar.
  */
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { abrirBanco } from "@orvalia/db/client";
+import { AvancoRecusado, avancarSynth } from "../avanco.ts";
 import { executarSynth } from "../executar.ts";
 
 const SAIDA_PADRAO = fileURLToPath(new URL("../../../../data/raw/synth", import.meta.url));
 
 const { values } = parseArgs({
   options: {
-    start: { type: "string", default: "2026-01-05" },
-    days: { type: "string", default: "60" },
-    seed: { type: "string", default: "42" },
+    start: { type: "string" },
+    days: { type: "string" },
+    seed: { type: "string" },
     out: { type: "string", default: SAIDA_PADRAO },
+    advance: { type: "boolean", default: false },
   },
   strict: true,
 });
 
+if (values.advance) {
+  if (values.start !== undefined || values.days !== undefined || values.seed !== undefined) {
+    console.error("--advance lê a semente e o dia do banco: não use --start, --days nem --seed.");
+    process.exit(2);
+  }
+  const conexao = await abrirBanco();
+  try {
+    const inicio = performance.now();
+    const r = await avancarSynth(conexao.db, values.out, (m) => console.log(m));
+    const segundos = ((performance.now() - inicio) / 1000).toFixed(1);
+    console.log(
+      [
+        "",
+        `${r.dia}: ${r.arquivo}, ${r.linhas} linhas${r.trava ? ` (${r.trava})` : ""}. Novos: ${r.novos}.`,
+        `ERP gravado no banco: ${r.repassesNoErp} repasses. Saída em ${values.out}. ${segundos} s.`,
+      ].join("\n"),
+    );
+  } catch (e) {
+    if (!(e instanceof AvancoRecusado)) throw e;
+    console.error(e.message);
+    process.exitCode = 2;
+  } finally {
+    await conexao.fechar();
+  }
+  process.exit();
+}
+
 const opcoes = {
-  inicio: values.start,
-  dias: Number(values.days),
-  semente: Number(values.seed),
+  inicio: values.start ?? "2026-01-05",
+  dias: Number(values.days ?? "60"),
+  semente: Number(values.seed ?? "42"),
   saida: values.out,
 };
 

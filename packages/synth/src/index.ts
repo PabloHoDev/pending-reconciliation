@@ -5,6 +5,7 @@
  * código que ele avalia.
  */
 export { criarAleatorio, type Aleatorio } from "./aleatorio.ts";
+export { AvancoRecusado, avancarSynth, type ResumoAvanco } from "./avanco.ts";
 export { proximoDiaUtil, ehDiaUtil } from "./calendario.ts";
 export { ehConcluido, type Estado } from "./ciclo.ts";
 export {
@@ -12,6 +13,7 @@ export {
   fatorDoDia,
   iniciarErp,
   PARAMETROS_ERP,
+  retomarErp,
   type Erp,
   type EventosDoDia,
   type Repasse,
@@ -59,7 +61,14 @@ export {
 export { LIMITE_DE_DIAS, validarOpcoes, type OpcoesSynth } from "./executar.ts";
 export { gravarErp, PAPEL_DO_SYNTH } from "./gravacao.ts";
 export { chaveDeNome } from "./nomes.ts";
-export { criarSimulacao, type DiaSimulado, type Simulacao } from "./simulacao.ts";
+export {
+  criarSimulacao,
+  retomarSimulacao,
+  type DiaSimulado,
+  type EstadoDaSimulacao,
+  type ExtratoAnterior,
+  type Simulacao,
+} from "./simulacao.ts";
 export {
   gerarMundo,
   PARAMETROS_MUNDO,

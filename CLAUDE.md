@@ -69,6 +69,10 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
 - `npm run dev`: aplicação web (`apps/web`, Next.js) em `localhost:3000`. `npm run build` compila como no CI.
 - `@orvalia/db` exporta só domínio e esquema (código puro). O cliente PGlite fica em `@orvalia/db/client`: a aplicação
   web não deve importá-lo, senão o build tenta empacotar caminhos de disco e o WASM.
+- `npm run synth -- --advance`: avança o ERP gravado um dia útil, retomado de `erp.*` (semente, início e dia vêm de
+  `erp.calendario`); no dia de extrato velho, lê o arquivo anterior em `data/raw/synth/extratos/`. Tem que sair igual à
+  simulação contínua, e o `avanco.test.ts` confere: estado novo que a simulação guarde entre um dia e outro precisa
+  voltar do banco em `retomarErp`/`avancarSynth`.
 - `npm run synth -- --start 2026-01-05 --days 60 --seed 42`: gera o mundo e simula o ERP. Extratos e gabaritos vão para
   `data/raw/synth/` (fora do Git, ~10 MB por dia) e o estado do ERP para o schema `erp`. Nos testes, use poucos dias.
 - `npm run implantar`: implantação da CRP (cadastro, parceiros de fora conhecidos e carga inicial em `crp`), reconstruída pela semente e pelo início

@@ -6,7 +6,7 @@ import type { ConexaoPGlite } from "@orvalia/db/client";
 import { criarBancoDeTeste } from "@orvalia/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { executarSynth, validarOpcoes, type OpcoesSynth, type ResumoSynth } from "./executar.ts";
-import { centavosParaNumeric, PAPEL_DO_SYNTH } from "./gravacao.ts";
+import { centavosParaNumeric, numericParaCentavos, PAPEL_DO_SYNTH } from "./gravacao.ts";
 
 const TIMEOUT_MS = 180_000;
 
@@ -148,5 +148,12 @@ describe("centavosParaNumeric", () => {
     [100000000, "1000000.00"],
   ])("%d → %s", (centavos, texto) => {
     expect(centavosParaNumeric(centavos)).toBe(texto);
+    expect(numericParaCentavos(texto)).toBe(centavos);
+  });
+
+  it("numericParaCentavos aceita uma casa decimal e recusa o que não é numeric", () => {
+    expect(numericParaCentavos("812.4")).toBe(81240);
+    expect(numericParaCentavos("-3")).toBe(-300);
+    expect(() => numericParaCentavos("1,50")).toThrow(RangeError);
   });
 });
