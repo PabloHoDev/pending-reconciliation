@@ -53,6 +53,11 @@ try {
     `Execução ${r.execucaoId} (${dia}, ${r.modo === "gravacao" ? "gravação" : "simulação"}): ${r.situacao}.`,
   );
   if (r.mensagem) console.log(r.mensagem);
+  if (r.tentativas > 1) {
+    console.log(
+      `Gravado na tentativa ${r.tentativas}: as equipes editaram a CRP durante a execução (ADR-0009).`,
+    );
+  }
   if (r.funil) {
     const descartes = Object.entries(r.funil.contagem)
       .filter(([resultado, n]) => resultado !== "novo" && n > 0)
