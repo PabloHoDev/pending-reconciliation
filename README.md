@@ -223,14 +223,14 @@ números vêm do gerador; com dados reais, a mesma avaliação diria se algum mo
 
 ## Stack
 
-| Camada     | Em uso                                                         | Planejado                        |
-| ---------- | -------------------------------------------------------------- | -------------------------------- |
-| Linguagem  | TypeScript estrito, Node.js 24, npm workspaces                 |                                  |
-| Banco      | Postgres via PGlite (local e testes), Drizzle ORM e migrations | Neon no ar, com um branch por PR |
-| Aplicação  | Next.js (App Router) e React; Zod nos contratos do motor       | Tailwind CSS, shadcn/ui, ECharts |
-| Testes     | Vitest                                                         | Playwright                       |
-| Qualidade  | ESLint, Prettier, GitHub Actions, Gitleaks, CodeQL, Dependabot |                                  |
-| Hospedagem |                                                                | Vercel e GitHub Actions agendado |
+| Camada     | Em uso                                                                            | Planejado                        |
+| ---------- | --------------------------------------------------------------------------------- | -------------------------------- |
+| Linguagem  | TypeScript estrito, Node.js 24, npm workspaces                                    |                                  |
+| Banco      | Postgres via PGlite (local e testes), Drizzle ORM e migrations                    | Neon no ar, com um branch por PR |
+| Aplicação  | Next.js (App Router), React, Tailwind CSS e shadcn/ui; Zod nos contratos do motor | ECharts                          |
+| Testes     | Vitest                                                                            | Playwright                       |
+| Qualidade  | ESLint, Prettier, GitHub Actions, Gitleaks, CodeQL, Dependabot                    |                                  |
+| Hospedagem |                                                                                   | Vercel e GitHub Actions agendado |
 
 ## Decisões de arquitetura
 
