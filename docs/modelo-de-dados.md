@@ -110,7 +110,8 @@ meio-tempo, a execução para com erro e nada é gravado. Quem muda de área, st
 `crp.protocolos_historico`, e cada campo alterado vai para `audit.alteracoes`. Antes do `COMMIT`, a conferência
 (ADR-0003) reconta no banco os protocolos alterados, os períodos abertos pela execução e se todo protocolo tem um
 período aberto igual ao estado dele; se algo não bate, desfaz tudo. Um dia já gravado, ou anterior ao último gravado,
-é recusado antes de ler o extrato.
+é recusado antes de ler o extrato. Essa leitura vem depois da trava consultiva da gravação
+(`pg_advisory_xact_lock`, ADR-0008): duas gravações nunca correm juntas, e a segunda vê o `COMMIT` da primeira.
 
 ## 3. `crp` · o domínio
 
