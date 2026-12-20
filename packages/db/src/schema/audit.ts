@@ -55,6 +55,11 @@ export const execucoes = audit.table(
      * quando a execução foi recusada antes de contar o dia.
      */
     anomalia: jsonb("anomalia").$type<object>(),
+    /**
+     * Quantas vezes a gravação calculou o dia (ADR-0009): uma edição das equipes no meio da execução faz o motor
+     * desfazer a tentativa e ler a CRP de novo, na mesma transação. A simulação faz sempre uma.
+     */
+    tentativas: integer("tentativas").notNull().default(1),
   },
   (t) => [
     index("execucoes_dia_idx").on(t.diaNegocio),
@@ -68,6 +73,7 @@ export const execucoes = audit.table(
       "execucoes_sha256_formato",
       sql`${t.extratoSha256} is null or ${t.extratoSha256} ~ '^[0-9a-f]{64}$'`,
     ),
+    check("execucoes_tentativas_positivas", sql`${t.tentativas} >= 1`),
     check(
       "execucoes_termino_apos_inicio",
       sql`${t.terminadaEm} is null or ${t.terminadaEm} >= ${t.iniciadaEm}`,
