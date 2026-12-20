@@ -9,11 +9,11 @@ Motor de conciliação diária de repasses pendentes da **Orvalia Distribuição
 dados e aplicação web para operar o processo de ponta a ponta. Tudo roda com **dados sintéticos** gerados por
 semente.
 
-> **Situação:** em construção. As Etapas 0 a 4 de um roteiro que vai da 0 à 8 estão prontas (release `v0.3.0`): a
-> fundação, o gerador do mundo sintético, o funil de regras, a resolução de entidades e a gravação dos estados,
-> destinos, histórico e auditoria dos protocolos. A camada analítica (Etapa 5) está em curso: a consolidada e as
-> views do painel já são atualizadas a cada gravação, e o motor marca o volume fora do normal. Veja o
-> [status por etapa](#status) e o [roteiro](docs/roadmap.md).
+> **Situação:** em construção. As Etapas 0 a 5 de um roteiro que vai da 0 à 8 estão prontas (release `v0.4.0`): a
+> fundação, o gerador do mundo sintético, o funil de regras, a resolução de entidades, a gravação dos estados,
+> destinos, histórico e auditoria dos protocolos e a camada analítica, com anomalias de volume e previsão de backlog.
+> A próxima é a interface web com as personas (Etapa 6). Veja o [status por etapa](#status) e o
+> [roteiro](docs/roadmap.md).
 
 ## O problema
 
@@ -199,7 +199,8 @@ A Etapa 5 também está pronta. Cada gravação atualiza, depois do `COMMIT`, a 
 `analytics.consolidada` e as views de idade do acompanhamento, de entradas e conclusões por semana, de tempo em cada
 fase, de volume e de backlog. O motor avalia o volume de cada execução contra as gravações anteriores e marca o que
 está fora do normal (a trava que exige confirmação para gravar um dia anômalo vem no #109), e prevê o backlog dos
-próximos dias úteis com o erro medido.
+próximos dias úteis com o erro medido. A Etapa 5 fecha a release
+[`v0.4.0`](https://github.com/PabloHoDev/pending-reconciliation/releases/tag/v0.4.0).
 
 **Interpretação.** O volume diário da Orvalia tem forma (segunda-feira e fim de mês recebem mais), mas o backlog
 não: as conclusões acompanham as entradas, e o saldo de um dia para o outro não tem tendência que dure. Por isso a
