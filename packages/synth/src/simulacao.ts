@@ -27,21 +27,49 @@ export interface Simulacao {
   avancar(): DiaSimulado;
 }
 
+/** O extrato que o ERP exportou por último, como foi entregue: é ele que volta num dia de extrato velho. */
+export interface ExtratoAnterior {
+  csv: string;
+  linhas: number;
+}
+
+/** O que a simulação guarda entre um dia e outro, além do ERP: o que o gabarito precisa para continuar. */
+export interface EstadoDaSimulacao {
+  /** Protocolos que já estão em algum destino da CRP: a carga inicial e os novos dos gabaritos (RN-01, item 5). */
+  conhecidos: Set<string>;
+  /** `null` antes do primeiro extrato: um extrato velho no primeiro dia sai como um dia comum. */
+  anterior: ExtratoAnterior | null;
+}
+
 /**
  * Junta o ERP, o extrato, os defeitos e o gabarito. Cada extrato sorteia na própria sequência
  * (`extrato/<dia>`), separada da do ERP: mudar um defeito não muda o ERP.
  */
 export function criarSimulacao(mundo: Mundo, inicio: string): Simulacao {
   const erp = iniciarErp(mundo, inicio);
-  const contexto = criarContexto(mundo, new Set());
-  const carteira = contexto.carteira;
+  const carteira = criarContexto(mundo, new Set()).carteira;
   const cargaInicial = [...erp.repasses.values()]
     .filter((r) => carteira.has(r.parceiro))
     .map((r) => r.protocolo);
-  const conhecidos = new Set(cargaInicial);
-  const contextoDoDia = { ...contexto, conhecidos };
+  const { avancar } = retomarSimulacao(mundo, erp, {
+    conhecidos: new Set(cargaInicial),
+    anterior: null,
+  });
+  return { erp, cargaInicial, avancar };
+}
+
+/**
+ * Continua uma simulação a partir de um ERP já em andamento (`iniciarErp` ou `retomarErp`) e do estado do gabarito.
+ * O `estado` é do chamador e muda a cada `avancar`.
+ */
+export function retomarSimulacao(
+  mundo: Mundo,
+  erp: Erp,
+  estado: EstadoDaSimulacao,
+): Omit<Simulacao, "cargaInicial"> {
+  const contexto = criarContexto(mundo, estado.conhecidos);
+  const { carteira } = contexto;
   const exportar = criarExportador(mundo);
-  let anterior: { csv: string; linhas: number } | null = null;
 
   const avancar = (): DiaSimulado => {
     const eventos = avancarDia(erp);
@@ -52,8 +80,8 @@ export function criarSimulacao(mundo: Mundo, inicio: string): Simulacao {
     const trava = defeitoDoDia(mundo.semente, dia);
 
     // Dia travado: o motor recusa o arquivo, nada entra na CRP e os novos de hoje ficam para o próximo extrato.
-    if (trava === "extrato_velho" && anterior !== null) {
-      const velho = anterior;
+    if (trava === "extrato_velho" && estado.anterior !== null) {
+      const velho = estado.anterior;
       return {
         dia,
         arquivo,
@@ -65,7 +93,7 @@ export function criarSimulacao(mundo: Mundo, inicio: string): Simulacao {
     if (trava === "extrato_filtrado") {
       const filtradas = filtrarExtrato(a.derivar("filtro"), linhas);
       const csv = paraCsv(filtradas);
-      anterior = { csv, linhas: filtradas.length };
+      estado.anterior = { csv, linhas: filtradas.length };
       return {
         dia,
         arquivo,
@@ -77,16 +105,16 @@ export function criarSimulacao(mundo: Mundo, inicio: string): Simulacao {
 
     const comDefeitos = aplicarDefeitosDeLinha(a.derivar("defeitos"), linhas, carteira);
     const gabarito: Gabarito = {
-      ...avaliarExtrato(dia, arquivo, comDefeitos.linhas, comDefeitos.defeitos, contextoDoDia),
+      ...avaliarExtrato(dia, arquivo, comDefeitos.linhas, comDefeitos.defeitos, contexto),
       anomalia: anomaliaDoDia(mundo.semente, dia),
     };
-    for (const protocolo of gabarito.novos) conhecidos.add(protocolo);
+    for (const protocolo of gabarito.novos) estado.conhecidos.add(protocolo);
     const csv = paraCsv(comDefeitos.linhas);
-    anterior = { csv, linhas: comDefeitos.linhas.length };
+    estado.anterior = { csv, linhas: comDefeitos.linhas.length };
     return { dia, arquivo, csv, eventos, gabarito };
   };
 
-  return { erp, cargaInicial, avancar };
+  return { erp, avancar };
 }
 
 function diaTravado(
