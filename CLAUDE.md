@@ -5,7 +5,7 @@ Instruções para o Claude Code neste repositório. O fluxo geral (branch, commi
 ## O projeto
 
 Motor de conciliação diária da Orvalia Distribuição (empresa fictícia), com Postgres e aplicação Next.js.
-Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-12) e `docs/modelo-de-dados.md`.
+Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/modelo-de-dados.md`.
 
 ## Regras do repositório
 
@@ -26,6 +26,10 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-12) e `docs/
   domínio (`ESTAGIOS_DAS_EQUIPES`, `estagiosQueAEquipeRegistra` em `@orvalia/db`, RN-12): mudou o catálogo, mude
   junto o `CHECK` (migration nova, gerada do schema) e, se mexer nos estágios do motor, a lista do gatilho
   `crp.conferir_estagio_da_equipe` (o `papeis.test.ts` confere as duas).
+- O cadastro (equipe, carteira, parceiros de fora) é da gestão da CRP, no papel `orv_cadastro` (RN-13, ADR-0012),
+  que o login da aplicação só alcança por `SET LOCAL ROLE` com `orv.usuario` na transação. Nunca dê colunas do
+  cadastro ao `orv_web`. Tabela nova do cadastro concede ao `orv_cadastro`, ganha o gatilho
+  `crp.registrar_alteracao_do_cadastro` e entra no enum `audit.tabela_do_cadastro` (`TABELAS_DO_CADASTRO`).
 - O schema `analytics` (views e views materializadas do painel) fica fora do `schemaFilter` do Drizzle: muda por
   migration SQL escrita à mão (`npx drizzle-kit generate --custom --name …` em `packages/db`). View materializada
   nova entra em `VIEWS_DO_PAINEL` (`packages/engine/src/execucao.ts`), com índice único (o refresh é `CONCURRENTLY`)

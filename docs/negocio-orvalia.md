@@ -91,8 +91,9 @@ Cada regra tem um identificador (`RN-xx`) usado nos testes, no funil e nos aviso
 Um protocolo entra no acompanhamento se passar, em ordem, por todos os filtros. O funil registra o motivo de
 cada descarte:
 
-1. `PARCEIRO` está na carteira. O texto é normalizado (caixa, acento, espaços). Um nome parecido mas diferente
-   vira **aviso**, não entra (ver RN-11).
+1. `PARCEIRO` está na carteira, entre os parceiros ativos (o que saiu da carteira não gera protocolo novo, RN-13).
+   O texto é normalizado (caixa, acento, espaços). Um nome parecido mas diferente vira **aviso**, não entra (ver
+   RN-11).
 2. `AREA` ∈ {`TRIAGEM_FINANCEIRA`, `APOIO_RELACIONAMENTO`, `RELACIONAMENTO_PARCEIRO`}.
 3. `STATUS` ∈ {`ABERTO`, `RECUSADO`}.
 4. O ano de `DATA_DEPOSITO` tem uma base que recebe novos. Ano anterior = backlog (não entra). Ano futuro sem
@@ -109,7 +110,8 @@ destinos (item 5), então a linha para ali, com o motivo `protocolo_invalido`.
 `analista_central` vêm **sempre do cadastro do parceiro**, nunca do extrato. A praça segue a ordem: região com
 uma filial só → a cidade → a filial → "E OUTRAS". Ou seja, numa região com uma filial só, a praça é a cidade dela; nas
 outras, a cidade do hub seguida de "E OUTRAS" (`Vila Aruã E OUTRAS`). `analista_central` só pode ser da equipe ativa: um nome fora da
-lista faz o motor parar. `data_inicio` = dia da entrada. Estágios, observações e `data_conclusao` começam em
+lista faz o motor parar. O banco já recusa esse cadastro (RN-13), e a parada do motor fica como defesa para um cadastro
+que tenha chegado por outro caminho. `data_inicio` = dia da entrada. Estágios, observações e `data_conclusao` começam em
 branco. `fase` e `situacao` são **derivadas**, nunca digitadas.
 
 ### RN-02 · Base antiga em modo mínimo
@@ -178,8 +180,8 @@ alimenta o Painel CRP. Uma falha nessa etapa **não desfaz** o que já foi grava
 
 ### RN-11 · Parceiro parecido
 
-Um nome do extrato que não bate com a carteira, mas é muito parecido com um parceiro dela, vira aviso para revisão
-do cadastro. Se o nome for de um parceiro conhecido de fora da carteira, o aviso não aparece.
+Um nome do extrato que não bate com a carteira, mas é muito parecido com um parceiro dela, vira aviso para a gestão
+da CRP revisar (RN-13). Se o nome for de um parceiro conhecido de fora da carteira, o aviso não aparece.
 
 "Muito parecido" é medido entre os nomes já normalizados (RN-01, item 1): similaridade de Damerau-Levenshtein
 (edições pelo tamanho do nome maior, com a inversão de duas letras vizinhas contando como uma edição) de pelo menos
@@ -216,6 +218,35 @@ por equipe; o que não cabe na lista vai para a observação (até 280 caractere
 
 A lista é conferida no servidor, no banco (`CHECK` por coluna) e, para a aplicação, também por gatilho: o banco
 recusa um estágio do motor ou uma mudança fora do acompanhamento vinda do `orv_web`, mesmo com um bug na tela.
+
+### RN-13 · Cadastro e revisão dos avisos
+
+O cadastro (carteira, equipe e parceiros conhecidos de fora) nasce na implantação e depois é mantido pela **gestão da
+CRP**: uma pessoa da CRP que não trabalha a fila das pendências, e sim quem trabalha cada parceiro. As equipes do hub e
+da Central continuam só com os campos delas (RN-09).
+
+| Decisão                         | O que a gestão faz                                                                     | O que muda no motor                                                                                                                     |
+| ------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Aviso de parecido: **é dele**   | Registra a grafia como alias do parceiro da carteira (`crp.parceiro_aliases`, Etapa 6) | A grafia passa a bater com o parceiro, e as linhas dela que ainda não estão na CRP nascem na gravação seguinte (RN-01)                  |
+| Aviso de parecido: **não é**    | Inclui o nome em `crp.parceiros_fora`                                                  | O aviso daquele nome não aparece mais (RN-11). A linha continua fora da carteira                                                        |
+| **Entrada** de parceiro         | Inclui o parceiro com região, cidade do hub e os dois analistas                        | Na gravação seguinte, as linhas dele passam pelo funil como as de qualquer parceiro da carteira, inclusive as que já estavam no extrato |
+| **Saída** de parceiro           | Marca o parceiro como fora da carteira (`ativo` falso); ele nunca é apagado            | Ele não gera protocolo novo. Os protocolos dele que já estão na CRP seguem sendo atualizados até concluir                               |
+| **Troca de analista**           | Troca o analista do hub ou da Central do parceiro                                      | Vale para os protocolos que nascerem depois. Os abertos ficam com quem está neles: reatribuir é das equipes, no campo de analista       |
+| **Entrada e saída de analista** | Inclui o analista na equipe, ou o marca como inativo                                   | Analista inativo não é posto em parceiro, e não fica inativo enquanto responder por um parceiro da carteira                             |
+
+- **O cadastro de um parceiro ativo é sempre válido**: o analista do hub é do hub da região dele, o da Central é da
+  Central, os dois estão ativos, e a cidade do hub é a de uma filial da região. O banco recusa o contrário, para
+  qualquer papel. Assim a gestão não consegue deixar o motor parado na RN-01.
+- **Nome, região e cidade do parceiro não mudam.** O nome normalizado é a chave do funil, e a região decide o hub. Um
+  parceiro que muda de região sai da carteira e entra de novo, com o cadastro novo.
+- **Toda mudança vai para a trilha** (`audit.alteracoes_cadastro`), com a linha antes e depois, quem fez e quando.
+  Quem grava a trilha é o banco, na mesma transação: a mudança não entra sem ela.
+- **Na demo pública**, a persona da gestão revisa os avisos, troca analistas, tira e devolve parceiros da carteira e
+  ativa ou inativa analistas. Incluir parceiro ou analista com nome novo é só do operador, porque é texto livre de
+  visitante gravado no cadastro. A restauração semanal desfaz tudo ([ADR-0004](adr/0004-seguranca-do-demo-publico.md)).
+
+O papel do banco da gestão e por que a aplicação entra nele só por `SET ROLE` estão no
+[ADR-0012](adr/0012-papel-da-gestao-do-cadastro.md).
 
 ## 4. Travas e operação
 
@@ -272,6 +303,7 @@ mês, e o resto da simulação volta do banco (`docs/modelo-de-dados.md`, seçã
 | --------------- | ------------------------------------------------------------------- |
 | Protocolo       | Um repasse a um parceiro, do início à conclusão                     |
 | Carteira        | Os parceiros cujos protocolos a CRP acompanha                       |
+| Gestão da CRP   | Quem mantém o cadastro e revisa os avisos de parecido (RN-13)       |
 | Acompanhamento  | Os protocolos abertos, com uma guia por região                      |
 | Arquivo do ano  | Os concluídos, pelo ano do depósito                                 |
 | Devolução       | Protocolo que volta ao parceiro; tem destino próprio                |
