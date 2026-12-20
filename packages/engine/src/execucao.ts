@@ -328,6 +328,7 @@ async function executar(
     estados: ResultadoDosEstados | null = null,
   ): Promise<ResultadoDaExecucao> => {
     await limparJanela(tx, execucaoId, entrada.dia);
+    await limparLimitesDoDemo(tx);
     relogio.etapa("limpeza");
     await tx
       .update(execucoes)
@@ -859,6 +860,19 @@ async function conferir(
       `${periodos.divergentes} protocolos sem período aberto igual ao estado deles`,
     );
   }
+}
+
+/** Por quanto tempo uma janela do limite de taxa do demo fica no banco depois de começar (ADR-0004, item 1). */
+export const RETENCAO_DOS_LIMITES = "1 day";
+
+/**
+ * Apaga as janelas antigas do limite de taxa do demo (ADR-0004, item 1). As janelas duram minutos, então um dia de
+ * retenção já sobra. Usa o relógio do banco, o mesmo de quem conta.
+ */
+async function limparLimitesDoDemo(tx: Transacao): Promise<void> {
+  await tx.execute(
+    sql`delete from demo.limites where janela_inicio < now() - ${RETENCAO_DOS_LIMITES}::interval`,
+  );
 }
 
 /**

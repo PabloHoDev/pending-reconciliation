@@ -477,6 +477,33 @@ describe("janela de 7 dias", () => {
   );
 });
 
+describe("limite de taxa do demo (ADR-0004, item 1)", () => {
+  it(
+    "a execução apaga as janelas do limite com mais de um dia e guarda as recentes",
+    async () => {
+      const chave = (c: string) => c.repeat(64);
+      await conexao.client.query(
+        `insert into demo.limites (acao, chave, janela_inicio, contagem) values
+           ('simulacao', $1, now() - interval '2 days', 3),
+           ('edicao', $2, now() - interval '5 minutes', 1)`,
+        [chave("a"), chave("b")],
+      );
+      const d = "2026-01-15";
+      const r = await simular(conexao.db, {
+        dia: d,
+        arquivo: `EXR_${d.replaceAll("-", "")}.csv`,
+        texto: extrato(br(d)),
+        minimoDeLinhas: 1,
+      });
+      expect(r.situacao).toBe("simulada");
+      expect(await consultar("select acao::text, chave from demo.limites")).toEqual([
+        { acao: "edicao", chave: chave("b") },
+      ]);
+    },
+    TIMEOUT_MS,
+  );
+});
+
 describe("erro de banco na carga (#101)", () => {
   it(
     "grava a causa do Postgres em poucas linhas, sem os parâmetros da carga em massa",
