@@ -12,6 +12,7 @@
     "engine": "node src/scripts/engine.ts",
     "avaliar:matching": "node src/scripts/avaliar-matching.ts",
     "avaliar:anomalias": "node src/scripts/avaliar-anomalias.ts",
+    "avaliar:previsao": "node src/scripts/avaliar-previsao.ts",
     "medir:execucao": "node src/scripts/medir-execucao.ts",
     "seed": "node src/scripts/semear.ts"
   },
