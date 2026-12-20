@@ -44,7 +44,8 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
 - **Um destino por protocolo, pelo modelo.** Acompanhamento, arquivo e devoluções são uma tabela só, com chave
   primária no protocolo: estar em dois lugares é impossível ([ADR-0003](docs/adr/0003-destino-unico-por-protocolo.md)).
 - **Idempotência no banco.** Um índice único parcial recusa uma segunda gravação do mesmo dia
-  ([audit.ts](packages/db/src/schema/audit.ts)).
+  ([audit.ts](packages/db/src/schema/audit.ts)), e uma trava consultiva na transação deixa uma gravação por vez,
+  para um dia anterior nunca terminar depois do seguinte ([ADR-0008](docs/adr/0008-uma-gravacao-por-vez.md)).
 - **Permissão por coluna no banco (RN-09).** Quatro papéis com menor privilégio: o da aplicação só consegue alterar
   os campos das equipes no protocolo, mesmo com um bug no código. Um gatilho sobe a versão a cada alteração, para o
   controle otimista funcionar sem a aplicação escrever nela. A trilha de auditoria só recebe insert: nem o papel do
@@ -212,6 +213,7 @@ normal (a trava que exige confirmação para gravar um dia anômalo vem no #109)
 | [0005](docs/adr/0005-matching-de-parceiro-parecido.md)    | Aviso de parceiro parecido por Damerau-Levenshtein normalizada, limiar 0,94, escolhido por avaliação     |
 | [0006](docs/adr/0006-carga-em-massa-por-json.md)          | Carga em massa do extrato por um parâmetro JSON, sem `COPY`: a gravação do dia de 12,9 s para 5,7 s      |
 | [0007](docs/adr/0007-anomalias-de-volume.md)              | Anomalias de volume por z-score robusto calculadas pelo motor: 98 % dos picos com ~1 % de alarmes falsos |
+| [0008](docs/adr/0008-uma-gravacao-por-vez.md)             | Uma gravação por vez, por trava consultiva na transação, para os dias nunca saírem de ordem              |
 
 ## Estrutura
 

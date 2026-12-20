@@ -194,6 +194,8 @@ A linha continua fora da carteira: o aviso não faz o protocolo nascer.
   indica um extrato filtrado).
 - **Idempotência:** só existe uma execução gravada por dia de negócio. Rodar de novo o mesmo extrato é recusado e não
   muda nada. Também não se grava um dia anterior ao último gravado: o extrato dele desfaria as atualizações.
+- **Uma gravação por vez.** Se duas gravações começam juntas (o agendamento e o operador, por exemplo), a segunda
+  espera a primeira terminar e só então confere o último dia gravado ([ADR-0008](adr/0008-uma-gravacao-por-vez.md)).
 - **Volume fora do normal** (novos, mudanças, concluídos, devoluções) é detectado por anomalia sobre o histórico
   das execuções, e não por limite fixo: z-score robusto (mediana e MAD) do volume por dia útil contra as últimas 20
   gravações, com |z| acima de 3,5 marcado, a partir de 10 gravações de histórico

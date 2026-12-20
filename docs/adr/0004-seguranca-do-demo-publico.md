@@ -95,7 +95,8 @@ CONFLICT DO UPDATE` atômico), não em memória: numa função serverless cada r
 
 - O agendamento diário roda num **environment `production`** do GitHub Actions, restrito à `main`, com os segredos
   só dele. O workflow declara `permissions: contents: read`, tem `timeout-minutes` e um grupo de `concurrency`
-  para duas execuções nunca se sobreporem.
+  para duas execuções nunca se sobreporem. O operador gravando à mão fica de fora desse grupo: quem garante a ordem
+  dos dias entre os dois é a trava da gravação no banco (ADR-0008).
 - Cada processo usa o papel do banco que precisa: o motor com `orv_engine`, a aplicação com `orv_web`, o gerador
   com `orv_synth`. Nenhum usa o dono do banco.
 - A fábrica de conexão recusa a URL de produção fora de produção (ADR-0002, #32).
