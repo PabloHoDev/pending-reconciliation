@@ -88,7 +88,8 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   versões do motor e das regras e o tempo de cada etapa; o extrato passa por `raw` (texto como veio), `staging`
   (tipado, com os problemas ao lado) e o funil, numa transação só, com os avisos de nome parecido e de ano sem base
   em `audit.avisos`. As travas recusam o extrato velho e o filtrado, e
-  só os últimos 7 dias de detalhe ficam no banco ([execucao.test.ts](packages/engine/src/execucao.test.ts)).
+  só os últimos 7 dias de detalhe ficam no banco, com no máximo a gravação e a última simulação de cada dia: seis
+  simulações do mesmo dia deixavam 204 MB vivos e agora deixam 35 MB ([execucao.test.ts](packages/engine/src/execucao.test.ts)).
 - **Otimização medida, com prova de equivalência.** A carga do extrato em `raw`, `staging` e no funil passou a ir
   num parâmetro JSON só, desmontado pelo próprio banco: a gravação do dia caiu de 12,9 s para 5,7 s no PGlite
   (mediana de 7 repetições, `npm run medir:execucao`). Um hash de todas as tabelas depois de 3 dias gravados prova que
