@@ -98,6 +98,10 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
   `packages/engine/src/anomalias.ts` (`PARAMETROS_ANOMALIA`); mudou um deles, refaça a avaliação e atualize o
   ADR-0007. A `analytics.mv_volume_execucoes` só abre o `audit.execucoes.anomalia` que o motor grava: a regra não
   se repete em SQL.
+- `npm run avaliar:previsao -- --sementes 20 --dias 120`: mede o erro de cada modelo de previsão de backlog por
+  horizonte, por backtest com origem móvel sobre as séries do gerador (~2 min). Modelos e parâmetros ficam em
+  `packages/engine/src/previsao.ts` (`PARAMETROS_PREVISAO`); mudou um deles, refaça a avaliação e atualize o ADR-0010.
+  A previsão vai para `audit.execucoes.backlog`, e as views `mv_backlog_diario` e `mv_previsao_backlog` só abrem o JSON.
 - `npm run medir:execucao -- --repeticoes 7`: mede cada etapa da gravação do primeiro dia da semente 42, num PGlite
   novo por repetição, e imprime a mediana em Markdown. Mudou a carga (`inserirEmMassa`, ADR-0006), meça antes e
   depois na mesma máquina. O hash do banco no `gravacao.test.ts` prova que o resultado não mudou; se mudou de
