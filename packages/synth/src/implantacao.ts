@@ -1,4 +1,4 @@
-import { normalizarNome, schema, type Base } from "@orvalia/db";
+import { ESTAGIOS_DO_ARQUIVO, normalizarNome, schema, type Base } from "@orvalia/db";
 import type { ConexaoPGlite } from "@orvalia/db/client";
 import { sql } from "drizzle-orm";
 import { diaUtilAnterior } from "./calendario.ts";
@@ -90,8 +90,8 @@ export function estagiosDoArquivo(repasse: Pick<Repasse, "area" | "status">): {
     RELACIONAMENTO.has(repasse.area) &&
     (repasse.status === "ENCERRADO" || repasse.status === "CONTESTADO");
   return {
-    estagioHub: estorno ? "ESTORNO AO PARCEIRO" : "DOSSIÊ ENVIADO",
-    estagioCentral: "FINALIZADO",
+    estagioHub: estorno ? ESTAGIOS_DO_ARQUIVO.estornoAoParceiro : ESTAGIOS_DO_ARQUIVO.dossieEnviado,
+    estagioCentral: ESTAGIOS_DO_ARQUIVO.finalizado,
   };
 }
 

@@ -186,6 +186,37 @@ do cadastro. Se o nome for de um parceiro conhecido de fora da carteira, o aviso
 0,94. A medida e o limiar saíram da avaliação contra o gabarito ([ADR-0005](adr/0005-matching-de-parceiro-parecido.md)).
 A linha continua fora da carteira: o aviso não faz o protocolo nascer.
 
+### RN-12 · Estágio da pendência
+
+O trabalho das equipes no sistema é dizer **em que pé está cada pendência**. O estágio é um valor de uma lista fechada
+por equipe; o que não cabe na lista vai para a observação (até 280 caracteres, ADR-0004).
+
+| Estágio                | Hub | Central | Significado                                                               |
+| ---------------------- | :-: | :-----: | ------------------------------------------------------------------------- |
+| `EM ANÁLISE`           |  ✓  |    ✓    | A equipe começou a olhar a pendência                                      |
+| `CONTATO COM PARCEIRO` |  ✓  |         | O hub falou com o parceiro e espera a resposta dele                       |
+| `AGUARDANDO DOCUMENTO` |  ✓  |    ✓    | Falta comprovante, nota ou outro documento para seguir                    |
+| `AGUARDANDO RETORNO`   |  ✓  |    ✓    | A pendência depende de outra área da Orvalia                              |
+| `REENTREGA AGENDADA`   |  ✓  |         | A entrega volta a acontecer numa data combinada                           |
+| `COBRANÇA AO HUB`      |     |    ✓    | A Central pediu ao hub da região uma ação que está com ele                |
+| `AJUSTE NO ERP`        |     |    ✓    | Um lançamento precisa ser corrigido no ERP, e a Central pediu o ajuste    |
+| `DEVOLVIDO`            |  ✓  |    ✓    | A equipe entende que o repasse volta ao parceiro (RN-07, nos dois campos) |
+
+- **Só o `DEVOLVIDO` muda o que o motor faz** (RN-07). Os outros estágios são informação das equipes: o motor não
+  os lê, e o painel conta quantas pendências estão em cada um.
+- **Os estágios do arquivo são do motor.** `ESTORNO AO PARCEIRO`, `DOSSIÊ ENVIADO` (hub) e `FINALIZADO` (Central)
+  só o motor grava, ao mandar o protocolo para o arquivo (RN-06). Ali ele escreve por cima do estágio da equipe, que
+  continua na trilha de auditoria.
+- **A equipe muda o estágio só no acompanhamento.** No arquivo o estágio é o do motor, e na devolução a pendência já
+  saiu da CRP: a RN-07 só lê o acompanhamento. Fora dele, a equipe ainda anota analista e observação.
+- **O estágio pode ficar vazio**, que é como o protocolo nasce.
+- A observação é um campo só, que a edição seguinte substitui. A sequência de tratativas está na linha do tempo do
+  protocolo, que lê a trilha de auditoria (cada edição, com antes, depois, quem e quando;
+  [ADR-0011](adr/0011-observacao-e-trilha-das-tratativas.md)).
+
+A lista é conferida no servidor, no banco (`CHECK` por coluna) e, para a aplicação, também por gatilho: o banco
+recusa um estágio do motor ou uma mudança fora do acompanhamento vinda do `orv_web`, mesmo com um bug na tela.
+
 ## 4. Travas e operação
 
 - **Simulação por padrão.** Toda execução calcula tudo e mostra o resultado. Gravar exige o modo de gravação, que só

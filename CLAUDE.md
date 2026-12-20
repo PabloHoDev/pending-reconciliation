@@ -5,7 +5,7 @@ Instruções para o Claude Code neste repositório. O fluxo geral (branch, commi
 ## O projeto
 
 Motor de conciliação diária da Orvalia Distribuição (empresa fictícia), com Postgres e aplicação Next.js.
-Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/modelo-de-dados.md`.
+Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-12) e `docs/modelo-de-dados.md`.
 
 ## Regras do repositório
 
@@ -22,7 +22,10 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-11) e `docs/
 - Teste de regra de negócio cita o ID no nome: `it("RN-07: devolve só com DEVOLVIDO nos dois estágios")`.
 - `fase` é coluna gerada no banco (RN-04) e nunca é escrita. O motor usa `derivarFase`, com a mesma regra; o teste
   `packages/engine/src/fase.test.ts` compara as duas. Mudou uma, mude a outra.
-- Escrita da aplicação só nos campos das equipes, com autorização no servidor (RN-09).
+- Escrita da aplicação só nos campos das equipes, com autorização no servidor (RN-09). O estágio vem do catálogo do
+  domínio (`ESTAGIOS_DAS_EQUIPES`, `estagiosQueAEquipeRegistra` em `@orvalia/db`, RN-12): mudou o catálogo, mude
+  junto o `CHECK` (migration nova, gerada do schema) e, se mexer nos estágios do motor, a lista do gatilho
+  `crp.conferir_estagio_da_equipe` (o `papeis.test.ts` confere as duas).
 - O schema `analytics` (views e views materializadas do painel) fica fora do `schemaFilter` do Drizzle: muda por
   migration SQL escrita à mão (`npx drizzle-kit generate --custom --name …` em `packages/db`). View materializada
   nova entra em `VIEWS_DO_PAINEL` (`packages/engine/src/execucao.ts`), com índice único (o refresh é `CONCURRENTLY`)

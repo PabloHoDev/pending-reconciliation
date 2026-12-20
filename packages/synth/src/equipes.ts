@@ -1,4 +1,4 @@
-import { schema } from "@orvalia/db";
+import { ESTAGIO_DEVOLVIDO, ESTAGIOS_DAS_EQUIPES, schema } from "@orvalia/db";
 import type { ConexaoPGlite } from "@orvalia/db/client";
 import { and, eq, sql } from "drizzle-orm";
 import { criarAleatorio } from "./aleatorio.ts";
@@ -14,7 +14,10 @@ import { criarAleatorio } from "./aleatorio.ts";
  */
 
 /** O valor de estágio que, nos dois campos, manda o protocolo para devoluções (RN-07). */
-export const DEVOLVIDO = "DEVOLVIDO";
+export const DEVOLVIDO = ESTAGIO_DEVOLVIDO;
+
+/** RN-12: o catálogo de cada equipe, sem o `DEVOLVIDO`, que só sai do destino sorteado. */
+const doDiaADia = (lista: readonly string[]) => lista.filter((e) => e !== ESTAGIO_DEVOLVIDO);
 
 export const PARAMETROS_EQUIPES = {
   /** Seção 6: ~1 % dos protocolos com `DEVOLVIDO` nos dois estágios e outro ~1 % em um só. */
@@ -24,8 +27,11 @@ export const PARAMETROS_EQUIPES = {
   diasAteAMarca: { min: 1, max: 15 },
   /** Por dia, a chance de um protocolo do acompanhamento receber uma anotação comum de uma das equipes. */
   anotacaoPorDia: 0.02,
-  /** Estágios do dia a dia. Nenhum é `DEVOLVIDO`: a marca só sai do destino sorteado. */
-  estagios: ["EM ANÁLISE", "AGUARDANDO DOCUMENTO", "CONTATO COM PARCEIRO", "AGUARDANDO RETORNO"],
+  /** Estágios do dia a dia, do catálogo de cada equipe (RN-12). Nenhum é `DEVOLVIDO`. */
+  estagios: {
+    hub: doDiaADia(ESTAGIOS_DAS_EQUIPES.hub),
+    central: doDiaADia(ESTAGIOS_DAS_EQUIPES.central),
+  },
 } as const;
 
 /** O que as equipes veem de um protocolo do acompanhamento. */
@@ -111,7 +117,7 @@ export function decidirEdicoes(
       .derivar(`${dia}/${atual.protocolo}`);
     if (doDia.chance(p.anotacaoPorDia)) {
       const hub = doDia.chance(0.5);
-      const estagio = doDia.escolher(p.estagios);
+      const estagio = doDia.escolher(hub ? p.estagios.hub : p.estagios.central);
       const obs = `${estagio.toLowerCase()} em ${diaMes(dia)}`;
       if (hub && campos.estagioHub === undefined && atual.estagioHub !== DEVOLVIDO) {
         Object.assign(campos, { estagioHub: estagio, obsHub: obs });
