@@ -6,6 +6,10 @@ updates:
       interval: weekly
     commit-message:
       prefix: ci
+    groups:
+      # O CodeQL recusa passos em versões diferentes (init e analyze): sobem juntos, num PR só.
+      codeql:
+        patterns: ["github/codeql-action*"]
   - package-ecosystem: npm
     directory: /
     schedule:
