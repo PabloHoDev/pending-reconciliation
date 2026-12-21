@@ -236,7 +236,7 @@ garante a segunda camada: mesmo com um bug na aplicação, o papel `orv_web` nã
 - Não há `ALTER DEFAULT PRIVILEGES`: **cada migration que cria tabela ou schema concede, ali mesmo**, o que cada
   papel pode fazer nela. Por isso a tabela acima mostra o destino; hoje valem as permissões sobre `crp`,
   `audit`, `raw` e `staging` (migrations `0001`, `0003`, `0004`, `0005` e `0006`), as do `orv_synth` sobre `erp` (lê, escreve e apaga)
-  as de `analytics` (migrations `0007` e `0010`), as do `orv_cadastro` no cadastro (`0017`), as de `demo` (`0018`) e a trilha das equipes com a view do acompanhamento (`0019`):
+  as de `analytics` (migrations `0007` e `0010`), as do `orv_cadastro` no cadastro (`0017`), as de `demo` (`0018`) a trilha das equipes com a view do acompanhamento (`0019`) e a view do funil para o painel (`0020`):
   em `analytics`, `orv_engine`, `orv_web` e `orv_readonly` só leem, e o motor tem `MAINTAIN`
   nas views materializadas para dar o refresh sem ser dono delas (Postgres 17 ou mais novo). `orv_readonly` lê a
   consolidada sem ler a CRP: a view roda com a permissão do dono. `raw` e `staging` são só do motor: nem a aplicação lê.
@@ -270,6 +270,7 @@ fictício com a data de hoje (#102, migration `0008`).
 | `analytics.mv_volume_execucoes`   | view materializada | Por gravação e métrica (novos, atualizados, concluídos, para devolução): o volume, o volume por dia útil, a mediana, o MAD, o z-score robusto, a faixa normal e a marcação de anomalia. Só abre o `audit.execucoes.anomalia` que o motor calcula (ADR-0007, migration `0010`) |
 | `analytics.mv_backlog_diario`     | view materializada | Por gravação e região: os protocolos no acompanhamento ao fim do dia. Só abre o `audit.execucoes.backlog` (migration `0014`)                                                                                                                                                  |
 | `analytics.mv_previsao_backlog`   | view materializada | A previsão da última gravação, por região e para o total (`TOTAL`): o dia previsto, de 1 a 10 dias úteis, o valor e o erro absoluto médio do modelo naquele horizonte (ADR-0010)                                                                                              |
+| `analytics.funil_gravacoes`       | view               | O funil de cada gravação (`audit.funil` com o dia de negócio): quantas linhas do extrato terminaram em cada motivo da RN-01. View comum, porque o funil de uma execução não muda depois de gravado (migration `0020`, #127)                                                   |
 
 O refresh roda depois da gravação, **fora** da transação da execução (RN-10), numa transação própria como
 `orv_engine` e com `REFRESH MATERIALIZED VIEW CONCURRENTLY` (cada view tem um índice único), para o painel continuar
