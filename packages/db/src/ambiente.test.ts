@@ -94,7 +94,7 @@ describe("decidirConexao: com DATABASE_URL", () => {
 
   it("recusa URL sem ORV_AMBIENTE ou com um valor desconhecido", () => {
     expect(recusa({ DATABASE_URL: URL_PREVIEW })).toMatch(/sem ORV_AMBIENTE/);
-    expect(recusa({ DATABASE_URL: URL_PREVIEW, ORV_AMBIENTE: "local" })).toMatch(
+    expect(recusa({ DATABASE_URL: URL_PREVIEW, ORV_AMBIENTE: "staging" })).toMatch(
       /sem ORV_AMBIENTE/,
     );
   });
@@ -119,5 +119,39 @@ describe("decidirConexao: com DATABASE_URL", () => {
     expect(
       recusa({ DATABASE_URL: invalida, ORV_AMBIENTE: "preview", ORV_HOST_PRODUCAO: HOST_PRODUCAO }),
     ).toBe("DATABASE_URL não é uma URL válida.");
+  });
+});
+
+describe("decidirConexao: ORV_AMBIENTE=local (npm run db:servir)", () => {
+  const URL_LOCAL = `postgresql://postgres:${SENHA}@127.0.0.1:5433/postgres`;
+
+  it.each(["127.0.0.1", "localhost", "[::1]"])("aceita o host de loopback %s", (host) => {
+    const url = URL_LOCAL.replace("127.0.0.1", host);
+    expect(decidirConexao({ DATABASE_URL: url, ORV_AMBIENTE: "local" })).toEqual({
+      tipo: "postgres",
+      url,
+      ambiente: "local",
+      host: host.toLowerCase(),
+    });
+  });
+
+  it("dispensa ORV_HOST_PRODUCAO, porque o loopback nunca é o banco do ar", () => {
+    expect(decidirConexao({ DATABASE_URL: URL_LOCAL, ORV_AMBIENTE: "local" }).tipo).toBe(
+      "postgres",
+    );
+  });
+
+  it("recusa um host de fora da máquina, inclusive o de produção", () => {
+    for (const url of [URL_PREVIEW, URL_PRODUCAO]) {
+      expect(
+        recusa({ DATABASE_URL: url, ORV_AMBIENTE: "local", ORV_HOST_PRODUCAO: HOST_PRODUCAO }),
+      ).toMatch(/só aceita um banco da própria máquina/);
+    }
+  });
+
+  it("recusa a URL local durante os testes", () => {
+    expect(recusa({ DATABASE_URL: URL_LOCAL, ORV_AMBIENTE: "local", NODE_ENV: "test" })).toMatch(
+      /Testes rodam só no PGlite/,
+    );
   });
 });

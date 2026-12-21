@@ -6,18 +6,23 @@
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
+    "./postgres": "./src/postgres.ts",
     "./testing": "./src/testing.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node src/scripts/migrar.ts"
+    "db:migrate": "node src/scripts/migrar.ts",
+    "db:servir": "node src/scripts/servir.ts"
   },
   "devDependencies": {
+    "@types/pg": "8.23.1",
     "drizzle-kit": "0.31.11"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.3",
-    "drizzle-orm": "0.45.4"
+    "@electric-sql/pglite-socket": "0.3.4",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1"
   }
 }
