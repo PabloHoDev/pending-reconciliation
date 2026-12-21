@@ -53,6 +53,10 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
 - **Idempotência no banco.** Um índice único parcial recusa uma segunda gravação do mesmo dia
   ([audit.ts](packages/db/src/schema/audit.ts)), e uma trava consultiva na transação deixa uma gravação por vez,
   para um dia anterior nunca terminar depois do seguinte ([ADR-0008](docs/adr/0008-uma-gravacao-por-vez.md)).
+- **Planilha exportada sem fórmula de visitante.** Toda planilha e todo CSV saem de uma função só, que põe apóstrofo
+  no texto que começa com `=`, `+`, `-`, `@`, tabulação ou retorno de carro e grava o `.xlsx` com células de texto,
+  sem fórmula; o download tem limite de taxa por IP ([exportacao.ts](apps/web/src/lib/exportacao.ts),
+  [ADR-0004](docs/adr/0004-seguranca-do-demo-publico.md)).
 - **Permissão por coluna no banco (RN-09).** Cinco papéis com menor privilégio: o da aplicação só consegue alterar
   os campos das equipes no protocolo, mesmo com um bug no código, e o da gestão só o cadastro (RN-13). Um gatilho sobe a versão a cada alteração, para o
   controle otimista funcionar sem a aplicação escrever nela. A trilha de auditoria só recebe insert: nem o papel do
@@ -254,9 +258,11 @@ A Etapa 6 está em andamento. Já estão prontos:
   auditoria (#126);
 - o painel da CRP, lendo só a camada analítica: indicadores, funil do último dia, gráfico de controle do volume com as
   anomalias, backlog por região, throughput semanal e previsão de backlog, cada número conferido em teste contra as
-  tabelas de origem (#127).
+  tabelas de origem (#127);
+- as execuções e a conferência do dia: o histórico, as dez abas de cada execução (conferidas em teste contra as
+  contagens do motor) e o download em `.xlsx` ou CSV, sem fórmula e com limite de taxa por IP (#128).
 
-As outras telas vêm a seguir, a começar pelas execuções e a conferência do dia (#128).
+As outras telas vêm a seguir, a começar pela simulação do dia com defeito injetado (#129).
 
 ## Stack
 

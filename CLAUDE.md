@@ -29,6 +29,8 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
 - Toda edição como `orv_web` diz quem fez, na transação (`set_config('orv.usuario', …, true)`): o gatilho
   `crp.registrar_alteracao_da_equipe` grava cada campo em `audit.alteracoes` e recusa a edição sem autor (ADR-0011).
   Na aplicação, o autor vem de `autorDaEdicao` ("persona X, IP com hash Y"); no gerador, de `USUARIO_DAS_EQUIPES`.
+- Toda planilha ou CSV que a aplicação entrega sai de `paraXlsx`/`paraCsv` (`apps/web/src/lib/exportacao.ts`), que
+  neutraliza fórmula (ADR-0004, item 3); download novo passa pelo limite de taxa `download` antes de consultar.
 - O cadastro (equipe, carteira, parceiros de fora) é da gestão da CRP, no papel `orv_cadastro` (RN-13, ADR-0012),
   que o login da aplicação só alcança por `SET LOCAL ROLE` com `orv.usuario` na transação. Nunca dê colunas do
   cadastro ao `orv_web`. Tabela nova do cadastro concede ao `orv_cadastro`, ganha o gatilho

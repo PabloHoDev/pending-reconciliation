@@ -56,7 +56,9 @@ CONFLICT DO UPDATE` atômico), não em memória: numa função serverless cada r
 
 - Toda célula de texto do `.xlsx` e do CSV que começa com `=`, `+`, `-`, `@`, tabulação ou retorno de carro ganha
   um apóstrofo na frente (prevenção de _CSV/formula injection_). No `.xlsx`, as células são gravadas com tipo texto.
-- A regra vive numa função única do motor, com teste, usada por todas as exportações.
+- A regra vive numa função única, com teste, usada por todas as exportações. Ficou na aplicação
+  (`apps/web/src/lib/exportacao.ts`, #128), que é de onde as planilhas saem: o `.xlsx` é montado ali mesmo, com
+  toda célula de texto em `inlineStr` e nenhuma fórmula.
 
 ### 4. Sessão das personas e autorização
 
