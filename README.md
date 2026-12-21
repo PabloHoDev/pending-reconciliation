@@ -122,7 +122,9 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   entradas e conclusões por semana e tempo em cada fase, este juntando os períodos seguidos do histórico na mesma
   fase. O motor dá o refresh numa transação própria, com `MAINTAIN` e sem ser dono das views; se falhar, o dia fica
   gravado como `gravada_com_pendencia_painel` (código de saída 3). O teste recalcula cada view a partir da CRP e
-  força a falha tirando a permissão ([gravacao.test.ts](packages/engine/src/gravacao.test.ts)).
+  força a falha tirando a permissão ([gravacao.test.ts](packages/engine/src/gravacao.test.ts)). A tela do painel lê
+  só essa camada, avisa quando o refresh ficou pendente e tem cada número conferido contra as tabelas de origem
+  ([painel.test.ts](apps/web/src/servidor/painel.test.ts)).
 - **Volume fora do normal, detectado pelo histórico e medido.** Cada execução compara os novos, as mudanças, os
   concluídos e as devoluções do dia com as 20 gravações anteriores, por z-score robusto (mediana e MAD) do volume por
   dia útil, para o dia seguinte a uma recusa não virar alarme. O gerador injeta um pico de novos por mês; contra ele,
@@ -249,20 +251,23 @@ A Etapa 6 está em andamento. Já estão prontos:
 - a gestão do cadastro num papel próprio (RN-13);
 - o driver `pg`, pelo qual a aplicação conecta ao banco também na máquina;
 - a tela de acompanhamento, uma guia por região, com filtros e a edição dos campos das equipes gravada na trilha de
-  auditoria (#126).
+  auditoria (#126);
+- o painel da CRP, lendo só a camada analítica: indicadores, funil do último dia, gráfico de controle do volume com as
+  anomalias, backlog por região, throughput semanal e previsão de backlog, cada número conferido em teste contra as
+  tabelas de origem (#127).
 
-As outras telas vêm a seguir, a começar pelo painel (#127).
+As outras telas vêm a seguir, a começar pelas execuções e a conferência do dia (#128).
 
 ## Stack
 
-| Camada     | Em uso                                                                            | Planejado                        |
-| ---------- | --------------------------------------------------------------------------------- | -------------------------------- |
-| Linguagem  | TypeScript estrito, Node.js 24, npm workspaces                                    |                                  |
-| Banco      | Postgres via PGlite (local e testes) e driver `pg`, Drizzle ORM e migrations      | Neon no ar, com um branch por PR |
-| Aplicação  | Next.js (App Router), React, Tailwind CSS e shadcn/ui; Zod nos contratos do motor | ECharts                          |
-| Testes     | Vitest                                                                            | Playwright                       |
-| Qualidade  | ESLint, Prettier, GitHub Actions, Gitleaks, CodeQL, Dependabot                    |                                  |
-| Hospedagem |                                                                                   | Vercel e GitHub Actions agendado |
+| Camada     | Em uso                                                                                     | Planejado                        |
+| ---------- | ------------------------------------------------------------------------------------------ | -------------------------------- |
+| Linguagem  | TypeScript estrito, Node.js 24, npm workspaces                                             |                                  |
+| Banco      | Postgres via PGlite (local e testes) e driver `pg`, Drizzle ORM e migrations               | Neon no ar, com um branch por PR |
+| Aplicação  | Next.js (App Router), React, Tailwind CSS, shadcn/ui e ECharts; Zod nos contratos do motor |                                  |
+| Testes     | Vitest                                                                                     | Playwright                       |
+| Qualidade  | ESLint, Prettier, GitHub Actions, Gitleaks, CodeQL, Dependabot                             |                                  |
+| Hospedagem |                                                                                            | Vercel e GitHub Actions agendado |
 
 ## Decisões de arquitetura
 

@@ -141,6 +141,13 @@
       "when": 1797885122348,
       "tag": "0019_trilha_das_equipes",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797893326359,
+      "tag": "0020_analytics_funil",
+      "breakpoints": true
     }
   ]
 }

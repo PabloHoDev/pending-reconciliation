@@ -11,7 +11,7 @@ export interface Rota {
 
 export const ROTAS: readonly Rota[] = [
   { href: "/", titulo: "Início", grupo: "Visão geral", pronta: true },
-  { href: "/painel", titulo: "Painel CRP", grupo: "Visão geral", pronta: false },
+  { href: "/painel", titulo: "Painel CRP", grupo: "Visão geral", pronta: true },
   { href: "/acompanhamento", titulo: "Acompanhamento", grupo: "Operação", pronta: true },
   { href: "/execucoes", titulo: "Execuções", grupo: "Operação", pronta: false },
   { href: "/execucoes/simular", titulo: "Simular", grupo: "Operação", pronta: false },
