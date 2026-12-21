@@ -15,6 +15,7 @@ import {
 } from "drizzle-orm/pg-core";
 import {
   CAMPOS_OBRIGATORIOS,
+  COLUNAS_DAS_EQUIPES,
   MODOS_EXECUCAO,
   OPERACOES_DO_CADASTRO,
   ORIGENS_DE_ALTERACAO,
@@ -177,7 +178,8 @@ export const quebrasRegra = audit.table(
 
 /**
  * Cada campo alterado de um protocolo, com o valor de antes e o de depois, como texto. O motor grava as suas numa
- * execução; as das equipes chegam com a aplicação (Etapa 6). Só recebe insert: a trilha não se reescreve.
+ * execução; as das equipes entram pelo gatilho `crp.registrar_alteracao_da_equipe`, com quem editou (`orv.usuario`).
+ * Só recebe insert: a trilha não se reescreve.
  */
 export const alteracoes = audit.table(
   "alteracoes",
@@ -203,6 +205,11 @@ export const alteracoes = audit.table(
         or (${t.origem} = 'usuario' and ${t.usuario} is not null and ${t.execucaoId} is null)`,
     ),
     check("alteracoes_mudou_algo", sql`${t.antes} is distinct from ${t.depois}`),
+    // RN-09: o usuário só altera os campos das equipes.
+    check(
+      "alteracoes_usuario_so_nos_campos_das_equipes",
+      sql`${t.origem} <> 'usuario' or ${t.campo} in (${sql.raw(COLUNAS_DAS_EQUIPES.map((c) => `'${c}'`).join(", "))})`,
+    ),
   ],
 );
 

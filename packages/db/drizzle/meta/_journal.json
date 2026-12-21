@@ -134,6 +134,13 @@
       "when": 1797801149855,
       "tag": "0018_limites_do_demo",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797885122348,
+      "tag": "0019_trilha_das_equipes",
+      "breakpoints": true
     }
   ]
 }

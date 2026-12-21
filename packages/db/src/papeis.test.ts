@@ -53,9 +53,13 @@ let parceiroId: number;
 let hubId: number;
 let centralId: number;
 
+/** Quem edita nos testes de papel: a edição das equipes sem `orv.usuario` é recusada (RN-09, migration `0019`). */
+const USUARIO_DO_TESTE = "persona de teste, IP com hash 000000000000";
+
 /**
  * Roda o SQL como `papel`, numa transação desfeita no fim: o `SET LOCAL ROLE` não vaza para o próximo teste e o
- * que o papel conseguiu escrever não suja o banco. Devolve as linhas ou a mensagem de erro do Postgres.
+ * que o papel conseguiu escrever não suja o banco. Diz quem edita (`orv.usuario`), como a aplicação. Devolve as
+ * linhas ou a mensagem de erro do Postgres.
  */
 async function comoPapel(
   papel: Papel,
@@ -66,6 +70,7 @@ async function comoPapel(
   await conexao.client
     .transaction(async (tx) => {
       await tx.query(`set local role ${papel}`);
+      await tx.query("select set_config('orv.usuario', $1, true)", [USUARIO_DO_TESTE]);
       try {
         const { rows } = await tx.query<Record<string, unknown>>(sql, params);
         resultado = { linhas: rows };
@@ -225,6 +230,168 @@ describe("orv_web", () => {
     for (const tabela of await tabelas("audit")) {
       expect(await pode("orv_web", tabela, "INSERT"), tabela).toBe(false);
       expect(await pode("orv_web", tabela, "UPDATE"), tabela).toBe(false);
+    }
+  });
+});
+
+describe("RN-09: trilha das edições das equipes (ADR-0011)", () => {
+  const PROTOCOLO = "RP-2026-0000001";
+
+  /**
+   * Edita como a aplicação: o papel, quem fez em `orv.usuario` (se houver) e a trilha de origem `usuario` lida pelo
+   * dono do banco no fim. Tudo numa transação desfeita.
+   */
+  async function editarComo(
+    comando: string,
+    { papel = "orv_web", usuario = USUARIO_DO_TESTE as string | null } = {},
+  ): Promise<{ erro?: string; trilha: Record<string, unknown>[] }> {
+    let erro: string | undefined;
+    let trilha: Record<string, unknown>[] = [];
+    await conexao.client
+      .transaction(async (tx) => {
+        await tx.query(`set local role ${papel}`);
+        if (usuario) await tx.query("select set_config('orv.usuario', $1, true)", [usuario]);
+        await tx.query(comando).catch((e: Error) => (erro = e.message));
+        await tx.query("reset role");
+        trilha = (
+          await tx.query<Record<string, unknown>>(
+            `select origem::text, usuario, protocolo, campo, antes, depois, execucao_id
+             from audit.alteracoes order by id`,
+          )
+        ).rows;
+        await tx.rollback();
+      })
+      .catch(() => undefined);
+    return erro === undefined ? { trilha } : { erro, trilha };
+  }
+
+  it("RN-09: cada campo que a aplicação altera vai para a trilha, com antes, depois e quem fez", async () => {
+    await conexao.client.query(
+      `update crp.protocolos set obs_hub = 'Ligar segunda' where protocolo = '${PROTOCOLO}'`,
+    );
+    const r = await editarComo(
+      `update crp.protocolos set estagio_hub = 'EM ANÁLISE', obs_hub = null, analista_central = 'Analista Central 01'
+       where protocolo = '${PROTOCOLO}'`,
+    );
+    const linha = {
+      origem: "usuario",
+      usuario: USUARIO_DO_TESTE,
+      protocolo: PROTOCOLO,
+      execucao_id: null,
+    };
+    expect(r).toEqual({
+      trilha: [
+        { ...linha, campo: "estagio_hub", antes: null, depois: "EM ANÁLISE" },
+        { ...linha, campo: "obs_hub", antes: "Ligar segunda", depois: null },
+        { ...linha, campo: "analista_central", antes: null, depois: "Analista Central 01" },
+      ],
+    });
+  });
+
+  it("RN-09: o campo regravado com o mesmo valor não entra na trilha", async () => {
+    const r = await editarComo(
+      `update crp.protocolos set obs_hub = obs_hub, estagio_hub = 'EM ANÁLISE' where protocolo = '${PROTOCOLO}'`,
+    );
+    expect(r.trilha.map((t) => t.campo)).toEqual(["estagio_hub"]);
+  });
+
+  it("RN-09: sem dizer quem fez, a edição é recusada e nada muda", async () => {
+    const r = await editarComo(
+      `update crp.protocolos set obs_hub = 'sem autor' where protocolo = '${PROTOCOLO}'`,
+      { usuario: null },
+    );
+    expect(r).toEqual({
+      erro: expect.stringMatching(/RN-09: a edição do protocolo .* precisa dizer quem a fez/),
+      trilha: [],
+    });
+  });
+
+  it("RN-09: vale também para o login da aplicação, que é membro do orv_web (Etapa 7)", async () => {
+    await conexao.client.exec(`
+      do $$ begin
+        if not exists (select 1 from pg_roles where rolname = 'login_da_aplicacao') then
+          create role login_da_aplicacao;
+        end if;
+      end $$;
+      grant orv_web to login_da_aplicacao;`);
+    const editar = (usuario: string | null) =>
+      editarComo(`update crp.protocolos set obs_central = 'ok' where protocolo = '${PROTOCOLO}'`, {
+        papel: "login_da_aplicacao",
+        usuario,
+      });
+    expect((await editar(null)).erro).toMatch(/precisa dizer quem a fez/);
+    expect((await editar(USUARIO_DO_TESTE)).trilha).toMatchObject([
+      { origem: "usuario", campo: "obs_central", depois: "ok" },
+    ]);
+  });
+
+  it("o motor e o dono do banco não entram na trilha das equipes: o motor grava a própria, com a execução", async () => {
+    for (const papel of ["orv_engine", "postgres"]) {
+      const r = await editarComo(
+        `update crp.protocolos set estagio_central = 'FINALIZADO' where protocolo = '${PROTOCOLO}'`,
+        { papel, usuario: null },
+      );
+      expect(r, papel).toEqual({ trilha: [] });
+    }
+  });
+
+  it("RN-09: o orv_web não escreve na trilha como motor, nem fora dos campos das equipes", async () => {
+    const inserir = (colunas: string, valores: string) =>
+      comoPapel("orv_web", `insert into audit.alteracoes (${colunas}) values (${valores})`);
+    expect(
+      await inserir(
+        "origem, protocolo, campo, antes, depois",
+        `'motor', '${PROTOCOLO}', 'area', 'A', 'B'`,
+      ),
+    ).toEqual({ erro: expect.stringMatching(/alteracoes_quem_alterou/) });
+    expect(
+      await inserir(
+        "origem, usuario, protocolo, campo, antes, depois",
+        `'usuario', 'x', '${PROTOCOLO}', 'status', 'ABERTO', 'ENCERRADO'`,
+      ),
+    ).toEqual({ erro: expect.stringMatching(/alteracoes_usuario_so_nos_campos_das_equipes/) });
+    expect(
+      await inserir(
+        "origem, execucao_id, protocolo, campo, antes, depois",
+        `'motor', gen_random_uuid(), '${PROTOCOLO}', 'area', 'A', 'B'`,
+      ),
+    ).toEqual({ erro: expect.stringMatching(/permission denied/) });
+    expect(await comoPapel("orv_web", "update audit.alteracoes set depois = 'x'")).toEqual({
+      erro: expect.stringMatching(/permission denied/),
+    });
+  });
+});
+
+describe("crp.v_acompanhamento (#126)", () => {
+  it("traz só o acompanhamento, com o parceiro e a idade até o dia de referência", async () => {
+    const r = await comoPapel(
+      "orv_web",
+      `select v.protocolo, v.parceiro, v.idade_dias, v.versao,
+              (select dia from analytics.dia_referencia) - date '2026-02-05' as esperada
+       from crp.v_acompanhamento v`,
+    );
+    expect(r).toMatchObject({
+      linhas: [{ protocolo: "RP-2026-0000001", parceiro: "TRANSLUZ CARGAS LTDA", versao: 1 }],
+    });
+    const [linha] = (r as { linhas: Record<string, unknown>[] }).linhas;
+    expect(linha?.idade_dias).toBe(linha?.esperada);
+
+    await conexao.client.query(
+      "update crp.protocolos set destino = 'arquivo', data_conclusao = '2026-02-10' where protocolo = 'RP-2026-0000001'",
+    );
+    expect(await comoPapel("orv_web", "select protocolo from crp.v_acompanhamento")).toEqual({
+      linhas: [],
+    });
+  });
+
+  it("o motor e a aplicação leem; o orv_readonly, que não lê a CRP, também não lê a view", async () => {
+    expect(await pode("orv_web", "crp.v_acompanhamento", "SELECT")).toBe(true);
+    expect(await pode("orv_engine", "crp.v_acompanhamento", "SELECT")).toBe(true);
+    for (const papel of ["orv_readonly", "orv_synth", "orv_cadastro"] as const) {
+      expect(await pode(papel, "crp.v_acompanhamento", "SELECT"), papel).toBe(false);
+    }
+    for (const privilegio of ["INSERT", "UPDATE", "DELETE"]) {
+      expect(await pode("orv_web", "crp.v_acompanhamento", privilegio), privilegio).toBe(false);
     }
   });
 });

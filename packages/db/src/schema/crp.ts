@@ -206,3 +206,34 @@ export const protocolosHistorico = crp.table(
     ),
   ],
 );
+
+/**
+ * O acompanhamento (telas.md, `/acompanhamento`): os protocolos com destino `acompanhamento`, com o nome do parceiro
+ * e a idade em dias corridos de `data_inicio` até o dia de referência do painel (`analytics.dia_referencia`), a
+ * mesma conta do `analytics.consolidada`. SQL escrito à mão na migration `0019`, com `security_invoker`: a view não
+ * dá a ninguém mais do que as tabelas dão. `existing()` diz ao drizzle-kit que ela não é gerada daqui.
+ */
+export const vAcompanhamento = crp
+  .view("v_acompanhamento", {
+    protocolo: text("protocolo").notNull(),
+    regiao: text("regiao").notNull(),
+    praca: text("praca").notNull(),
+    parceiroId: integer("parceiro_id").notNull(),
+    parceiro: text("parceiro").notNull(),
+    area: areaEnum("area"),
+    status: statusEnum("status"),
+    fase: faseEnum("fase").notNull(),
+    valor: numeric("valor", { precision: 14, scale: 2 }).notNull(),
+    dataDeposito: date("data_deposito").notNull(),
+    dataInicio: date("data_inicio").notNull(),
+    idadeDias: integer("idade_dias"),
+    analistaHub: text("analista_hub"),
+    estagioHub: text("estagio_hub"),
+    obsHub: text("obs_hub"),
+    analistaCentral: text("analista_central"),
+    estagioCentral: text("estagio_central"),
+    obsCentral: text("obs_central"),
+    versao: bigint("versao", { mode: "number" }).notNull(),
+    atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull(),
+  })
+  .existing();

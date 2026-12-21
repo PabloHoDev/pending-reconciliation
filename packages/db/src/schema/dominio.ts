@@ -120,6 +120,20 @@ export type TipoDeAviso = (typeof TIPOS_DE_AVISO)[number];
 export const ORIGENS_DE_ALTERACAO = ["motor", "usuario"] as const;
 export type OrigemDeAlteracao = (typeof ORIGENS_DE_ALTERACAO)[number];
 
+/**
+ * RN-09: as colunas de `crp.protocolos` que as equipes editam, as únicas que a aplicação altera. Toda alteração de
+ * origem `usuario` em `audit.alteracoes` é numa delas (`CHECK` da trilha e gatilho `crp.registrar_alteracao_da_equipe`).
+ */
+export const COLUNAS_DAS_EQUIPES = [
+  "analista_hub",
+  "estagio_hub",
+  "obs_hub",
+  "analista_central",
+  "estagio_central",
+  "obs_central",
+] as const;
+export type ColunaDasEquipes = (typeof COLUNAS_DAS_EQUIPES)[number];
+
 /** RN-13: as tabelas do cadastro que a gestão da CRP mantém, e o que cada alteração delas foi. */
 export const TABELAS_DO_CADASTRO = ["equipe", "parceiros_carteira", "parceiros_fora"] as const;
 export type TabelaDoCadastro = (typeof TABELAS_DO_CADASTRO)[number];
