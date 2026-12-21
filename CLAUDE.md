@@ -49,7 +49,10 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
 - Erro que vai para `audit.execucoes.mensagem` ou para o log passa por `mensagemDoErro` (`packages/engine/src/erros.ts`):
   ela traz a causa do Postgres e nunca os parâmetros, que na carga em massa são o extrato inteiro (#101).
 - Todo script que mexe em banco abre a conexão por `abrirBanco()` (`@orvalia/db/client`), nunca pelo driver direto:
-  é ali que `decidirConexao` recusa produção fora de produção (ADR-0002).
+  é ali que `decidirConexao` recusa produção fora de produção (ADR-0002). A aplicação web abre por
+  `bancoDaAplicacao()` (`apps/web/src/servidor/banco.ts`), sempre pelo driver `pg` (`@orvalia/db/postgres`).
+- Código que recebe o banco usa o tipo `BancoDaCrp` (e `TransacaoDaCrp`) do `@orvalia/db`, que serve ao PGlite e ao
+  `pg`, nunca o tipo de um driver. Do `execute` cru, leia só `rows`.
 
 ## Comandos
 
@@ -74,8 +77,17 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
   o `globalSetup` gera o mundo, o legado e os 10 primeiros dias uma vez por rodada, em segundo plano, numa pasta
   temporária, e cada arquivo espera a pasta e lê só o que precisa. No modo watch, cada teste calcula na hora. O teste do gerador em si continua simulando.
 - `npm run dev`: aplicação web (`apps/web`, Next.js) em `localhost:3000`. `npm run build` compila como no CI.
-- `@orvalia/db` exporta só domínio e esquema (código puro). O cliente PGlite fica em `@orvalia/db/client`: a aplicação
-  web não deve importá-lo, senão o build tenta empacotar caminhos de disco e o WASM.
+- `@orvalia/db` exporta só domínio, esquema e `decidirConexao` (código puro). O cliente PGlite fica em
+  `@orvalia/db/client`: a aplicação web não deve importá-lo, senão o build tenta empacotar caminhos de disco e o WASM.
+  O driver `pg` fica em `@orvalia/db/postgres`, que a aplicação importa.
+- `npm run db:servir [-- --porta 5433]`: serve o `.pglite/` pelo protocolo do Postgres em 127.0.0.1, para a aplicação
+  (`DATABASE_URL=postgresql://postgres@127.0.0.1:5433/postgres`, `ORV_AMBIENTE=local`). Enquanto roda, abrir a pasta
+  direto é recusado: os scripts usam as mesmas duas variáveis.
+- Testes do caminho do `pg` usam `criarPostgresDeTeste()` (`@orvalia/db/testing`): um PGlite em memória servido numa
+  porta livre, ou, com `ORV_TESTE_POSTGRES_URL`, um banco novo no Postgres do job `postgres` do CI. Os arquivos se
+  chamam `postgres.test.ts` (ou `banco.test.ts`, na web), que é o filtro do job.
+- Para adicionar dependência, se o `npm install` falhar com `edgesOut` (#53): escreva a versão exata no
+  `package.json`, rode `npm install --package-lock-only` e depois `npm ci`.
 - `npm run synth -- --advance`: avança o ERP gravado um dia útil, retomado de `erp.*` (semente, início e dia vêm de
   `erp.calendario`); no dia de extrato velho, lê o arquivo anterior em `data/raw/synth/extratos/`. Tem que sair igual à
   simulação contínua, e o `avanco.test.ts` confere: estado novo que a simulação guarde entre um dia e outro precisa

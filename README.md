@@ -153,6 +153,10 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   ([pr.ts](scripts/pr.ts)).
 - **Testes com o ID da regra no nome** (`RN-04: o banco deriva a fase de área + status`), rodando num Postgres de
   verdade (PGlite), sem Docker.
+- **Dois drivers, o mesmo banco.** Os scripts usam o PGlite; a aplicação usa sempre o `pg`, também na máquina, onde
+  o `npm run db:servir` serve o `.pglite/` pelo protocolo do Postgres. Um job do CI com Postgres 17 de verdade grava
+  dois dias pelo `pg` e confere que o banco fica igual, no hash, ao gravado no PGlite. Nenhum erro de conexão mostra a
+  URL ([ADR-0002](docs/adr/0002-postgres-pglite-local-neon-no-ar.md), [postgres.ts](packages/db/src/postgres.ts)).
 
 ## Arquitetura-alvo
 
@@ -226,7 +230,7 @@ números vêm do gerador; com dados reais, a mesma avaliação diria se algum mo
 | Camada     | Em uso                                                                            | Planejado                        |
 | ---------- | --------------------------------------------------------------------------------- | -------------------------------- |
 | Linguagem  | TypeScript estrito, Node.js 24, npm workspaces                                    |                                  |
-| Banco      | Postgres via PGlite (local e testes), Drizzle ORM e migrations                    | Neon no ar, com um branch por PR |
+| Banco      | Postgres via PGlite (local e testes) e driver `pg`, Drizzle ORM e migrations      | Neon no ar, com um branch por PR |
 | Aplicação  | Next.js (App Router), React, Tailwind CSS e shadcn/ui; Zod nos contratos do motor | ECharts                          |
 | Testes     | Vitest                                                                            | Playwright                       |
 | Qualidade  | ESLint, Prettier, GitHub Actions, Gitleaks, CodeQL, Dependabot                    |                                  |
@@ -237,7 +241,7 @@ números vêm do gerador; com dados reais, a mesma avaliação diria se algum mo
 | ADR                                                         | Decisão                                                                                                          |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | [0001](docs/adr/0001-stack-nextjs-typescript-monorepo.md)   | Uma linguagem do gerador à tela: TypeScript, Next.js e monorepo                                                  |
-| [0002](docs/adr/0002-postgres-pglite-local-neon-no-ar.md)   | Postgres em todos os ambientes: PGlite no local e nos testes, Neon no ar                                         |
+| [0002](docs/adr/0002-postgres-pglite-local-neon-no-ar.md)   | Postgres em todos os ambientes: PGlite no local e nos testes, Neon no ar; a aplicação sempre pelo driver `pg`    |
 | [0003](docs/adr/0003-destino-unico-por-protocolo.md)        | Um destino por protocolo, garantido pela chave primária em vez de por código                                     |
 | [0004](docs/adr/0004-seguranca-do-demo-publico.md)          | Segurança do demo aberto: limite de taxa no Postgres, sessão selada e operador pelo ID do GitHub                 |
 | [0005](docs/adr/0005-matching-de-parceiro-parecido.md)      | Aviso de parceiro parecido por Damerau-Levenshtein normalizada, limiar 0,94, escolhido por avaliação             |
@@ -261,7 +265,10 @@ docs/             Negócio, modelo de dados, telas, roteiro e ADRs
 
 ## Como rodar
 
-Requer Node.js 24 (veja `.nvmrc`). Não precisa instalar banco: o local usa Postgres embutido (PGlite).
+Requer Node.js 24 (veja `.nvmrc`). Não precisa instalar banco: o local usa Postgres embutido (PGlite). A aplicação
+conecta nele pelo `npm run db:servir`; copie o `.env.example` para `apps/web/.env.local` com
+`DATABASE_URL=postgresql://postgres@127.0.0.1:5433/postgres` e `ORV_AMBIENTE=local`. Com o servidor no ar, os
+scripts usam o mesmo par de variáveis (abrir a pasta direto é recusado).
 
 ```bash
 npm install
@@ -278,7 +285,8 @@ npm run avaliar:matching -- --sementes 200  # precisão × revocação do aviso 
 npm run avaliar:anomalias -- --sementes 20 --dias 120  # detecção de anomalias de volume contra os picos do gerador
 npm run avaliar:previsao -- --sementes 20 --dias 120   # erro de cada modelo de previsão de backlog, por horizonte
 npm run medir:execucao -- --repeticoes 7    # tempo de cada etapa da gravação de um dia (ADR-0006)
-npm run dev         # aplicação web em http://localhost:3000
+npm run db:servir   # serve o .pglite/ pelo protocolo do Postgres em 127.0.0.1:5433, para a aplicação
+npm run dev         # aplicação web em http://localhost:3000 (com o db:servir e o apps/web/.env.local)
 npm run build       # build de produção da aplicação, igual ao CI
 ```
 
