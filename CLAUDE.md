@@ -26,6 +26,9 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
   domínio (`ESTAGIOS_DAS_EQUIPES`, `estagiosQueAEquipeRegistra` em `@orvalia/db`, RN-12): mudou o catálogo, mude
   junto o `CHECK` (migration nova, gerada do schema) e, se mexer nos estágios do motor, a lista do gatilho
   `crp.conferir_estagio_da_equipe` (o `papeis.test.ts` confere as duas).
+- Toda edição como `orv_web` diz quem fez, na transação (`set_config('orv.usuario', …, true)`): o gatilho
+  `crp.registrar_alteracao_da_equipe` grava cada campo em `audit.alteracoes` e recusa a edição sem autor (ADR-0011).
+  Na aplicação, o autor vem de `autorDaEdicao` ("persona X, IP com hash Y"); no gerador, de `USUARIO_DAS_EQUIPES`.
 - O cadastro (equipe, carteira, parceiros de fora) é da gestão da CRP, no papel `orv_cadastro` (RN-13, ADR-0012),
   que o login da aplicação só alcança por `SET LOCAL ROLE` com `orv.usuario` na transação. Nunca dê colunas do
   cadastro ao `orv_web`. Tabela nova do cadastro concede ao `orv_cadastro`, ganha o gatilho

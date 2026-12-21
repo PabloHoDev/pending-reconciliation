@@ -19,7 +19,8 @@ um registro de tratativas só de inserção (data, autor, texto), com uma linha 
 **A observação continua um campo só, e a sequência de tratativas é a trilha de auditoria.**
 
 - Toda edição das equipes vai para `audit.alteracoes` com o valor de antes, o de depois, quem fez e quando. A
-  aplicação grava a própria trilha na Etapa 6 (#126), e a auditoria só recebe insert (migration `0005`).
+  aplicação grava a própria trilha na Etapa 6 (#126), por um gatilho do banco que recusa a edição sem quem a fez
+  (migration `0019`), e a auditoria só recebe insert (migration `0005`).
 - A tela do protocolo (`/protocolos/[id]`, #130) mostra a linha do tempo com cada estágio e cada observação, em ordem.
   Para quem lê, o resultado é o mesmo de um registro de tratativas.
 - O acompanhamento mostra só a observação atual, que é o que a equipe precisa para trabalhar a fila.
