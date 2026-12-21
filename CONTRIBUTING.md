@@ -61,12 +61,13 @@ git config core.hooksPath .githooks
 
 ## Ambientes
 
-| Ambiente        | Banco                | Deploy                |
-| --------------- | -------------------- | --------------------- |
-| Local           | PGlite em `.pglite/` | `npm run dev`         |
-| Preview         | Branch Neon por PR   | Automático a cada PR  |
-| Produção (demo) | Branch Neon `main`   | Só a partir da `main` |
+| Ambiente        | Banco                                                                  | Deploy                |
+| --------------- | ---------------------------------------------------------------------- | --------------------- |
+| Local           | PGlite em `.pglite/`, servido por `npm run db:servir` para a aplicação | `npm run dev`         |
+| Preview         | Branch Neon por PR                                                     | Automático a cada PR  |
+| Produção (demo) | Branch Neon `main`                                                     | Só a partir da `main` |
 
-Hoje só o ambiente local existe. Preview e produção chegam na Etapa 7 do [roteiro](docs/roadmap.md).
+Hoje só o ambiente local existe: não há banco nem aplicação no ar. Preview e produção chegam na Etapa 7 do
+[roteiro](docs/roadmap.md) (#138). Em todos eles os dados são sintéticos, gerados pela semente.
 
 Seed, testes e experimentos **nunca** rodam contra produção.

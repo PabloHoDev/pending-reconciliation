@@ -9,11 +9,18 @@ Motor de conciliação diária de repasses pendentes da **Orvalia Distribuição
 dados e aplicação web para operar o processo de ponta a ponta. Tudo roda com **dados sintéticos** gerados por
 semente.
 
+> [!NOTE]
+> **Projeto de portfólio, com dados 100% sintéticos.** A Orvalia, as regiões, os parceiros, os analistas e os
+> repasses são inventados por um gerador ([`packages/synth`](packages/synth)), sempre os mesmos para a mesma semente
+> (`--seed 42`). Nenhum dado vem de empresa, pessoa ou sistema real, e não há banco de produção com dado de verdade
+> por trás deste repositório. Qualquer pessoa reproduz o mundo inteiro na própria máquina, sem conta nem segredo:
+> `npm ci`, `npm run seed -- --start 2026-01-05 --days 60 --seed 42`.
+
 > **Situação:** em construção. As Etapas 0 a 5 de um roteiro que vai da 0 à 8 estão prontas (release `v0.4.0`): a
 > fundação, o gerador do mundo sintético, o funil de regras, a resolução de entidades, a gravação dos estados,
 > destinos, histórico e auditoria dos protocolos e a camada analítica, com anomalias de volume e previsão de backlog.
-> A próxima é a interface web com as personas (Etapa 6). Veja o [status por etapa](#status) e o
-> [roteiro](docs/roadmap.md).
+> Em andamento: a interface web com as personas (Etapa 6). O demo no ar chega na Etapa 7; até lá, tudo roda na
+> máquina de quem clona. Veja o [status por etapa](#status) e o [roteiro](docs/roadmap.md).
 
 ## O problema
 
@@ -23,7 +30,7 @@ quando cada uma termina, arquivar as concluídas e separar as devolvidas, sem pe
 de auditoria.
 
 Antes, isso era feito em planilhas compartilhadas, uma aba por região e macros rodadas à mão. Um protocolo podia
-ficar em dois arquivos ou em nenhum, e ninguém sabia quem tinha mudado o quê. As 11 regras de negócio do processo
+ficar em dois arquivos ou em nenhum, e ninguém sabia quem tinha mudado o quê. As 13 regras de negócio do processo
 estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
 
 ## O que este projeto demonstra
@@ -46,8 +53,8 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
 - **Idempotência no banco.** Um índice único parcial recusa uma segunda gravação do mesmo dia
   ([audit.ts](packages/db/src/schema/audit.ts)), e uma trava consultiva na transação deixa uma gravação por vez,
   para um dia anterior nunca terminar depois do seguinte ([ADR-0008](docs/adr/0008-uma-gravacao-por-vez.md)).
-- **Permissão por coluna no banco (RN-09).** Quatro papéis com menor privilégio: o da aplicação só consegue alterar
-  os campos das equipes no protocolo, mesmo com um bug no código. Um gatilho sobe a versão a cada alteração, para o
+- **Permissão por coluna no banco (RN-09).** Cinco papéis com menor privilégio: o da aplicação só consegue alterar
+  os campos das equipes no protocolo, mesmo com um bug no código, e o da gestão só o cadastro (RN-13). Um gatilho sobe a versão a cada alteração, para o
   controle otimista funcionar sem a aplicação escrever nela. A trilha de auditoria só recebe insert: nem o papel do
   motor reescreve o funil ou os avisos de uma execução passada. Tudo testado com `SET ROLE`
   ([papeis.test.ts](packages/db/src/papeis.test.ts)).
@@ -171,7 +178,8 @@ flowchart LR
 - **Motor** em TypeScript: funções puras, regras versionadas, simulação por padrão e gravação numa transação só.
 - **Banco** Postgres em schemas por camada, com histórico SCD2, auditoria antes/depois e papéis com permissão por
   coluna ([modelo de dados](docs/modelo-de-dados.md)).
-- **Aplicação** Next.js com personas (hub regional, Central, operador) e o Painel CRP ([telas](docs/telas.md)).
+- **Aplicação** Next.js com personas (hub regional, Central, gestão da CRP, operador) e o Painel CRP
+  ([telas](docs/telas.md)), sempre pelo driver `pg`.
 - **Um mundo vivo:** no ar, o calendário fictício avança um dia útil por dia, via agendamento.
 
 ## Status
@@ -184,7 +192,7 @@ flowchart LR
 | 3     | Resolução de entidades avaliada (`v0.2.0`)             | ✅ pronta    |
 | 4     | Estados, destinos, SCD2, auditoria e travas (`v0.3.0`) | ✅ pronta    |
 | 5     | Camada analítica, anomalias e previsão (`v0.4.0`)      | ✅ pronta    |
-| 6     | Interface web com personas (`v0.5.0`)                  | ⏳ planejada |
+| 6     | Interface web com personas (`v0.5.0`)                  | 🔨 andamento |
 | 7     | Deploy, cron diário e restauração do demo (`v0.9.0`)   | ⏳ planejada |
 | 8     | README final, resultados e release (`v1.0.0`)          | ⏳ planejada |
 
@@ -224,6 +232,17 @@ melhor previsão medida é a mais simples, "amanhã como hoje", e o que ela info
 backlog total costuma estar a ~2 % do atual, e o de uma região a ~7 %. Um dia fora dessa faixa é sinal para olhar o
 gráfico de controle: ou entrou um pico de novos, que a detecção de anomalias marca, ou as conclusões pararam. Os
 números vêm do gerador; com dados reais, a mesma avaliação diria se algum modelo passa a bater o baseline.
+
+A Etapa 6 está em andamento. Já estão prontos:
+
+- a base da interface: Tailwind, shadcn/ui, tema, formatos brasileiros e tabela paginada no servidor;
+- a entrada por persona, com sessão selada e autorização no servidor;
+- o limite de taxa por IP no Postgres;
+- o catálogo de estágios das equipes (RN-12);
+- a gestão do cadastro num papel próprio (RN-13);
+- o driver `pg`, pelo qual a aplicação conecta ao banco também na máquina.
+
+As telas vêm a seguir, a começar pelo acompanhamento por região (#126).
 
 ## Stack
 
@@ -271,7 +290,7 @@ conecta nele pelo `npm run db:servir`; copie o `.env.example` para `apps/web/.en
 scripts usam o mesmo par de variáveis (abrir a pasta direto é recusado).
 
 ```bash
-npm install
+npm ci              # instala exatamente o que está no lockfile
 npm run check       # format, lint, typecheck e testes, igual ao CI
 npm run db:migrate  # cria o banco local em .pglite/ com o esquema atual
 npm run synth -- --start 2026-01-05 --days 60 --seed 42  # mundo, ERP e extratos (~600 MB em data/raw/synth/)

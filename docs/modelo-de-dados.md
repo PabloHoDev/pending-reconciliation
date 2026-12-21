@@ -235,7 +235,8 @@ garante a segunda camada: mesmo com um bug na aplicação, o papel `orv_web` nã
 - Não há `ALTER DEFAULT PRIVILEGES`: **cada migration que cria tabela ou schema concede, ali mesmo**, o que cada
   papel pode fazer nela. Por isso a tabela acima mostra o destino; hoje valem as permissões sobre `crp`,
   `audit`, `raw` e `staging` (migrations `0001`, `0003`, `0004`, `0005` e `0006`), as do `orv_synth` sobre `erp` (lê, escreve e apaga)
-  e as de `analytics` (migrations `0007` e `0010`): `orv_engine`, `orv_web` e `orv_readonly` só leem, e o motor tem `MAINTAIN`
+  as de `analytics` (migrations `0007` e `0010`), as do `orv_cadastro` no cadastro (`0017`) e as de `demo` (`0018`):
+  em `analytics`, `orv_engine`, `orv_web` e `orv_readonly` só leem, e o motor tem `MAINTAIN`
   nas views materializadas para dar o refresh sem ser dono delas (Postgres 17 ou mais novo). `orv_readonly` lê a
   consolidada sem ler a CRP: a view roda com a permissão do dono. `raw` e `staging` são só do motor: nem a aplicação lê.
 - `orv_engine` tem `SELECT`, `INSERT` e `UPDATE`, sem `DELETE` nem `TRUNCATE`: protocolo não some, muda de destino.
@@ -247,8 +248,8 @@ garante a segunda camada: mesmo com um bug na aplicação, o papel `orv_web` nã
 - `packages/db/src/papeis.test.ts` roda no PGlite com `SET ROLE` e confere tudo isso, inclusive que **toda** tabela
   de `crp` e `audit` tem permissão para o motor e para a aplicação, que o motor só altera `audit.execucoes` em
   `audit`, que o `UPDATE` do `orv_web` vale exatamente para as seis colunas das equipes, e coluna a coluna o que o
-  `orv_cadastro` inclui e altera. O PGlite suporta papéis,
-  permissão por coluna e gatilhos como o Postgres.
+  `orv_cadastro` inclui e altera. O PGlite suporta papéis, permissão por coluna e gatilhos como o Postgres, e o job
+  `postgres` do CI aplica as mesmas migrations num Postgres 17 de verdade (ADR-0002).
 
 ## 6. `analytics` · o que o painel lê
 
