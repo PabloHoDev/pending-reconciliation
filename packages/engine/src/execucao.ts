@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { schema } from "@orvalia/db";
-import type { ConexaoPGlite } from "@orvalia/db/client";
+import type { BancoDaCrp } from "@orvalia/db";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   atualizarEstados,
@@ -25,7 +25,7 @@ import { aplicarFunil, RESULTADOS_DO_FUNIL, type Funil } from "./funil.ts";
 import { centavosParaNumeric, nascer, type CadastroDoParceiro } from "./nascimento.ts";
 import { VERSAO_REGRAS } from "./versao.ts";
 
-type Banco = ConexaoPGlite["db"];
+type Banco = BancoDaCrp;
 type Transacao = Parameters<Parameters<Banco["transaction"]>[0]>[0];
 
 /** O papel com que o motor grava: escreve em raw, staging, crp e audit, e só apaga a janela de 7 dias. */

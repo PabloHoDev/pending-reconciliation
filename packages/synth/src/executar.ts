@@ -1,6 +1,6 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { ConexaoPGlite } from "@orvalia/db/client";
+import type { BancoDaCrp } from "@orvalia/db";
 import { ehDiaUtil } from "./calendario.ts";
 import { defeitoDoDia, type DefeitoDoDia } from "./defeitos.ts";
 import type { Gabarito } from "./gabarito.ts";
@@ -58,7 +58,7 @@ export function validarOpcoes(opcoes: OpcoesSynth): void {
  */
 export async function executarSynth(
   opcoes: OpcoesSynth,
-  db: ConexaoPGlite["db"],
+  db: BancoDaCrp,
   progresso: (mensagem: string) => void = () => {},
 ): Promise<ResumoSynth> {
   validarOpcoes(opcoes);

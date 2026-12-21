@@ -1,4 +1,4 @@
-import type { ConexaoPGlite } from "@orvalia/db/client";
+import type { BancoDaCrp } from "@orvalia/db";
 import {
   criarSimulacao,
   defeitoDoDia,
@@ -13,7 +13,7 @@ import {
 import { sql } from "drizzle-orm";
 import { gravar, type ResultadoDaExecucao } from "../execucao.ts";
 
-type Banco = ConexaoPGlite["db"];
+type Banco = BancoDaCrp;
 
 export interface OpcoesDaSemeadura {
   /** Primeiro dia de negócio (dia útil, `AAAA-MM-DD`). */

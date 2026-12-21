@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { schema } from "@orvalia/db";
-import type { ConexaoPGlite } from "@orvalia/db/client";
+import type { BancoDaCrp } from "@orvalia/db";
 import { eq, sql } from "drizzle-orm";
 import { proximoDiaUtil } from "./calendario.ts";
 import { defeitoDoDia, type DefeitoDoDia } from "./defeitos.ts";
@@ -16,7 +16,7 @@ import {
 import { gerarMundo } from "./mundo.ts";
 import { retomarSimulacao, type ExtratoAnterior } from "./simulacao.ts";
 
-type Banco = ConexaoPGlite["db"];
+type Banco = BancoDaCrp;
 
 /** O banco não tem de onde avançar: falta o `npm run synth`, ou falta o arquivo de que o dia precisa. */
 export class AvancoRecusado extends Error {

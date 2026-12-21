@@ -1,6 +1,11 @@
-import { estagiosQueAEquipeRegistra, schema, type Destino, type Equipe } from "@orvalia/db";
+import {
+  estagiosQueAEquipeRegistra,
+  schema,
+  type BancoDaCrp,
+  type Destino,
+  type Equipe,
+} from "@orvalia/db";
 import { and, eq, sql } from "drizzle-orm";
-import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import {
   CAMPOS_DA_EQUIPE,
@@ -141,8 +146,8 @@ export function decidirEdicao(
   return { ok: true };
 }
 
-// Qualquer banco Postgres do Drizzle com o esquema da CRP: PGlite no local e nos testes, Neon no ar.
-export type BancoDaAplicacao = PgDatabase<PgQueryResultHKT, typeof schema>;
+// O banco da CRP por qualquer driver: PGlite nos testes, `pg` na aplicação (servidor/banco.ts, ADR-0002).
+export type BancoDaAplicacao = BancoDaCrp;
 
 export type ResultadoDaEdicao =
   { ok: true; versao: number } | { ok: false; motivo: MotivoDaRecusa; mensagem: string };

@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { schema } from "@orvalia/db";
 import type { ConexaoPGlite } from "@orvalia/db/client";
 import { criarBancoDeTeste } from "@orvalia/db/testing";
@@ -13,6 +12,7 @@ import {
 } from "@orvalia/synth";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { METRICAS_DE_VOLUME } from "./anomalias.ts";
+import { hashDoBanco } from "./hash-do-banco.ts";
 import { proximosDiasUteis, TOTAL } from "./previsao.ts";
 import {
   atualizarPainel,
@@ -38,32 +38,6 @@ const consultar = async <T = Record<string, unknown>>(sql: string, params: unkno
 const contar = async (sql: string, params: unknown[] = []) =>
   (await consultar<{ n: number }>(`select count(*)::int as n from ${sql}`, params))[0]?.n;
 
-/**
- * O conteúdo de todas as tabelas de `crp`, `audit`, `raw` e `staging`, num hash. Ficam de fora o que muda a cada
- * rodada sem mudar o resultado: identificadores gerados (`uuid` e identidade), carimbos de tempo e os tempos por
- * etapa. As linhas entram ordenadas pelo próprio conteúdo, então a ordem de inserção não importa.
- */
-async function hashDoBanco(): Promise<string> {
-  const colunas = await consultar<{ tabela: string; coluna: string }>(`
-    select c.table_schema || '.' || c.table_name as tabela, c.column_name as coluna
-    from information_schema.columns c
-    join information_schema.tables t using (table_schema, table_name)
-    where c.table_schema in ('crp', 'audit', 'raw', 'staging') and t.table_type = 'BASE TABLE'
-      and c.data_type <> 'uuid' and c.data_type not like 'timestamp%' and c.is_identity = 'NO'
-      and c.column_name <> 'tempos_ms'
-    order by 1, c.ordinal_position`);
-  const porTabela = Map.groupBy(colunas, (c) => c.tabela);
-  const hash = createHash("sha256");
-  for (const [tabela, cols] of [...porTabela].sort(([a], [b]) => a.localeCompare(b))) {
-    const lista = cols.map((c) => `'${c.coluna}', "${c.coluna}"`).join(", ");
-    const [linha] = await consultar<{ conteudo: string | null }>(
-      `select string_agg(x, E'\\n' order by x) as conteudo
-       from (select jsonb_build_object(${lista})::text as x from ${tabela}) t`,
-    );
-    hash.update(`${tabela}\n${linha?.conteudo ?? ""}\n`);
-  }
-  return hash.digest("hex");
-}
 let hashDepoisDaGravacao: string;
 const contagens = async () => ({
   protocolos: await contar("crp.protocolos"),
@@ -86,7 +60,7 @@ beforeAll(async () => {
     );
     if (i < DIAS - 1) equipes.push(await editarCrp(conexao.db, dia.dia, 42));
   }
-  hashDepoisDaGravacao = await hashDoBanco();
+  hashDepoisDaGravacao = await hashDoBanco(conexao.db);
 }, TIMEOUT_MS);
 
 afterAll(() => conexao?.fechar());
