@@ -40,6 +40,38 @@ jobs:
           git add -N packages/db/drizzle
           git diff --exit-code -- packages/db/drizzle
 
+  postgres:
+    name: Postgres de verdade (driver pg)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # O caminho do ar (ADR-0002): migrations, motor, gerador e aplicação pelo driver pg num Postgres 17, com os
+    # papéis orv_*. Sem segredo: o banco nasce e morre com o job.
+    services:
+      postgres:
+        image: postgres:17.12@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ORV_TESTE_POSTGRES_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Os papéis são do servidor inteiro: um arquivo por vez, para duas migrations não criarem o mesmo papel juntas.
+      - run: npx vitest run postgres.test banco.test --no-file-parallelism
+
   gitleaks:
     name: Segredos (Gitleaks)
     runs-on: ubuntu-latest
