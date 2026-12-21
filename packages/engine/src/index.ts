@@ -40,6 +40,7 @@ export {
   type VolumeAvaliado,
 } from "./anomalias.ts";
 export { derivarFase } from "./fase.ts";
+export { PARAMETROS_PREVISAO, TOTAL } from "./previsao.ts";
 export {
   AREAS_DO_FUNIL,
   RESULTADOS_DO_FUNIL,
