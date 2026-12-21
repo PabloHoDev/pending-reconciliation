@@ -10,6 +10,7 @@ import { z } from "zod";
 import {
   CAMPOS_DA_EQUIPE,
   CAMPOS_EDITAVEIS,
+  NOMES_DAS_PERSONAS,
   equipeDaPersona,
   type CampoDaEquipe,
   type Sessao,
@@ -25,7 +26,8 @@ import {
  *    região, no hub) e observação curta, sem caractere de controle;
  * 5. a `versao` lida ainda é a do banco (controle otimista).
  *
- * O banco é a segunda camada: a edição roda como `orv_web`, que só tem `UPDATE` nos campos das equipes.
+ * O banco é a segunda camada: a edição roda como `orv_web`, que só tem `UPDATE` nos campos das equipes, e o gatilho
+ * `crp.registrar_alteracao_da_equipe` grava cada campo alterado em `audit.alteracoes`, com quem fez (`orv.usuario`).
  */
 
 /** Até 280 caracteres, guardados e exibidos como texto puro (ADR-0004, item 2). */
@@ -146,20 +148,65 @@ export function decidirEdicao(
   return { ok: true };
 }
 
+/** Quantos caracteres do HMAC do IP vão para a trilha: identificam o visitante sem guardar o IP (ADR-0004). */
+export const CARACTERES_DO_HASH_NA_TRILHA = 12;
+
+/**
+ * Quem fez a edição, como vai para `audit.alteracoes.usuario`: "persona X, IP com hash Y" (`modelo-de-dados.md`).
+ * `chaveDoIp` já é o HMAC do IP (`limite.ts`); o IP bruto nunca chega aqui.
+ */
+export function autorDaEdicao(sessao: Sessao, chaveDoIp: string): string {
+  const persona =
+    sessao.persona === "hub"
+      ? `${NOMES_DAS_PERSONAS.hub} ${sessao.regiao}`
+      : NOMES_DAS_PERSONAS[sessao.persona];
+  return `persona ${persona}, IP com hash ${chaveDoIp.slice(0, CARACTERES_DO_HASH_NA_TRILHA)}`;
+}
+
+/**
+ * O `SET` do `UPDATE`, com a chave escrita à mão para cada campo da equipe. O campo já passou pelo `z.enum` de
+ * `CAMPOS_EDITAVEIS`, mas o nome da coluna que se escreve nunca sai direto do pedido: é uma das seis chaves daqui.
+ */
+export function atribuicaoDoCampo(campo: CampoDaEquipe, valor: string | null) {
+  switch (campo) {
+    case "analistaHub":
+      return { analistaHub: valor };
+    case "estagioHub":
+      return { estagioHub: valor };
+    case "obsHub":
+      return { obsHub: valor };
+    case "analistaCentral":
+      return { analistaCentral: valor };
+    case "estagioCentral":
+      return { estagioCentral: valor };
+    case "obsCentral":
+      return { obsCentral: valor };
+  }
+}
+
 // O banco da CRP por qualquer driver: PGlite nos testes, `pg` na aplicação (servidor/banco.ts, ADR-0002).
 export type BancoDaAplicacao = BancoDaCrp;
 
 export type ResultadoDaEdicao =
-  { ok: true; versao: number } | { ok: false; motivo: MotivoDaRecusa; mensagem: string };
+  | { ok: true; versao: number }
+  | {
+      ok: false;
+      motivo: MotivoDaRecusa;
+      mensagem: string;
+      /** No conflito de versão: o valor e a versão que estão no banco agora, para a pessoa refazer em cima deles. */
+      atual?: { valor: string | null; versao: number };
+    };
 
 /**
- * Edita um campo de equipe de um protocolo, numa transação como `orv_web`. Recusa sem tocar no banco quando a
- * decisão é não; com a decisão sim, a escrita só vale sobre a versão lida.
+ * Edita um campo de equipe de um protocolo, numa transação como `orv_web`, em nome de `autor` (`autorDaEdicao`).
+ * Recusa sem tocar no banco quando a decisão é não; com a decisão sim, a escrita só vale sobre a versão lida, e a
+ * trilha entra na mesma transação, pelo gatilho do banco.
  */
 export async function editarCampoDaEquipe(
   db: BancoDaAplicacao,
   sessao: Sessao | undefined,
   entrada: unknown,
+  autor: string,
 ): Promise<ResultadoDaEdicao> {
   const lido = esquemaDoPedido.safeParse(entrada);
   if (!lido.success) {
@@ -174,6 +221,7 @@ export async function editarCampoDaEquipe(
   const { protocolos, membrosEquipe } = schema;
   return db.transaction(async (tx) => {
     await tx.execute(sql.raw(`set local role ${PAPEL_DA_APLICACAO}`));
+    await tx.execute(sql`select set_config('orv.usuario', ${autor}, true)`);
     const [protocolo] = await tx
       .select({ regiao: protocolos.regiao, destino: protocolos.destino })
       .from(protocolos)
@@ -200,15 +248,21 @@ export async function editarCampoDaEquipe(
 
     const editados = await tx
       .update(protocolos)
-      .set({ [pedido.campo]: pedido.valor })
+      .set(atribuicaoDoCampo(pedido.campo, pedido.valor))
       .where(and(eq(protocolos.protocolo, pedido.protocolo), eq(protocolos.versao, pedido.versao)))
       .returning({ versao: protocolos.versao });
     const [editado] = editados;
     if (editado === undefined) {
+      const [atual] = await tx
+        .select({ valor: protocolos[pedido.campo], versao: protocolos.versao })
+        .from(protocolos)
+        .where(eq(protocolos.protocolo, pedido.protocolo));
       return {
         ok: false,
         motivo: "conflito_de_versao",
-        mensagem: "Outra pessoa alterou este protocolo. Recarregue e tente de novo.",
+        mensagem:
+          "Outra pessoa alterou este protocolo depois que você abriu a tela. Confira o valor atual e refaça.",
+        ...(atual === undefined ? {} : { atual }),
       } as const;
     }
     return { ok: true, versao: editado.versao } as const;

@@ -149,6 +149,13 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   recusa à aplicação o estágio do motor e a mudança fora do acompanhamento, também para os logins membros do
   `orv_web` ([papeis.test.ts](packages/db/src/papeis.test.ts)). A sequência de tratativas fica na trilha de auditoria
   ([ADR-0011](docs/adr/0011-observacao-e-trilha-das-tratativas.md)).
+- **Edição das equipes conferida no servidor e registrada pelo banco (RN-09).** Na tela de acompanhamento, cada
+  edição passa pela persona e pela região do cookie selado, pelo campo da equipe, pelo catálogo de estágios, pelo
+  limite de taxa por IP e pela versão do protocolo; no conflito, a tela mostra o valor atual e pede para refazer
+  ([autorizacao.ts](apps/web/src/servidor/autorizacao.ts), [edicao.ts](apps/web/src/servidor/edicao.ts)). Um gatilho
+  grava cada campo alterado em `audit.alteracoes`, com quem fez ("persona X, IP com hash Y"), e recusa a edição sem
+  autor, então nenhuma alteração da aplicação fica fora da trilha
+  ([papeis.test.ts](packages/db/src/papeis.test.ts)).
 - **Cadastro mantido pela gestão da CRP, num papel próprio (RN-13).** Revisão dos avisos de parecido, entrada e
   saída de parceiro da carteira e troca de analista ficam com o `orv_cadastro`, com `INSERT` e `UPDATE` por coluna e
   sem `DELETE`. O login da aplicação o recebe sem herdar e só entra nele por `SET ROLE`. Gatilhos recusam o cadastro
@@ -240,9 +247,11 @@ A Etapa 6 está em andamento. Já estão prontos:
 - o limite de taxa por IP no Postgres;
 - o catálogo de estágios das equipes (RN-12);
 - a gestão do cadastro num papel próprio (RN-13);
-- o driver `pg`, pelo qual a aplicação conecta ao banco também na máquina.
+- o driver `pg`, pelo qual a aplicação conecta ao banco também na máquina;
+- a tela de acompanhamento, uma guia por região, com filtros e a edição dos campos das equipes gravada na trilha de
+  auditoria (#126).
 
-As telas vêm a seguir, a começar pelo acompanhamento por região (#126).
+As outras telas vêm a seguir, a começar pelo painel (#127).
 
 ## Stack
 

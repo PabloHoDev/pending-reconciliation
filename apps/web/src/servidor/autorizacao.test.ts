@@ -4,13 +4,22 @@ import { criarBancoDeTeste, TIMEOUT_BANCO_MS } from "@orvalia/db/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Sessao } from "../lib/personas.ts";
-import { editarCampoDaEquipe, type Pedido } from "./autorizacao.ts";
+import { CAMPOS_EDITAVEIS } from "../lib/personas.ts";
+import {
+  atribuicaoDoCampo,
+  autorDaEdicao,
+  editarCampoDaEquipe,
+  type Pedido,
+} from "./autorizacao.ts";
 
 const { regioes, filiais, membrosEquipe, parceirosCarteira, protocolos } = schema;
 
 const HUB_R03: Sessao = { persona: "hub", regiao: "R03", emitidaEm: 0 };
 const CENTRAL: Sessao = { persona: "central", emitidaEm: 0 };
 const GESTAO: Sessao = { persona: "gestao", emitidaEm: 0 };
+
+/** O HMAC do IP já calculado (`limite.ts`): a autorização só recebe a chave, nunca o IP. */
+const CHAVE_DO_IP = "3f2a9c1b0d4e".padEnd(64, "0");
 
 let conexao: ConexaoPGlite;
 
@@ -60,6 +69,7 @@ afterAll(() => conexao?.fechar());
 
 beforeEach(async () => {
   const { db } = conexao;
+  await conexao.client.query("delete from audit.alteracoes");
   await db.delete(protocolos);
   const base = {
     base: "2026" as const,
@@ -104,7 +114,21 @@ async function protocolo(id: string) {
 }
 
 const editar = (sessao: Sessao | undefined, pedido: Pedido) =>
-  editarCampoDaEquipe(conexao.db, sessao, pedido);
+  editarCampoDaEquipe(
+    conexao.db,
+    sessao,
+    pedido,
+    sessao === undefined ? "ninguém" : autorDaEdicao(sessao, CHAVE_DO_IP),
+  );
+
+/** A trilha das equipes (origem `usuario`), em ordem. */
+async function trilha() {
+  const { rows } = await conexao.client.query(
+    `select usuario, protocolo, campo, antes, depois from audit.alteracoes
+     where origem = 'usuario' order by id`,
+  );
+  return rows;
+}
 
 describe("autorização da edição no servidor (ADR-0004, item 4)", () => {
   it("RN-09: o hub da R03 edita o estágio do hub num protocolo da R03, e a versão sobe", async () => {
@@ -185,7 +209,7 @@ describe("autorização da edição no servidor (ADR-0004, item 4)", () => {
       valor: "ENCERRADO",
       versao: antes.versao,
     };
-    expect(await editarCampoDaEquipe(conexao.db, CENTRAL, pedido)).toMatchObject({
+    expect(await editarCampoDaEquipe(conexao.db, CENTRAL, pedido, "x")).toMatchObject({
       ok: false,
       motivo: "pedido_invalido",
     });
@@ -257,10 +281,87 @@ describe("autorização da edição no servidor (ADR-0004, item 4)", () => {
       versao,
     });
     expect(await editar(HUB_R03, pedido("primeira"))).toMatchObject({ ok: true });
-    expect(await editar(HUB_R03, pedido("segunda"))).toMatchObject({
+    expect(await editar(HUB_R03, pedido("segunda"))).toEqual({
       ok: false,
       motivo: "conflito_de_versao",
+      mensagem: expect.stringMatching(/Confira o valor atual e refaça/),
+      atual: { valor: "primeira", versao: versao + 1 },
     });
     expect((await protocolo("RP-R03")).obsHub).toBe("primeira");
+    expect(await trilha()).toHaveLength(1);
+  });
+
+  it("ADR-0011: cada edição entra em audit.alteracoes, com antes, depois e quem fez", async () => {
+    let { versao } = await protocolo("RP-R03");
+    await editar(HUB_R03, {
+      protocolo: "RP-R03",
+      campo: "estagioHub",
+      valor: "EM ANÁLISE",
+      versao,
+    });
+    versao = (await protocolo("RP-R03")).versao;
+    await editar(HUB_R03, {
+      protocolo: "RP-R03",
+      campo: "estagioHub",
+      valor: ESTAGIO_DEVOLVIDO,
+      versao,
+    });
+    const r05 = await protocolo("RP-R05");
+    await editar(CENTRAL, {
+      protocolo: "RP-R05",
+      campo: "obsCentral",
+      valor: "<b>ok</b>",
+      versao: r05.versao,
+    });
+    const hub = "persona Analista do hub R03, IP com hash 3f2a9c1b0d4e";
+    expect(await trilha()).toEqual([
+      {
+        usuario: hub,
+        protocolo: "RP-R03",
+        campo: "estagio_hub",
+        antes: null,
+        depois: "EM ANÁLISE",
+      },
+      {
+        usuario: hub,
+        protocolo: "RP-R03",
+        campo: "estagio_hub",
+        antes: "EM ANÁLISE",
+        depois: ESTAGIO_DEVOLVIDO,
+      },
+      {
+        usuario: "persona Analista da Central, IP com hash 3f2a9c1b0d4e",
+        protocolo: "RP-R05",
+        campo: "obs_central",
+        antes: null,
+        depois: "<b>ok</b>",
+      },
+    ]);
+  });
+
+  it("ADR-0011: edição recusada não deixa rastro na trilha", async () => {
+    const { versao } = await protocolo("RP-R05");
+    await editar(HUB_R03, { protocolo: "RP-R05", campo: "obsHub", valor: "x", versao });
+    await editar(CENTRAL, { protocolo: "RP-R05", campo: "obsHub", valor: "x", versao });
+    await editar(CENTRAL, {
+      protocolo: "RP-R05",
+      campo: "obsCentral",
+      valor: "x",
+      versao: versao + 9,
+    });
+    expect(await trilha()).toEqual([]);
+  });
+
+  it("RN-09: cada campo da equipe escreve na própria coluna, e só nela", () => {
+    for (const campo of CAMPOS_EDITAVEIS) {
+      expect(atribuicaoDoCampo(campo, "x")).toEqual({ [campo]: "x" });
+    }
+  });
+
+  it("o autor leva a persona, a região do hub e só o começo do HMAC do IP", () => {
+    expect(autorDaEdicao(HUB_R03, CHAVE_DO_IP)).toBe(
+      "persona Analista do hub R03, IP com hash 3f2a9c1b0d4e",
+    );
+    expect(autorDaEdicao(CENTRAL, CHAVE_DO_IP)).not.toContain("000000");
   });
 });

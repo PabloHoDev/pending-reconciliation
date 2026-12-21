@@ -42,6 +42,7 @@ describe("o banco da aplicação (ADR-0002)", () => {
       conexao.db,
       { persona: "central", emitidaEm: 0 },
       { protocolo: "RP-2026-0000001", campo: "obsCentral", valor: "ok", versao: 1 },
+      "persona Analista da Central, IP com hash 000000000000",
     );
     expect(r).toMatchObject({ ok: false, motivo: "protocolo_nao_encontrado" });
     expect(await conexao.db.select().from(schema.protocolos)).toEqual([]);
