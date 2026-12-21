@@ -32,7 +32,9 @@ describe("funil do painel (#127)", () => {
     expect(Object.keys(NOMES_DAS_METRICAS).sort()).toEqual(Object.keys(METRICAS_DE_VOLUME).sort());
   });
 
-  it("a anomalia só vira link quando a tela de execuções existe (#128)", () => {
-    expect(enderecoDaExecucao("0b5e7c1a-0000-4000-8000-000000000000")).toBeNull();
+  it("a anomalia leva à execução do dia (#128)", () => {
+    expect(enderecoDaExecucao("0b5e7c1a-0000-4000-8000-000000000000")).toBe(
+      "/execucoes/0b5e7c1a-0000-4000-8000-000000000000",
+    );
   });
 });
