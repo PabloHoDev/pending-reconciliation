@@ -1,8 +1,7 @@
-import { abrirBanco, decidirConexao } from "../client.ts";
+import { decidirConexao, migrarBanco } from "../client.ts";
 
 const conexao = decidirConexao(process.env);
-const { fechar } = await abrirBanco();
-await fechar();
+await migrarBanco();
 console.log(
   conexao.tipo === "pglite"
     ? `Migrations aplicadas no PGlite em ${conexao.pasta ?? ".pglite/"}`

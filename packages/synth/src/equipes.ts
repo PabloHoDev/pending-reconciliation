@@ -1,5 +1,5 @@
 import { ESTAGIO_DEVOLVIDO, ESTAGIOS_DAS_EQUIPES, schema } from "@orvalia/db";
-import type { ConexaoPGlite } from "@orvalia/db/client";
+import type { BancoDaCrp } from "@orvalia/db";
 import { and, eq, sql } from "drizzle-orm";
 import { criarAleatorio } from "./aleatorio.ts";
 
@@ -152,7 +152,7 @@ export function decidirEdicoes(
 /** O papel com que as equipes editam: o da aplicação, que só altera os campos delas (RN-09). */
 export const PAPEL_DAS_EQUIPES = "orv_web";
 
-type Banco = ConexaoPGlite["db"];
+type Banco = BancoDaCrp;
 
 /** Alguém alterou o protocolo depois que as equipes o leram. */
 export class EdicaoEmConflito extends Error {

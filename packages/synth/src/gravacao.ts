@@ -1,12 +1,12 @@
 import { schema } from "@orvalia/db";
-import type { ConexaoPGlite } from "@orvalia/db/client";
+import type { BancoDaCrp } from "@orvalia/db";
 import { sql } from "drizzle-orm";
 import type { DefeitoDoDia } from "./defeitos.ts";
 import type { Erp } from "./erp.ts";
 import type { Gabarito } from "./gabarito.ts";
 import type { Mundo } from "./mundo.ts";
 
-type Banco = ConexaoPGlite["db"];
+type Banco = BancoDaCrp;
 
 /** O papel que grava o ERP simulado: lê, escreve e apaga em `erp.*` e não alcança mais nada (menor privilégio). */
 export const PAPEL_DO_SYNTH = "orv_synth";

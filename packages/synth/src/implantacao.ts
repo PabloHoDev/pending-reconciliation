@@ -1,5 +1,5 @@
 import { ESTAGIOS_DO_ARQUIVO, normalizarNome, schema, type Base } from "@orvalia/db";
-import type { ConexaoPGlite } from "@orvalia/db/client";
+import type { BancoDaCrp } from "@orvalia/db";
 import { sql } from "drizzle-orm";
 import { diaUtilAnterior } from "./calendario.ts";
 import { ehConcluido, type Estado } from "./ciclo.ts";
@@ -9,7 +9,7 @@ import { centavosParaNumeric } from "./gravacao.ts";
 import type { Filial, Mundo, ParceiroCarteira } from "./mundo.ts";
 import { criarSimulacao } from "./simulacao.ts";
 
-type Banco = ConexaoPGlite["db"];
+type Banco = BancoDaCrp;
 
 /** O papel que grava a implantação: o do motor, que escreve em `crp` mas não apaga (menor privilégio). */
 export const PAPEL_DA_IMPLANTACAO = "orv_engine";
