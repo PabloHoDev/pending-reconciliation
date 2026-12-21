@@ -10,6 +10,28 @@ import { sql } from "drizzle-orm";
  * importa.
  */
 export async function hashDoBanco(db: BancoDaCrp): Promise<string> {
+  const hash = createHash("sha256");
+  for (const [tabela, conteudo] of Object.entries(await conteudoPorTabela(db))) {
+    hash.update(`${tabela}\n${conteudo}\n`);
+  }
+  return hash.digest("hex");
+}
+
+/** O hash de cada tabela, para o teste dizer qual delas diverge. */
+export async function hashPorTabela(db: BancoDaCrp): Promise<Record<string, string>> {
+  return Object.fromEntries(
+    Object.entries(await conteudoPorTabela(db)).map(([tabela, conteudo]) => [
+      tabela,
+      createHash("sha256").update(conteudo).digest("hex").slice(0, 16),
+    ]),
+  );
+}
+
+/**
+ * O conteúdo de cada tabela, em ordem de nome. As linhas são ordenadas com `collate "C"`: a ordem não pode depender
+ * da collation do servidor (o PGlite usa `C`; a imagem oficial do Postgres, `en_US.utf8`).
+ */
+async function conteudoPorTabela(db: BancoDaCrp): Promise<Record<string, string>> {
   const { rows: colunas } = await db.execute<{ tabela: string; coluna: string }>(sql`
     select c.table_schema || '.' || c.table_name as tabela, c.column_name as coluna
     from information_schema.columns c
@@ -19,14 +41,14 @@ export async function hashDoBanco(db: BancoDaCrp): Promise<string> {
       and c.column_name <> 'tempos_ms'
     order by 1, c.ordinal_position`);
   const porTabela = Map.groupBy(colunas, (c) => c.tabela);
-  const hash = createHash("sha256");
+  const conteudo: Record<string, string> = {};
   for (const [tabela, cols] of [...porTabela].sort(([a], [b]) => a.localeCompare(b))) {
     const lista = cols.map((c) => `'${c.coluna}', "${c.coluna}"`).join(", ");
     const { rows } = await db.execute<{ conteudo: string | null }>(
-      sql.raw(`select string_agg(x, E'\\n' order by x) as conteudo
+      sql.raw(`select string_agg(x, E'\\n' order by x collate "C") as conteudo
        from (select jsonb_build_object(${lista})::text as x from ${tabela}) t`),
     );
-    hash.update(`${tabela}\n${rows[0]?.conteudo ?? ""}\n`);
+    conteudo[tabela] = rows[0]?.conteudo ?? "";
   }
-  return hash.digest("hex");
+  return conteudo;
 }

@@ -10,7 +10,7 @@ import {
 } from "@orvalia/synth";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { gravar, type ResultadoDaExecucao } from "./execucao.ts";
-import { hashDoBanco } from "./hash-do-banco.ts";
+import { hashPorTabela } from "./hash-do-banco.ts";
 
 /**
  * O motor e o gerador pelo driver `pg` (ADR-0002), o caminho do ar: implantar, gravar dois dias com as equipes
@@ -25,7 +25,7 @@ const DIAS = 2;
 interface Roteiro {
   execucoes: ResultadoDaExecucao[];
   equipes: GabaritoDasEquipes[];
-  hash: string;
+  hashes: Record<string, string>;
 }
 
 async function rodarRoteiro(db: BancoDaCrp): Promise<Roteiro> {
@@ -44,7 +44,7 @@ async function rodarRoteiro(db: BancoDaCrp): Promise<Roteiro> {
     execucoes.push(await gravar(db, { dia: dia.dia, arquivo: dia.arquivo, texto: dia.csv }));
     if (i < DIAS - 1) equipes.push(await editarCrp(db, dia.dia, 42));
   }
-  return { execucoes, equipes, hash: await hashDoBanco(db) };
+  return { execucoes, equipes, hashes: await hashPorTabela(db) };
 }
 
 let postgres: PostgresDeTeste;
@@ -85,7 +85,8 @@ describe("motor e gerador pelo driver pg (ADR-0002)", () => {
     );
   });
 
-  it("o banco gravado pelo pg é igual ao gravado no PGlite direto", () => {
-    expect(pelopg.hash).toBe(pelopglite.hash);
+  it("o banco gravado pelo pg é igual ao gravado no PGlite direto, tabela a tabela", () => {
+    expect(Object.keys(pelopg.hashes).length).toBeGreaterThan(10);
+    expect(pelopg.hashes).toEqual(pelopglite.hashes);
   });
 });
