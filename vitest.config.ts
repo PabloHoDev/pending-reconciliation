@@ -24,8 +24,19 @@ export default defineConfig({
       { extends: true, test: { name: "scripts", root: "scripts" } },
       {
         extends: true,
-        // O alias `@/` é o mesmo do tsconfig da aplicação.
-        resolve: { alias: { "@/": fileURLToPath(new URL("apps/web/src/", import.meta.url)) } },
+        // O alias `@/` é o mesmo do tsconfig da aplicação. O caminho vai com barra normal: com a barra invertida do
+        // Windows, o Vite não troca o import (#157).
+        resolve: {
+          alias: [
+            {
+              find: /^@\//,
+              replacement: fileURLToPath(new URL("apps/web/src/", import.meta.url)).replaceAll(
+                "\\",
+                "/",
+              ),
+            },
+          ],
+        },
         test: { name: "@orvalia/web", root: "apps/web" },
       },
     ],
