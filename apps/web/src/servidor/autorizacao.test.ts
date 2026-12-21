@@ -4,7 +4,13 @@ import { criarBancoDeTeste, TIMEOUT_BANCO_MS } from "@orvalia/db/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Sessao } from "../lib/personas.ts";
-import { autorDaEdicao, editarCampoDaEquipe, type Pedido } from "./autorizacao.ts";
+import { CAMPOS_EDITAVEIS } from "../lib/personas.ts";
+import {
+  atribuicaoDoCampo,
+  autorDaEdicao,
+  editarCampoDaEquipe,
+  type Pedido,
+} from "./autorizacao.ts";
 
 const { regioes, filiais, membrosEquipe, parceirosCarteira, protocolos } = schema;
 
@@ -344,6 +350,12 @@ describe("autorização da edição no servidor (ADR-0004, item 4)", () => {
       versao: versao + 9,
     });
     expect(await trilha()).toEqual([]);
+  });
+
+  it("RN-09: cada campo da equipe escreve na própria coluna, e só nela", () => {
+    for (const campo of CAMPOS_EDITAVEIS) {
+      expect(atribuicaoDoCampo(campo, "x")).toEqual({ [campo]: "x" });
+    }
   });
 
   it("o autor leva a persona, a região do hub e só o começo do HMAC do IP", () => {

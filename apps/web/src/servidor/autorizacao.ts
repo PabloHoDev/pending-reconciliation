@@ -163,6 +163,27 @@ export function autorDaEdicao(sessao: Sessao, chaveDoIp: string): string {
   return `persona ${persona}, IP com hash ${chaveDoIp.slice(0, CARACTERES_DO_HASH_NA_TRILHA)}`;
 }
 
+/**
+ * O `SET` do `UPDATE`, com a chave escrita à mão para cada campo da equipe. O campo já passou pelo `z.enum` de
+ * `CAMPOS_EDITAVEIS`, mas o nome da coluna que se escreve nunca sai direto do pedido: é uma das seis chaves daqui.
+ */
+export function atribuicaoDoCampo(campo: CampoDaEquipe, valor: string | null) {
+  switch (campo) {
+    case "analistaHub":
+      return { analistaHub: valor };
+    case "estagioHub":
+      return { estagioHub: valor };
+    case "obsHub":
+      return { obsHub: valor };
+    case "analistaCentral":
+      return { analistaCentral: valor };
+    case "estagioCentral":
+      return { estagioCentral: valor };
+    case "obsCentral":
+      return { obsCentral: valor };
+  }
+}
+
 // O banco da CRP por qualquer driver: PGlite nos testes, `pg` na aplicação (servidor/banco.ts, ADR-0002).
 export type BancoDaAplicacao = BancoDaCrp;
 
@@ -227,7 +248,7 @@ export async function editarCampoDaEquipe(
 
     const editados = await tx
       .update(protocolos)
-      .set({ [pedido.campo]: pedido.valor })
+      .set(atribuicaoDoCampo(pedido.campo, pedido.valor))
       .where(and(eq(protocolos.protocolo, pedido.protocolo), eq(protocolos.versao, pedido.versao)))
       .returning({ versao: protocolos.versao });
     const [editado] = editados;
