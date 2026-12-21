@@ -152,6 +152,12 @@ export function decidirEdicoes(
 /** O papel com que as equipes editam: o da aplicação, que só altera os campos delas (RN-09). */
 export const PAPEL_DAS_EQUIPES = "orv_web";
 
+/**
+ * Quem as edições simuladas dizem ter feito (`orv.usuario`): toda edição como `orv_web` vai para `audit.alteracoes`
+ * com o autor, e sem autor o banco a recusa (migration `0019`).
+ */
+export const USUARIO_DAS_EQUIPES = "equipes simuladas (gerador)";
+
 type Banco = BancoDaCrp;
 
 /** Alguém alterou o protocolo depois que as equipes o leram. */
@@ -174,6 +180,7 @@ export async function editarCrp(
   const { protocolos } = schema;
   return db.transaction(async (tx) => {
     await tx.execute(sql.raw(`set local role ${PAPEL_DAS_EQUIPES}`));
+    await tx.execute(sql`select set_config('orv.usuario', ${USUARIO_DAS_EQUIPES}, true)`);
     const acompanhamento = await tx
       .select({
         protocolo: protocolos.protocolo,

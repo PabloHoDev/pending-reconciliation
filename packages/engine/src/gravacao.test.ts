@@ -69,7 +69,7 @@ describe(`gravar ${DIAS} dias seguidos (semente 42)`, () => {
   it("o banco depois dos dias gravados não muda sem querer (equivalência das otimizações, #61)", () => {
     // Mudou o resultado de propósito (regra, gerador ou esquema)? Confira e atualize este hash no mesmo commit.
     expect(hashDepoisDaGravacao).toBe(
-      "cb4a12639b171a646bfee02adc3bc3f8f559f3bd9d1d671823539d9c2da2bbeb",
+      "d98cf9231f33c4a0730989fb4fac7951072ed6a21ba433080f6391c10602545c",
     );
   });
 

@@ -34,6 +34,7 @@ const consultar = async <T = Record<string, unknown>>(texto: string, params: unk
 /** A edição da equipe, como `orv_web` (RN-09: só os campos dela), com o controle otimista da aplicação. */
 async function editarComoEquipe(tx: Parameters<NonNullable<EntradaDaExecucao["aoLerCrp"]>>[0]) {
   await tx.execute(sql.raw("set local role orv_web"));
+  await tx.execute(sql`select set_config('orv.usuario', 'persona de teste', true)`);
   const { rows } = await tx.execute(sql`
     update crp.protocolos set obs_hub = ${OBSERVACAO}
     where protocolo = ${alvo.protocolo} and versao = ${versaoAntes}

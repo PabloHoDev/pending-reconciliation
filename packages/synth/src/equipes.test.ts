@@ -8,6 +8,7 @@ import {
   editarCrp,
   PARAMETROS_EQUIPES,
   type ProtocoloDaEquipe,
+  USUARIO_DAS_EQUIPES,
 } from "./equipes.ts";
 import { implantarCrp } from "./implantacao.ts";
 import { simulacaoDeReferencia } from "./testing.ts";
@@ -131,6 +132,12 @@ describe("editarCrp na CRP implantada (semente 42)", () => {
           "select protocolo, area::text, destino::text from crp.protocolos order by protocolo",
         ),
       ).toEqual(antes);
+      // ADR-0011: cada campo editado entra na trilha, com as equipes simuladas como autoras.
+      const trilha = await consultar<{ usuario: string; protocolos: number }>(
+        `select usuario, count(distinct protocolo)::int as protocolos from audit.alteracoes
+         where origem = 'usuario' group by usuario`,
+      );
+      expect(trilha).toEqual([{ usuario: USUARIO_DAS_EQUIPES, protocolos: gabarito.editados }]);
       const [usuario] = await consultar<{ u: string }>("select current_user as u");
       expect(usuario?.u).not.toBe("orv_web");
     },
