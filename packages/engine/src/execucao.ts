@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { schema } from "@orvalia/db";
 import type { BancoDaCrp } from "@orvalia/db";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -24,6 +23,7 @@ import { mensagemDoErro } from "./erros.ts";
 import { aplicarFunil, RESULTADOS_DO_FUNIL, type Funil } from "./funil.ts";
 import { centavosParaNumeric, nascer, type CadastroDoParceiro } from "./nascimento.ts";
 import { VERSAO_REGRAS } from "./versao.ts";
+import pacote from "../package.json" with { type: "json" };
 
 type Banco = BancoDaCrp;
 type Transacao = Parameters<Parameters<Banco["transaction"]>[0]>[0];
@@ -86,11 +86,8 @@ export const VIEWS_DO_PAINEL = [
 /** Seção 4: simulação por padrão; gravar na CRP exige o modo de gravação, que só o operador usa. */
 export type ModoDaExecucao = "simulacao" | "gravacao";
 
-const VERSAO_MOTOR = (
-  JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
-    version: string;
-  }
-).version;
+// Importado, e não lido do disco: a aplicação web empacota a execução (#129), e o pacote não fica ao lado do código.
+const VERSAO_MOTOR = pacote.version;
 
 /** Linhas por `INSERT`, longe do limite de 65 mil parâmetros do Postgres. */
 const LOTE = 4000;
@@ -181,8 +178,20 @@ function cronometro() {
  * gravada, com o motivo; um erro inesperado desfaz tudo e fica registrado na própria execução, e o erro segue para
  * quem chamou.
  */
-export function simular(db: Banco, entrada: EntradaDaExecucao): Promise<ResultadoDaExecucao> {
-  return rodar(db, entrada, "simulacao");
+export function simular(
+  db: Banco,
+  entrada: EntradaDaExecucao,
+  opcoes: OpcoesDaSimulacao = {},
+): Promise<ResultadoDaExecucao> {
+  return rodar(db, entrada, "simulacao", opcoes.papel ?? PAPEL_DO_MOTOR);
+}
+
+export interface OpcoesDaSimulacao {
+  /**
+   * O papel com que a simulação roda. O padrão é o do motor; a aplicação web usa o `orv_simulacao` (ADR-0013), que
+   * tem o que a simulação precisa e não escreve na CRP. A gravação roda sempre como o motor.
+   */
+  papel?: string;
 }
 
 /**
@@ -192,17 +201,19 @@ export function simular(db: Banco, entrada: EntradaDaExecucao): Promise<Resultad
  * e não se grava um dia anterior a outro já gravado.
  */
 export function gravar(db: Banco, entrada: EntradaDaExecucao): Promise<ResultadoDaExecucao> {
-  return rodar(db, entrada, "gravacao");
+  return rodar(db, entrada, "gravacao", PAPEL_DO_MOTOR);
 }
 
 async function rodar(
   db: Banco,
   entrada: EntradaDaExecucao,
   modo: ModoDaExecucao,
+  papel: string,
 ): Promise<ResultadoDaExecucao> {
+  if (!/^orv_[a-z]+$/.test(papel)) throw new Error(`Papel inválido para a execução: ${papel}`);
   const { execucoes } = schema;
   const [execucao] = await db.transaction(async (tx) => {
-    await tx.execute(sql.raw(`set local role ${PAPEL_DO_MOTOR}`));
+    await tx.execute(sql.raw(`set local role ${papel}`));
     return tx
       .insert(execucoes)
       .values({
@@ -219,7 +230,7 @@ async function rodar(
   let tentativa = 0;
   try {
     resultado = await db.transaction(async (tx) => {
-      await tx.execute(sql.raw(`set local role ${PAPEL_DO_MOTOR}`));
+      await tx.execute(sql.raw(`set local role ${papel}`));
       // A trava fica com a transação de fora: entre uma tentativa e outra, nenhuma gravação entra (ADR-0008).
       if (modo === "gravacao") await travarGravacao(tx);
       // ADR-0009: cada tentativa num savepoint. Um conflito de versão desfaz só a tentativa, e a seguinte lê a CRP de
@@ -236,16 +247,20 @@ async function rodar(
   } catch (e) {
     const mensagem =
       e instanceof ConflitoDeVersao ? `${e.message} (${tentativa} tentativas)` : mensagemDoErro(e);
-    await db
-      .update(execucoes)
-      .set({
-        situacao: "erro",
-        codigoSaida: CODIGOS_DE_SAIDA.erro,
-        terminadaEm: new Date(),
-        mensagem,
-        tentativas: tentativa,
-      })
-      .where(eq(execucoes.id, execucao.id));
+    // Com o mesmo papel: o login da aplicação não altera audit.execucoes fora dele (ADR-0013).
+    await db.transaction(async (tx) => {
+      await tx.execute(sql.raw(`set local role ${papel}`));
+      await tx
+        .update(execucoes)
+        .set({
+          situacao: "erro",
+          codigoSaida: CODIGOS_DE_SAIDA.erro,
+          terminadaEm: new Date(),
+          mensagem,
+          tentativas: tentativa,
+        })
+        .where(eq(execucoes.id, execucao.id));
+    });
     throw e;
   }
   return resultado.situacao === "gravada" ? depoisDeGravar(db, resultado) : resultado;
