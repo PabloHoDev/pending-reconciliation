@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CamposDaEquipe } from "@/components/acompanhamento/campos-da-equipe";
 import { EdicaoDaEquipe } from "@/components/acompanhamento/edicao-da-equipe";
 import { CabecalhoDaTela } from "@/components/cabecalho-da-tela";
+import { enderecoDoProtocolo } from "@/lib/auditoria";
 import { BotaoSimularAgora } from "@/components/simulacao/formulario-de-simulacao";
 import { TabelaPaginada, type Coluna } from "@/components/tabela-paginada";
 import { Button } from "@/components/ui/button";
@@ -209,7 +210,14 @@ export default async function Acompanhamento({
     {
       chave: "protocolo",
       titulo: "Protocolo",
-      celula: (l) => <span className="font-mono text-xs whitespace-nowrap">{l.protocolo}</span>,
+      celula: (l) => (
+        <Link
+          href={enderecoDoProtocolo(l.protocolo)}
+          className="font-mono text-xs whitespace-nowrap text-primary underline-offset-4 hover:underline"
+        >
+          {l.protocolo}
+        </Link>
+      ),
     },
     {
       chave: "parceiro",

@@ -7,8 +7,10 @@ import { TabelaPaginada, type Coluna } from "@/components/tabela-paginada";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Celula } from "@/lib/exportacao";
+import { enderecoDoProtocolo, lerProtocolo } from "@/lib/auditoria";
 import {
   ABAS_DA_EXECUCAO,
+  type AbaDaExecucao,
   contagemDaAba,
   lerAba,
   lerIdDaExecucao,
@@ -32,12 +34,33 @@ export const metadata: Metadata = { title: "Execução do dia" };
 
 export const dynamic = "force-dynamic";
 
-function valorDaCelula(coluna: ColunaDaAba, valor: Celula) {
+/** As abas em que todo protocolo está na CRP: a célula leva à tela dele (#130). */
+const ABAS_COM_PROTOCOLO_NA_CRP: readonly AbaDaExecucao[] = [
+  "novos",
+  "atualizacoes",
+  "conclusao",
+  "arquivo",
+  "devolucao",
+  "quebras",
+];
+
+function valorDaCelula(coluna: ColunaDaAba, valor: Celula, comLink: boolean) {
   if (valor === null) return "—";
   if (typeof valor === "number") {
     return coluna.chave === "valor" ? formatarMoeda(valor) : formatarNumero(valor);
   }
-  return coluna.chave === "protocolo" ? <span className="whitespace-nowrap">{valor}</span> : valor;
+  if (coluna.chave !== "protocolo") return valor;
+  const protocolo = comLink ? lerProtocolo(valor) : undefined;
+  return protocolo === undefined ? (
+    <span className="whitespace-nowrap">{valor}</span>
+  ) : (
+    <Link
+      href={enderecoDoProtocolo(protocolo)}
+      className="whitespace-nowrap text-primary underline-offset-4 hover:underline"
+    >
+      {valor}
+    </Link>
+  );
 }
 
 export default async function ExecucaoDoDia({
@@ -58,11 +81,14 @@ export default async function ExecucaoDoDia({
   const paginacao = lerPaginacao(parametros);
   const conteudo = await consultarAba(db, execucao, aba, paginacao);
   const caminho = `/execucoes/${execucao.id}`;
+  // O novo da simulação ainda não nasceu na CRP: não tem tela.
+  const comLink =
+    ABAS_COM_PROTOCOLO_NA_CRP.includes(aba) && !(execucao.modo === "simulacao" && aba === "novos");
   const colunas: Coluna<{ n: number; celulas: Celula[] }>[] = conteudo.colunas.map((c, i) => ({
     chave: c.chave,
     titulo: c.titulo,
     numerica: c.numerica === true,
-    celula: (linha) => valorDaCelula(c, linha.celulas[i] ?? null),
+    celula: (linha) => valorDaCelula(c, linha.celulas[i] ?? null, comLink),
   }));
   const recusada = execucao.situacao === "recusada" || execucao.situacao === "erro";
 
