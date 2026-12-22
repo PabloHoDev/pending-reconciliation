@@ -61,6 +61,9 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
 - Todo script que mexe em banco abre a conexão por `abrirBanco()` (`@orvalia/db/client`), nunca pelo driver direto:
   é ali que `decidirConexao` recusa produção fora de produção (ADR-0002). A aplicação web abre por
   `bancoDaAplicacao()` (`apps/web/src/servidor/banco.ts`), sempre pelo driver `pg` (`@orvalia/db/postgres`).
+- A CSP (ADR-0004, item 6) vem do `apps/web/src/proxy.ts`, com nonce por requisição, e não tem `'unsafe-eval'` em
+  produção: script que a aplicação injeta recebe o nonce de `x-nonce`. Na web, o Zod vem de `@/lib/zod`, que liga o
+  `jitless` (o ESLint recusa o import direto de `zod` em `apps/web`).
 - Código que recebe o banco usa o tipo `BancoDaCrp` (e `TransacaoDaCrp`) do `@orvalia/db`, que serve ao PGlite e ao
   `pg`, nunca o tipo de um driver. Do `execute` cru, leia só `rows`.
 
