@@ -83,5 +83,7 @@ recebe esse papel sem herdar, como o `orv_cadastro` (ADR-0012).**
   sessão só e a trava é reentrante nela. O teste roda no job `postgres` do CI, no `banco.test.ts`.
 - O motor passou a importar a própria versão do `package.json`, em vez de ler o arquivo do disco. A aplicação
   empacota a execução, e o empacotador resolve o JSON.
+- A tela ERP Orvalia (#134) mostra o calendário e baixa o extrato de cada dia, que só existe em `raw`. Ela usa o
+  mesmo papel, numa transação `read only`: o `orv_web` continua sem `raw`, e a tela não carrega nem apaga nada.
 - Uma simulação ocupa uma conexão do pool por alguns segundos. O tempo na plataforma continua para medir no deploy
   (ADR-0004, #141).
