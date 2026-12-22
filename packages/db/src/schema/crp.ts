@@ -237,3 +237,85 @@ export const vAcompanhamento = crp
     atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull(),
   })
   .existing();
+
+/**
+ * RN-06: o arquivo do ano (telas.md, `/arquivo`), com o ano do depósito e o dia e a execução que trouxeram o protocolo
+ * (o período aberto do histórico; sem execução, a implantação). SQL escrito à mão na migration `0022`, com
+ * `security_invoker`.
+ */
+export const vArquivo = crp
+  .view("v_arquivo", {
+    protocolo: text("protocolo").notNull(),
+    anoDeposito: integer("ano_deposito").notNull(),
+    regiao: text("regiao").notNull(),
+    praca: text("praca").notNull(),
+    parceiroId: integer("parceiro_id").notNull(),
+    parceiro: text("parceiro").notNull(),
+    area: areaEnum("area"),
+    status: statusEnum("status"),
+    fase: faseEnum("fase").notNull(),
+    valor: numeric("valor", { precision: 14, scale: 2 }).notNull(),
+    dataDeposito: date("data_deposito").notNull(),
+    dataInicio: date("data_inicio").notNull(),
+    dataConclusao: date("data_conclusao"),
+    estagioHub: text("estagio_hub"),
+    estagioCentral: text("estagio_central"),
+    chegouEm: date("chegou_em"),
+    execucaoId: uuid("execucao_id"),
+  })
+  .existing();
+
+/**
+ * RN-07: os devolvidos e os marcados `DEVOLVIDO` que continuam no acompanhamento, nos dois estágios (vão na próxima
+ * gravação) ou em um só (ficam onde estão). Migration `0022`, com `security_invoker`.
+ */
+export const vDevolucoes = crp
+  .view("v_devolucoes", {
+    protocolo: text("protocolo").notNull(),
+    situacao: text("situacao").notNull(),
+    destino: destinoEnum("destino").notNull(),
+    regiao: text("regiao").notNull(),
+    praca: text("praca").notNull(),
+    parceiroId: integer("parceiro_id").notNull(),
+    parceiro: text("parceiro").notNull(),
+    area: areaEnum("area"),
+    status: statusEnum("status"),
+    fase: faseEnum("fase").notNull(),
+    valor: numeric("valor", { precision: 14, scale: 2 }).notNull(),
+    dataDeposito: date("data_deposito").notNull(),
+    dataInicio: date("data_inicio").notNull(),
+    estagioHub: text("estagio_hub"),
+    estagioCentral: text("estagio_central"),
+    chegouEm: date("chegou_em"),
+    execucaoId: uuid("execucao_id"),
+    marcadoEm: timestamp("marcado_em", { withTimezone: true }),
+  })
+  .existing();
+
+/**
+ * RN-08: cada área ou status que as gravações apontaram em branco num protocolo, uma linha por protocolo e campo:
+ * desde quando (a primeira gravação que apontou, e qual), a última vez, em quantas gravações, de que jeito da última
+ * vez e se o campo continua em branco na CRP. Migration `0022`, com `security_invoker`.
+ */
+export const vQuebrasRegra = crp
+  .view("v_quebras_regra", {
+    protocolo: text("protocolo").notNull(),
+    campo: text("campo").notNull(),
+    destino: destinoEnum("destino").notNull(),
+    regiao: text("regiao").notNull(),
+    praca: text("praca").notNull(),
+    parceiroId: integer("parceiro_id").notNull(),
+    parceiro: text("parceiro").notNull(),
+    area: areaEnum("area"),
+    status: statusEnum("status"),
+    fase: faseEnum("fase").notNull(),
+    valor: numeric("valor", { precision: 14, scale: 2 }).notNull(),
+    dataInicio: date("data_inicio").notNull(),
+    desde: date("desde").notNull(),
+    execucaoId: uuid("execucao_id").notNull(),
+    ultimaVez: date("ultima_vez").notNull(),
+    origemUltima: text("origem_ultima").notNull(),
+    gravacoes: integer("gravacoes").notNull(),
+    emBrancoNaCrp: boolean("em_branco_na_crp").notNull(),
+  })
+  .existing();
