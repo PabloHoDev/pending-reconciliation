@@ -40,6 +40,9 @@ CONFLICT DO UPDATE` atômico), não em memória: numa função serverless cada r
 - **Uma simulação por vez**, com `pg_try_advisory_lock`: se outra está rodando, a resposta é "tente em instantes"
   em vez de fila. O resultado da simulação do dia fica em cache, com chave pelo dia de negócio, pelo defeito
   injetado e pela maior `versao` dos protocolos: sem edição nova, a mesma simulação não roda de novo.
+  _Revisto no [ADR-0013](0013-simulacao-pela-aplicacao.md) (#129): a trava é a de transação
+  (`pg_try_advisory_xact_lock`), que não fica presa à conexão do pool. A chave do cache troca a maior `versao` pelo
+  maior id das trilhas de alteração, que muda com qualquer edição. A simulação roda no papel `orv_simulacao`._
 - As linhas antigas de `demo.limites` são apagadas na execução diária.
 
 ### 2. Edição pelas personas: lista fechada onde der, texto curto onde não der

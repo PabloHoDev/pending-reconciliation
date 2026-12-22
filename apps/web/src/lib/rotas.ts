@@ -14,7 +14,7 @@ export const ROTAS: readonly Rota[] = [
   { href: "/painel", titulo: "Painel CRP", grupo: "Visão geral", pronta: true },
   { href: "/acompanhamento", titulo: "Acompanhamento", grupo: "Operação", pronta: true },
   { href: "/execucoes", titulo: "Execuções", grupo: "Operação", pronta: true },
-  { href: "/execucoes/simular", titulo: "Simular", grupo: "Operação", pronta: false },
+  { href: "/execucoes/simular", titulo: "Simular", grupo: "Operação", pronta: true },
   { href: "/cadastro", titulo: "Cadastro", grupo: "Operação", pronta: false },
   { href: "/arquivo", titulo: "Arquivo", grupo: "Consulta", pronta: false },
   { href: "/devolucoes", titulo: "Devoluções", grupo: "Consulta", pronta: false },

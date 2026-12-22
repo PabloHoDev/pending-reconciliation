@@ -57,8 +57,9 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   no texto que começa com `=`, `+`, `-`, `@`, tabulação ou retorno de carro e grava o `.xlsx` com células de texto,
   sem fórmula; o download tem limite de taxa por IP ([exportacao.ts](apps/web/src/lib/exportacao.ts),
   [ADR-0004](docs/adr/0004-seguranca-do-demo-publico.md)).
-- **Permissão por coluna no banco (RN-09).** Cinco papéis com menor privilégio: o da aplicação só consegue alterar
-  os campos das equipes no protocolo, mesmo com um bug no código, e o da gestão só o cadastro (RN-13). Um gatilho sobe a versão a cada alteração, para o
+- **Permissão por coluna no banco (RN-09).** Seis papéis com menor privilégio: o da aplicação só consegue alterar
+  os campos das equipes no protocolo, mesmo com um bug no código, o da gestão só o cadastro (RN-13) e o da simulação
+  não escreve na CRP. Um gatilho sobe a versão a cada alteração, para o
   controle otimista funcionar sem a aplicação escrever nela. A trilha de auditoria só recebe insert: nem o papel do
   motor reescreve o funil ou os avisos de uma execução passada. Tudo testado com `SET ROLE`
   ([papeis.test.ts](packages/db/src/papeis.test.ts)).
@@ -162,6 +163,11 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   grava cada campo alterado em `audit.alteracoes`, com quem fez ("persona X, IP com hash Y"), e recusa a edição sem
   autor, então nenhuma alteração da aplicação fica fora da trilha
   ([papeis.test.ts](packages/db/src/papeis.test.ts)).
+- **Simulação aberta ao visitante sem abrir o banco.** "Simular agora" roda o motor sobre o extrato da última
+  gravação num papel que não escreve na CRP, uma simulação por vez (trava consultiva na transação, sem fila) e com
+  cache: a mesma simulação, sem edição nova, sai pronta e não gasta a cota do IP. Um extrato filtrado ou velho é
+  recusado pela trava do motor, com o motivo na tela
+  ([simulacao.ts](apps/web/src/servidor/simulacao.ts), [ADR-0013](docs/adr/0013-simulacao-pela-aplicacao.md)).
 - **Cadastro mantido pela gestão da CRP, num papel próprio (RN-13).** Revisão dos avisos de parecido, entrada e
   saída de parceiro da carteira e troca de analista ficam com o `orv_cadastro`, com `INSERT` e `UPDATE` por coluna e
   sem `DELETE`. O login da aplicação o recebe sem herdar e só entra nele por `SET ROLE`. Gatilhos recusam o cadastro
@@ -260,9 +266,11 @@ A Etapa 6 está em andamento. Já estão prontos:
   anomalias, backlog por região, throughput semanal e previsão de backlog, cada número conferido em teste contra as
   tabelas de origem (#127);
 - as execuções e a conferência do dia: o histórico, as dez abas de cada execução (conferidas em teste contra as
-  contagens do motor) e o download em `.xlsx` ou CSV, sem fórmula e com limite de taxa por IP (#128).
+  contagens do motor) e o download em `.xlsx` ou CSV, sem fórmula e com limite de taxa por IP (#128);
+- a simulação pela aplicação: a tela Simular, com defeito injetado (extrato filtrado ou velho) recusado pela trava, e
+  o botão "Simular agora" do acompanhamento, que mostra na hora o efeito das edições, uma por vez e com cache (#129).
 
-As outras telas vêm a seguir, a começar pela simulação do dia com defeito injetado (#129).
+As outras telas vêm a seguir, a começar pelo protocolo com a linha do tempo e a auditoria (#130).
 
 ## Stack
 
@@ -277,20 +285,21 @@ As outras telas vêm a seguir, a começar pela simulação do dia com defeito in
 
 ## Decisões de arquitetura
 
-| ADR                                                         | Decisão                                                                                                          |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| [0001](docs/adr/0001-stack-nextjs-typescript-monorepo.md)   | Uma linguagem do gerador à tela: TypeScript, Next.js e monorepo                                                  |
-| [0002](docs/adr/0002-postgres-pglite-local-neon-no-ar.md)   | Postgres em todos os ambientes: PGlite no local e nos testes, Neon no ar; a aplicação sempre pelo driver `pg`    |
-| [0003](docs/adr/0003-destino-unico-por-protocolo.md)        | Um destino por protocolo, garantido pela chave primária em vez de por código                                     |
-| [0004](docs/adr/0004-seguranca-do-demo-publico.md)          | Segurança do demo aberto: limite de taxa no Postgres, sessão selada e operador pelo ID do GitHub                 |
-| [0005](docs/adr/0005-matching-de-parceiro-parecido.md)      | Aviso de parceiro parecido por Damerau-Levenshtein normalizada, limiar 0,94, escolhido por avaliação             |
-| [0006](docs/adr/0006-carga-em-massa-por-json.md)            | Carga em massa do extrato por um parâmetro JSON, sem `COPY`: a gravação do dia de 12,9 s para 5,7 s              |
-| [0007](docs/adr/0007-anomalias-de-volume.md)                | Anomalias de volume por z-score robusto calculadas pelo motor: 98 % dos picos com ~1 % de alarmes falsos         |
-| [0008](docs/adr/0008-uma-gravacao-por-vez.md)               | Uma gravação por vez, por trava consultiva na transação, para os dias nunca saírem de ordem                      |
-| [0009](docs/adr/0009-gravacao-tolerante-a-edicoes.md)       | Edição das equipes no meio da gravação: a tentativa é refeita num savepoint, sobre a CRP relida                  |
-| [0010](docs/adr/0010-previsao-de-backlog.md)                | Previsão de backlog: o ingênuo, com o erro medido; nenhum dos 41 modelos comparados o bateu                      |
-| [0011](docs/adr/0011-observacao-e-trilha-das-tratativas.md) | Observação num campo só; a sequência de tratativas é a trilha de auditoria, mostrada na linha do tempo           |
-| [0012](docs/adr/0012-papel-da-gestao-do-cadastro.md)        | Gestão do cadastro num papel próprio, que o login da aplicação só alcança por `SET ROLE`, com trilha por gatilho |
+| ADR                                                         | Decisão                                                                                                           |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| [0001](docs/adr/0001-stack-nextjs-typescript-monorepo.md)   | Uma linguagem do gerador à tela: TypeScript, Next.js e monorepo                                                   |
+| [0002](docs/adr/0002-postgres-pglite-local-neon-no-ar.md)   | Postgres em todos os ambientes: PGlite no local e nos testes, Neon no ar; a aplicação sempre pelo driver `pg`     |
+| [0003](docs/adr/0003-destino-unico-por-protocolo.md)        | Um destino por protocolo, garantido pela chave primária em vez de por código                                      |
+| [0004](docs/adr/0004-seguranca-do-demo-publico.md)          | Segurança do demo aberto: limite de taxa no Postgres, sessão selada e operador pelo ID do GitHub                  |
+| [0005](docs/adr/0005-matching-de-parceiro-parecido.md)      | Aviso de parceiro parecido por Damerau-Levenshtein normalizada, limiar 0,94, escolhido por avaliação              |
+| [0006](docs/adr/0006-carga-em-massa-por-json.md)            | Carga em massa do extrato por um parâmetro JSON, sem `COPY`: a gravação do dia de 12,9 s para 5,7 s               |
+| [0007](docs/adr/0007-anomalias-de-volume.md)                | Anomalias de volume por z-score robusto calculadas pelo motor: 98 % dos picos com ~1 % de alarmes falsos          |
+| [0008](docs/adr/0008-uma-gravacao-por-vez.md)               | Uma gravação por vez, por trava consultiva na transação, para os dias nunca saírem de ordem                       |
+| [0009](docs/adr/0009-gravacao-tolerante-a-edicoes.md)       | Edição das equipes no meio da gravação: a tentativa é refeita num savepoint, sobre a CRP relida                   |
+| [0010](docs/adr/0010-previsao-de-backlog.md)                | Previsão de backlog: o ingênuo, com o erro medido; nenhum dos 41 modelos comparados o bateu                       |
+| [0011](docs/adr/0011-observacao-e-trilha-das-tratativas.md) | Observação num campo só; a sequência de tratativas é a trilha de auditoria, mostrada na linha do tempo            |
+| [0012](docs/adr/0012-papel-da-gestao-do-cadastro.md)        | Gestão do cadastro num papel próprio, que o login da aplicação só alcança por `SET ROLE`, com trilha por gatilho  |
+| [0013](docs/adr/0013-simulacao-pela-aplicacao.md)           | Simulação pela aplicação num papel que não escreve na CRP, uma por vez e com cache invalidado por qualquer edição |
 
 ## Estrutura
 

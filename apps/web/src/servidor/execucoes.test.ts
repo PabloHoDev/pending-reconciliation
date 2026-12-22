@@ -151,13 +151,13 @@ describe("abas da gravação batem com as contagens de audit (#128)", () => {
   });
 });
 
-describe("simulação: o que não foi gravado não vira lista", () => {
+describe("simulação pela linha de comando: o que não foi gravado não vira lista", () => {
   it.each(["novos", "atualizacoes", "conclusao", "arquivo", "devolucao", "por-parceiro"] as const)(
-    "a aba %s explica que a simulação não grava na CRP",
+    "a aba %s explica que a simulação de linha de comando não guarda a lista",
     async (aba) => {
       const conteudo = await consultarAba(conexao.db, simulada, aba, null);
       expect(conteudo).toMatchObject({ total: 0, linhas: [] });
-      expect(conteudo.indisponivel).toMatch(/simulação não grava/);
+      expect(conteudo.indisponivel).toMatch(/linha de comando, que não guarda a lista/);
     },
   );
 

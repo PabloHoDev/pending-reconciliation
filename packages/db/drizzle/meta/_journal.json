@@ -148,6 +148,13 @@
       "when": 1797893326359,
       "tag": "0020_analytics_funil",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797898609249,
+      "tag": "0021_simulacoes_do_demo",
+      "breakpoints": true
     }
   ]
 }

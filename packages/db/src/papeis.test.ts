@@ -4,7 +4,14 @@ import { ESTAGIOS, ESTAGIOS_DAS_EQUIPES, ESTAGIOS_DO_MOTOR } from "./schema/domi
 import { filiais, membrosEquipe, parceirosCarteira, protocolos, regioes } from "./schema/index.ts";
 import { criarBancoDeTeste, TIMEOUT_BANCO_MS } from "./testing.ts";
 
-const PAPEIS = ["orv_synth", "orv_engine", "orv_web", "orv_readonly", "orv_cadastro"] as const;
+const PAPEIS = [
+  "orv_synth",
+  "orv_engine",
+  "orv_web",
+  "orv_readonly",
+  "orv_cadastro",
+  "orv_simulacao",
+] as const;
 
 /** A janela de 7 dias de negócio: as únicas tabelas em que o motor apaga (limpeza no fim de cada execução). */
 const JANELA_DE_7_DIAS = [
@@ -818,6 +825,65 @@ describe("orv_engine", () => {
   });
 });
 
+describe("orv_simulacao (ADR-0013)", () => {
+  const CRP_QUE_A_SIMULACAO_LE = ["crp.parceiros_carteira", "crp.parceiros_fora", "crp.protocolos"];
+
+  it("lê da CRP só o que o motor lê para simular, e não escreve nela", async () => {
+    for (const tabela of await tabelas("crp")) {
+      expect(await pode("orv_simulacao", tabela, "SELECT"), `SELECT ${tabela}`).toBe(
+        CRP_QUE_A_SIMULACAO_LE.includes(tabela),
+      );
+      for (const privilegio of ["INSERT", "UPDATE", "DELETE", "TRUNCATE"]) {
+        expect(await pode("orv_simulacao", tabela, privilegio), `${privilegio} ${tabela}`).toBe(
+          false,
+        );
+      }
+    }
+    const r = await comoPapel(
+      "orv_simulacao",
+      "update crp.protocolos set estagio_hub = 'DEVOLVIDO' where protocolo = 'RP-2026-0000001'",
+    );
+    expect(r).toEqual({ erro: expect.stringMatching(/permission denied/) });
+  });
+
+  it("carrega o extrato em raw e staging e apaga só a janela, sem alterar nem truncar", async () => {
+    for (const tabela of await tabelas("raw", "staging")) {
+      for (const privilegio of ["SELECT", "INSERT", "DELETE"]) {
+        expect(await pode("orv_simulacao", tabela, privilegio), `${privilegio} ${tabela}`).toBe(
+          true,
+        );
+      }
+      for (const privilegio of ["UPDATE", "TRUNCATE"]) {
+        expect(await pode("orv_simulacao", tabela, privilegio), `${privilegio} ${tabela}`).toBe(
+          false,
+        );
+      }
+    }
+  });
+
+  it("em audit, abre e fecha a execução, insere o resto e só apaga o detalhe do funil", async () => {
+    const INSERE = [
+      "audit.avisos",
+      "audit.execucoes",
+      "audit.funil",
+      "audit.funil_linhas",
+      "audit.quebras_regra",
+    ];
+    for (const tabela of await tabelas("audit")) {
+      expect(await pode("orv_simulacao", tabela, "SELECT"), `SELECT ${tabela}`).toBe(true);
+      expect(await pode("orv_simulacao", tabela, "INSERT"), `INSERT ${tabela}`).toBe(
+        INSERE.includes(tabela),
+      );
+      expect(await pode("orv_simulacao", tabela, "UPDATE"), `UPDATE ${tabela}`).toBe(
+        AUDIT_COM_UPDATE.includes(tabela),
+      );
+      expect(await pode("orv_simulacao", tabela, "DELETE"), `DELETE ${tabela}`).toBe(
+        tabela === "audit.funil_linhas",
+      );
+    }
+  });
+});
+
 describe("raw e staging", () => {
   it.each(["orv_web", "orv_readonly", "orv_synth", "orv_cadastro"] as const)(
     "%s não alcança o extrato carregado: só o motor mexe em raw e staging",
@@ -858,24 +924,30 @@ describe("papéis sem acesso a crp e audit", () => {
   });
 });
 
-describe("demo (ADR-0004, item 1)", () => {
-  /** O que cada papel pode em toda tabela do schema demo, inclusive nas que vierem depois. */
-  const NO_DEMO: Record<Papel, string[]> = {
-    // O UPDATE do orv_web é só na coluna contagem (abaixo), não na tabela.
-    orv_web: ["SELECT", "INSERT"],
-    orv_engine: ["SELECT", "DELETE"],
-    orv_synth: [],
-    orv_readonly: [],
-    orv_cadastro: [],
+describe("demo (ADR-0004)", () => {
+  /** O que cada papel pode em cada tabela do schema demo; tabela nova sem entrada aqui faz o teste falhar. */
+  const NO_DEMO: Record<string, Partial<Record<Papel, string[]>>> = {
+    // O UPDATE do orv_web é só na coluna contagem (abaixo), não na tabela. O motor e a simulação limpam as janelas
+    // antigas em toda execução.
+    "demo.limites": {
+      orv_web: ["SELECT", "INSERT"],
+      orv_engine: ["SELECT", "DELETE"],
+      orv_simulacao: ["SELECT", "DELETE"],
+    },
+    // ADR-0013: o cache é da simulação, que lê e insere; a aplicação só lê. Ninguém altera nem apaga.
+    "demo.simulacoes": {
+      orv_web: ["SELECT"],
+      orv_simulacao: ["SELECT", "INSERT"],
+    },
   };
 
-  it("a aplicação conta, o motor limpa, e ninguém mais alcança o demo", async () => {
-    expect(await tabelas("demo")).toEqual(["demo.limites"]);
+  it("a aplicação conta, o motor limpa, a simulação guarda o cache, e ninguém mais alcança o demo", async () => {
+    expect(await tabelas("demo")).toEqual(Object.keys(NO_DEMO));
     for (const tabela of await tabelas("demo")) {
       for (const papel of PAPEIS) {
         for (const privilegio of ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE"]) {
           expect(await pode(papel, tabela, privilegio), `${papel} ${privilegio} ${tabela}`).toBe(
-            NO_DEMO[papel].includes(privilegio),
+            NO_DEMO[tabela]?.[papel]?.includes(privilegio) ?? false,
           );
         }
       }
@@ -912,7 +984,7 @@ describe("erp", () => {
     }
   });
 
-  it.each(["orv_engine", "orv_web", "orv_readonly", "orv_cadastro"] as const)(
+  it.each(["orv_engine", "orv_web", "orv_readonly", "orv_cadastro", "orv_simulacao"] as const)(
     "%s não alcança o erp: o motor só conhece o extrato em CSV",
     async (papel) => {
       expect(await tabelas("erp")).not.toHaveLength(0);
@@ -953,11 +1025,14 @@ describe("analytics", () => {
     },
   );
 
-  it.each(["orv_synth", "orv_cadastro"] as const)("%s não alcança analytics", async (papel) => {
-    for (const { nome } of await objetosDoAnalytics()) {
-      expect(await pode(papel, nome, "SELECT"), nome).toBe(false);
-    }
-  });
+  it.each(["orv_synth", "orv_cadastro", "orv_simulacao"] as const)(
+    "%s não alcança analytics",
+    async (papel) => {
+      for (const { nome } of await objetosDoAnalytics()) {
+        expect(await pode(papel, nome, "SELECT"), nome).toBe(false);
+      }
+    },
+  );
 
   it("RN-10: orv_readonly lê a consolidada sem ler a CRP", async () => {
     const r = await comoPapel(

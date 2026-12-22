@@ -18,15 +18,15 @@ flowchart LR
   WEB -- "edita só os campos da equipe" --> CRP
 ```
 
-| Schema      | Papel                                                                   | Quem escreve                           |
-| ----------- | ----------------------------------------------------------------------- | -------------------------------------- |
-| `erp`       | O "ERP Orvalia": estado de todos os repasses e calendário fictício      | `synth`                                |
-| `raw`       | O extrato do dia **como veio**: tudo texto, com o hash do arquivo       | motor (carga)                          |
-| `staging`   | O extrato tipado e normalizado, com os problemas de qualidade por linha | motor                                  |
-| `crp`       | O domínio da CRP: cadastro, protocolos e histórico                      | motor e aplicação (campos das equipes) |
-| `audit`     | Execuções, funil, avisos e alterações                                   | motor e aplicação                      |
-| `analytics` | Consolidada e métricas para o painel                                    | motor (refresh após gravar)            |
-| `demo`      | Só do demo público: limite de taxa por IP (ADR-0004)                    | aplicação (conta), motor (limpa)       |
+| Schema      | Papel                                                                                 | Quem escreve                                        |
+| ----------- | ------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `erp`       | O "ERP Orvalia": estado de todos os repasses e calendário fictício                    | `synth`                                             |
+| `raw`       | O extrato do dia **como veio**: tudo texto, com o hash do arquivo                     | motor (carga)                                       |
+| `staging`   | O extrato tipado e normalizado, com os problemas de qualidade por linha               | motor                                               |
+| `crp`       | O domínio da CRP: cadastro, protocolos e histórico                                    | motor e aplicação (campos das equipes)              |
+| `audit`     | Execuções, funil, avisos e alterações                                                 | motor e aplicação                                   |
+| `analytics` | Consolidada e métricas para o painel                                                  | motor (refresh após gravar)                         |
+| `demo`      | Só do demo público: limite de taxa por IP e cache das simulações (ADR-0004, ADR-0013) | aplicação (conta), simulação (cache), motor (limpa) |
 
 O documento descreve o modelo completo. Uma tabela que ainda não está no banco traz a etapa em que chega, como
 `crp.parceiro_aliases` (Etapa 6); as que não trazem já existem nas migrations (`packages/db/drizzle`).
@@ -215,13 +215,14 @@ código, mesmo quando a primeira terminou com pendência no painel (RN-10).
 
 ## 5. Papéis e permissões (menor privilégio)
 
-| Papel do banco | Pode                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `orv_synth`    | Escrever em `erp.*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `orv_engine`   | Escrever em `raw`, `staging`, `crp`, `audit`; dar refresh em `analytics`; apagar as janelas antigas de `demo.limites`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `orv_web`      | Ler `crp`, `audit`, `analytics`. **`UPDATE` só nas colunas** `analista_*`, `estagio_*`, `obs_*` de `crp.protocolos` (`GRANT UPDATE (col, …)`). O estágio vem do catálogo de cada equipe (`CHECK`, RN-12), e um gatilho recusa ao `orv_web`, e aos logins membros dele, o estágio do arquivo e a mudança de estágio fora do acompanhamento (migration `0016`). Insere em `audit.alteracoes` só pelo gatilho da trilha das equipes, e só nas colunas de uma alteração de usuário (sem `execucao_id`; migration `0019`). Lê `crp.v_acompanhamento`. Em `demo.limites`, lê, insere e altera só a `contagem` |
-| `orv_cadastro` | A gestão da CRP (RN-13, [ADR-0012](adr/0012-papel-da-gestao-do-cadastro.md)). Lê `crp.regioes`, `crp.filiais`, `crp.equipe`, `crp.parceiros_carteira` e `crp.parceiros_fora`, e nada mais. **`INSERT` por coluna** nas três do cadastro; **`UPDATE` só** em `ativo` da equipe e em `analista_hub_id`, `analista_central_id` e `ativo` do parceiro. Insere em `audit.alteracoes_cadastro` (pelo gatilho). Sem `DELETE`                                                                                                                                                                                   |
-| `orv_readonly` | Só leitura de `analytics`, para notebooks e consultas ad hoc                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Papel do banco  | Pode                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `orv_synth`     | Escrever em `erp.*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `orv_engine`    | Escrever em `raw`, `staging`, `crp`, `audit`; dar refresh em `analytics`; apagar as janelas antigas de `demo.limites`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `orv_web`       | Ler `crp`, `audit`, `analytics`. **`UPDATE` só nas colunas** `analista_*`, `estagio_*`, `obs_*` de `crp.protocolos` (`GRANT UPDATE (col, …)`). O estágio vem do catálogo de cada equipe (`CHECK`, RN-12), e um gatilho recusa ao `orv_web`, e aos logins membros dele, o estágio do arquivo e a mudança de estágio fora do acompanhamento (migration `0016`). Insere em `audit.alteracoes` só pelo gatilho da trilha das equipes, e só nas colunas de uma alteração de usuário (sem `execucao_id`; migration `0019`). Lê `crp.v_acompanhamento`. Em `demo.limites`, lê, insere e altera só a `contagem` |
+| `orv_simulacao` | A simulação que o visitante roda pela aplicação (#129, [ADR-0013](adr/0013-simulacao-pela-aplicacao.md)). Lê `crp.protocolos`, `crp.parceiros_carteira` e `crp.parceiros_fora`, sem escrever na CRP. Em `raw` e `staging`, lê, insere e apaga a janela. Em `audit`, lê tudo, insere e altera só `audit.execucoes`, insere no funil, nos avisos e nas quebras, e apaga só `audit.funil_linhas`. Em `demo`, lê e insere em `demo.simulacoes` e apaga as janelas velhas de `demo.limites`                                                                                                                  |
+| `orv_cadastro`  | A gestão da CRP (RN-13, [ADR-0012](adr/0012-papel-da-gestao-do-cadastro.md)). Lê `crp.regioes`, `crp.filiais`, `crp.equipe`, `crp.parceiros_carteira` e `crp.parceiros_fora`, e nada mais. **`INSERT` por coluna** nas três do cadastro; **`UPDATE` só** em `ativo` da equipe e em `analista_hub_id`, `analista_central_id` e `ativo` do parceiro. Insere em `audit.alteracoes_cadastro` (pelo gatilho). Sem `DELETE`                                                                                                                                                                                   |
+| `orv_readonly`  | Só leitura de `analytics`, para notebooks e consultas ad hoc                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 A aplicação confere no servidor **qual equipe** pode editar **qual protocolo** (hub só da própria região). O banco
 garante a segunda camada: mesmo com um bug na aplicação, o papel `orv_web` não consegue alterar `area`, `status`,
@@ -229,14 +230,15 @@ garante a segunda camada: mesmo com um bug na aplicação, o papel `orv_web` nã
 
 **Como isso está montado** (migration `0001_papeis_menor_privilegio`):
 
-- Os cinco são papéis de grupo, **sem login**. O usuário que conecta, um por aplicação e com senha fora do Git, é
+- Os seis são papéis de grupo, **sem login**. O usuário que conecta, um por aplicação e com senha fora do Git, é
   criado no deploy (Etapa 7) e só recebe a participação no grupo (`GRANT orv_web TO …`). O login da aplicação recebe
   também o `orv_cadastro`, **sem herdar** (`WITH INHERIT FALSE, SET TRUE`): só a ação da gestão, autorizada no
-  servidor, entra nele com `SET LOCAL ROLE orv_cadastro` e diz quem fez em `orv.usuario` (migration `0017`).
+  servidor, entra nele com `SET LOCAL ROLE orv_cadastro` e diz quem fez em `orv.usuario` (migration `0017`). Do
+  mesmo jeito recebe o `orv_simulacao`, em que só a simulação pela aplicação entra (migration `0021`, ADR-0013).
 - Não há `ALTER DEFAULT PRIVILEGES`: **cada migration que cria tabela ou schema concede, ali mesmo**, o que cada
   papel pode fazer nela. Por isso a tabela acima mostra o destino; hoje valem as permissões sobre `crp`,
   `audit`, `raw` e `staging` (migrations `0001`, `0003`, `0004`, `0005` e `0006`), as do `orv_synth` sobre `erp` (lê, escreve e apaga)
-  as de `analytics` (migrations `0007` e `0010`), as do `orv_cadastro` no cadastro (`0017`), as de `demo` (`0018`) a trilha das equipes com a view do acompanhamento (`0019`) e a view do funil para o painel (`0020`):
+  as de `analytics` (migrations `0007` e `0010`), as do `orv_cadastro` no cadastro (`0017`), as de `demo` (`0018`) a trilha das equipes com a view do acompanhamento (`0019`), a view do funil para o painel (`0020`) e as do `orv_simulacao` com o cache das simulações (`0021`):
   em `analytics`, `orv_engine`, `orv_web` e `orv_readonly` só leem, e o motor tem `MAINTAIN`
   nas views materializadas para dar o refresh sem ser dono delas (Postgres 17 ou mais novo). `orv_readonly` lê a
   consolidada sem ler a CRP: a view roda com a permissão do dono. `raw` e `staging` são só do motor: nem a aplicação lê.
@@ -313,11 +315,13 @@ seis vezes 05/01/2026 em `raw` + `staging` + `audit` (#99):
 
 ## 7. `demo` · o que existe só porque o demo é público
 
-Fora do domínio da CRP (ADR-0004): nada aqui é regra de negócio, e tudo pode ser apagado sem perda. Migration `0018`.
+Fora do domínio da CRP (ADR-0004): nada aqui é regra de negócio, e tudo pode ser apagado sem perda. Migrations `0018`
+e `0021`.
 
-| Tabela         | Conteúdo                                                                                                                                                                                                                                                                                                                                                             |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `demo.limites` | Limite de taxa por IP (ADR-0004, item 1): ação (enum `demo.acao_limitada`: `simulacao`, `edicao`, `download`), chave, início da janela fixa e contagem, com a chave primária nas três primeiras. A chave é o HMAC-SHA256 do IP com `RATE_LIMIT_SECRET`, e um `CHECK` recusa qualquer coisa que não seja 64 dígitos hexadecimais: o IP bruto não entra nem por engano |
+| Tabela            | Conteúdo                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `demo.limites`    | Limite de taxa por IP (ADR-0004, item 1): ação (enum `demo.acao_limitada`: `simulacao`, `edicao`, `download`), chave, início da janela fixa e contagem, com a chave primária nas três primeiras. A chave é o HMAC-SHA256 do IP com `RATE_LIMIT_SECRET`, e um `CHECK` recusa qualquer coisa que não seja 64 dígitos hexadecimais: o IP bruto não entra nem por engano             |
+| `demo.simulacoes` | Cache das simulações pela aplicação (#129, ADR-0013): a execução (`audit.execucoes`), o dia, o defeito (enum `demo.defeito_da_simulacao`: `nenhum`, `extrato_filtrado`, `extrato_velho`), a assinatura e, em `protocolos` (jsonb), o antes e o depois de cada protocolo que a simulação mudaria, nas colunas da conferência de uma gravação. Único em (dia, defeito, assinatura) |
 
 - A aplicação soma a contagem com um `INSERT … ON CONFLICT DO UPDATE` só, atômico entre instâncias do servidor. O
   pedido recusado também conta. Limites por IP: 5 simulações, 30 edições e 20 downloads a cada 10 minutos, ajustáveis
@@ -325,4 +329,9 @@ Fora do domínio da CRP (ADR-0004): nada aqui é regra de negócio, e tudo pode 
 - O `orv_web` lê, insere e altera só a `contagem`; o `orv_engine` lê e apaga. Cada execução do motor, na limpeza,
   apaga as janelas que começaram há mais de um dia. A tabela fica com as janelas do último dia: poucas linhas por IP
   que usou o demo.
-- O cache das simulações e a trava de uma simulação por vez (ADR-0004, item 1) chegam com a tela de simular (#129).
+- A assinatura do cache junta a versão das regras, a gravação de onde vem o extrato e o maior id de
+  `audit.alteracoes` e de `audit.alteracoes_cadastro`: qualquer edição de protocolo ou do cadastro invalida o cache.
+  O `orv_simulacao` lê e insere; o `orv_web` só lê, para as abas da execução. Uma linha por simulação diferente:
+  poucas por dia, porque a mesma simulação sai do cache.
+- Uma simulação por vez: a transação da simulação pega `pg_try_advisory_xact_lock` (chave própria, diferente da
+  trava da gravação), e quem chega com outra rodando recebe a recusa na hora.
