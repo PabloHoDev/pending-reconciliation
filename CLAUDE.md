@@ -31,6 +31,11 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
   Na aplicação, o autor vem de `autorDaEdicao` ("persona X, IP com hash Y"); no gerador, de `USUARIO_DAS_EQUIPES`.
 - Toda planilha ou CSV que a aplicação entrega sai de `paraXlsx`/`paraCsv` (`apps/web/src/lib/exportacao.ts`), que
   neutraliza fórmula (ADR-0004, item 3); download novo passa pelo limite de taxa `download` antes de consultar.
+- A simulação pela aplicação (`simularPelaTela`, `apps/web/src/servidor/simulacao.ts`) roda como `orv_simulacao`
+  (ADR-0013), que não escreve na CRP: o login da aplicação o alcança só por `SET LOCAL ROLE`. Uma por vez
+  (`pg_try_advisory_xact_lock`, chave própria) e com cache em `demo.simulacoes`, consultado antes da cota. Tabela nova
+  que o motor escreve na simulação concede também ao `orv_simulacao`; estado novo que mude o resultado da simulação
+  entra na assinatura do cache (`assinaturaDaSimulacao`).
 - O cadastro (equipe, carteira, parceiros de fora) é da gestão da CRP, no papel `orv_cadastro` (RN-13, ADR-0012),
   que o login da aplicação só alcança por `SET LOCAL ROLE` com `orv.usuario` na transação. Nunca dê colunas do
   cadastro ao `orv_web`. Tabela nova do cadastro concede ao `orv_cadastro`, ganha o gatilho
