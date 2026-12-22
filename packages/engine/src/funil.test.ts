@@ -15,6 +15,7 @@ import { normalizarNome } from "@orvalia/db";
 
 const CONTEXTO: ContextoDoFunil = {
   carteira: new Set(["TRANSLUZ CARGAS LTDA"]),
+  aliases: new Set(),
   anoDaBase: 2026,
   conhecidos: new Set(["RP-2026-0000900"]),
   foraConhecidos: new Set(["TRANSLUZ CARGAS ME"]),
@@ -188,6 +189,18 @@ describe("aplicarFunil", () => {
         1, 2,
       ]);
     });
+
+    it("RN-13: a grafia que a gestão reconheceu (alias) entra como da carteira e não avisa mais", () => {
+      const linha = tipada({
+        parceiro: "Transluz Carga Ltda",
+        parceiroNormalizado: "TRANSLUZ CARGA LTDA",
+      });
+      const comAlias = { ...CONTEXTO, aliases: new Set(["TRANSLUZ CARGA LTDA"]) };
+      const funil = aplicarFunil([linha], comAlias);
+      expect(funil.linhas[0]?.resultado).toBe("novo");
+      expect(funil.novos).toEqual([linha]);
+      expect(funil.avisos.parceiroParecido).toEqual([]);
+    });
   });
 
   it("RN-01 item 6: se a primeira ocorrência não entrou, a cópia é julgada pelos mesmos filtros", () => {
@@ -214,6 +227,7 @@ describe("contra o gabarito do gerador (semente 42)", () => {
     const conhecidos = new Set(cargaInicial);
     const contexto: ContextoDoFunil = {
       carteira: new Set(mundo.carteira.map((p) => normalizarNome(p.nome))),
+      aliases: new Set(),
       anoDaBase: 2026,
       conhecidos,
       foraConhecidos: new Set(
