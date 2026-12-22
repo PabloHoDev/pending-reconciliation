@@ -19,7 +19,7 @@ export const ROTAS: readonly Rota[] = [
   { href: "/arquivo", titulo: "Arquivo", grupo: "Consulta", pronta: false },
   { href: "/devolucoes", titulo: "Devoluções", grupo: "Consulta", pronta: false },
   { href: "/quebras-de-regra", titulo: "Quebras de regra", grupo: "Consulta", pronta: false },
-  { href: "/auditoria", titulo: "Auditoria", grupo: "Consulta", pronta: false },
+  { href: "/auditoria", titulo: "Auditoria", grupo: "Consulta", pronta: true },
   { href: "/erp", titulo: "ERP Orvalia", grupo: "Projeto", pronta: false },
   { href: "/sobre", titulo: "Sobre o projeto", grupo: "Projeto", pronta: false },
 ];
