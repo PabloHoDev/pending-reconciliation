@@ -208,3 +208,11 @@ export function estagiosQueAEquipeRegistra(equipe: Equipe, destino: Destino): re
 /** ADR-0004, item 1: as ações do demo público com limite de taxa por IP. */
 export const ACOES_LIMITADAS = ["simulacao", "edicao", "download"] as const;
 export type AcaoLimitada = (typeof ACOES_LIMITADAS)[number];
+
+/**
+ * #129: o defeito que o visitante injeta na simulação, para ver a trava da seção 4 recusar o extrato. `nenhum` é o
+ * extrato da última gravação como veio; `extrato_filtrado` é uma amostra dele, abaixo do mínimo de linhas;
+ * `extrato_velho` é o extrato do dia gravado antes, com o nome do arquivo de hoje.
+ */
+export const DEFEITOS_DA_SIMULACAO = ["nenhum", "extrato_filtrado", "extrato_velho"] as const;
+export type DefeitoDaSimulacao = (typeof DEFEITOS_DA_SIMULACAO)[number];
