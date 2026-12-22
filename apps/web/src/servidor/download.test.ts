@@ -105,7 +105,9 @@ describe("download da conferência (#128)", () => {
     const folhas = Object.keys(arquivos).filter((n) => n.startsWith("xl/worksheets/"));
     expect(folhas).toHaveLength(ABAS_DA_EXECUCAO.length);
     // A aba que a simulação não preenche explica o porquê, em vez de chegar vazia.
-    expect(strFromU8(arquivos["xl/worksheets/sheet1.xml"]!)).toContain("simulação não grava");
+    expect(strFromU8(arquivos["xl/worksheets/sheet1.xml"]!)).toContain(
+      "linha de comando, que não guarda a lista",
+    );
   });
 
   it("ADR-0004, item 3: o texto de fora que começa com = sai neutralizado no CSV", async () => {

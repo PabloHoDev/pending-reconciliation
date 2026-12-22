@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CamposDaEquipe } from "@/components/acompanhamento/campos-da-equipe";
 import { EdicaoDaEquipe } from "@/components/acompanhamento/edicao-da-equipe";
 import { CabecalhoDaTela } from "@/components/cabecalho-da-tela";
+import { BotaoSimularAgora } from "@/components/simulacao/formulario-de-simulacao";
 import { TabelaPaginada, type Coluna } from "@/components/tabela-paginada";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,6 +34,7 @@ import {
 } from "@/servidor/acompanhamento";
 import { bancoDaAplicacao } from "@/servidor/banco";
 import { lerSessao } from "@/servidor/sessao";
+import { simularAgora } from "../execucoes/simular/acoes";
 import { editarCampo } from "./acoes";
 
 export const metadata: Metadata = { title: "Acompanhamento" };
@@ -251,6 +253,7 @@ export default async function Acompanhamento({
         titulo="Acompanhamento"
         descricao="As pendências em tratativa, uma guia por região. As equipes registram analista, estágio e observação; o resto vem do motor."
         origem={origem}
+        acoes={<BotaoSimularAgora acao={simularAgora} />}
       />
       <AvisoDaPersona sessao={sessao} regiao={filtros.regiao} />
       <Guias filtros={filtros} porRegiao={pagina.porRegiao} />

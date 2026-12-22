@@ -25,7 +25,9 @@ import { PAPEL_DA_APLICACAO, type BancoDaAplicacao } from "./autorizacao.ts";
  *
  * Numa gravação, as abas da CRP saem do que a execução deixou gravado: o período que ela abriu em
  * `crp.protocolos_historico` (SCD2), comparado com o período que ela fechou. Sem período anterior, o protocolo nasceu
- * nela (Novos). A simulação não grava na CRP: dela ficam as contagens, os avisos, as quebras e o funil.
+ * nela (Novos). A simulação não grava na CRP: dela ficam as contagens, os avisos, as quebras e o funil. A que a
+ * aplicação roda ("Simular agora", #129) guarda em `demo.simulacoes` o que faria com cada protocolo, nas mesmas
+ * colunas, e as abas dela mostram essa lista.
  */
 
 export interface ResumoDaExecucao {
@@ -194,6 +196,24 @@ const periodos = (id: string) => sql`
   left join crp.protocolos_historico a on a.protocolo = h.protocolo and a.valido_ate = h.valido_de
   where h.execucao_id = ${id}::uuid`;
 
+/**
+ * O mesmo formato de `periodos`, para a simulação pela aplicação: o antes e o depois de cada protocolo vêm da lista
+ * que ela guardou. O parceiro, a região e o valor vêm da CRP; o protocolo novo, que a CRP ainda não tem, leva o
+ * parceiro da carteira pelo nome normalizado do extrato.
+ */
+const periodosDaSimulacao = (id: string) => sql`
+  select x.protocolo, coalesce(pc.nome, pn.nome) as parceiro, coalesce(p.regiao, pn.regiao) as regiao,
+    p.praca, coalesce(p.valor, x.valor) as valor, x.area_antes, x.area, x.status_antes, x.status,
+    x.fase_antes, x.fase, x.destino_antes, x.destino, x.nasceu
+  from demo.simulacoes s
+  cross join jsonb_to_recordset(s.protocolos) as x(
+    protocolo text, nasceu boolean, parceiro_normalizado text, valor numeric, area_antes text, area text,
+    status_antes text, status text, fase_antes text, fase text, destino_antes text, destino text)
+  left join crp.protocolos p on p.protocolo = x.protocolo
+  left join crp.parceiros_carteira pc on pc.id = p.parceiro_id
+  left join crp.parceiros_carteira pn on pn.nome_normalizado = x.parceiro_normalizado
+  where s.execucao_id = ${id}::uuid`;
+
 const FILTRO_DA_ABA: Partial<Record<AbaDaExecucao, SQL>> = {
   novos: sql`nasceu`,
   atualizacoes: sql`not nasceu and (area is distinct from area_antes or status is distinct from status_antes)`,
@@ -253,7 +273,7 @@ const COLUNAS_DA_CRP: Record<
 };
 
 const SEM_CRP =
-  "A simulação não grava na CRP: o que ela faria está nas contagens do Resumo. A lista por protocolo aparece na gravação.";
+  "Esta simulação rodou pela linha de comando, que não guarda a lista: o que ela faria está nas contagens do Resumo. A lista por protocolo aparece na gravação e na simulação pela aplicação.";
 const SEM_DIA = "A execução parou antes de calcular o dia: veja o motivo no Resumo.";
 
 function celula(valor: unknown, numerica: boolean | undefined): Celula {
@@ -353,6 +373,15 @@ export async function consultarAba(
   }
 
   return comoOrvWeb(db, async (tx) => {
+    // A simulação pela aplicação deixa a lista no cache (#129); a de linha de comando, só as contagens.
+    const [noCache] =
+      execucao.modo === "simulacao" && calculou
+        ? await linhas<{ n: number }>(
+            tx,
+            sql`select 1 as n from demo.simulacoes where execucao_id = ${id}::uuid`,
+          )
+        : [];
+    const fonte = gravada ? periodos(id) : noCache !== undefined ? periodosDaSimulacao(id) : null;
     switch (aba) {
       case "novos":
       case "atualizacoes":
@@ -360,12 +389,12 @@ export async function consultarAba(
       case "arquivo":
       case "devolucao": {
         const colunas = COLUNAS_DA_CRP[aba];
-        if (!gravada) return vazia(colunas, calculou ? SEM_CRP : SEM_DIA);
+        if (fonte === null) return vazia(colunas, calculou ? SEM_CRP : SEM_DIA);
         const filtro = FILTRO_DA_ABA[aba] as SQL;
         return tabela(
           tx,
           colunas,
-          sql`select * from (${periodos(id)}) p where ${filtro}`,
+          sql`select * from (${fonte}) p where ${filtro}`,
           sql`protocolo`,
           paginacao,
         );
@@ -398,7 +427,7 @@ export async function consultarAba(
           { chave: "arquivo", titulo: "Para o arquivo", numerica: true },
           { chave: "devolucao", titulo: "Para devolução", numerica: true },
         ];
-        if (!gravada) return vazia(colunas, calculou ? SEM_CRP : SEM_DIA);
+        if (fonte === null) return vazia(colunas, calculou ? SEM_CRP : SEM_DIA);
         const conta = (aba: keyof typeof COLUNAS_DA_CRP) =>
           sql`(count(*) filter (where ${FILTRO_DA_ABA[aba] as SQL}))::int`;
         return tabela(
@@ -406,7 +435,7 @@ export async function consultarAba(
           colunas,
           sql`select parceiro, regiao, ${conta("novos")} as novos, ${conta("atualizacoes")} as atualizacoes,
                 ${conta("conclusao")} as conclusao, ${conta("arquivo")} as arquivo, ${conta("devolucao")} as devolucao
-              from (${periodos(id)}) p group by parceiro, regiao`,
+              from (${fonte}) p group by parceiro, regiao`,
           sql`novos + atualizacoes + conclusao + arquivo + devolucao desc, parceiro`,
           paginacao,
         );

@@ -90,6 +90,13 @@ export default async function ExecucaoDoDia({
         }
       />
 
+      {lerParametro(parametros, "cache") === "1" && execucao.modo === "simulacao" ? (
+        <p className="mb-4 rounded-md border p-3 text-sm" role="status">
+          A mesma simulação, sem edição nova desde então: este é o resultado guardado, sem rodar o
+          motor de novo.
+        </p>
+      ) : null}
+
       {execucao.mensagem ? (
         <p
           className="mb-4 flex items-start gap-2 rounded-md border border-destructive/40 p-3 text-sm"
