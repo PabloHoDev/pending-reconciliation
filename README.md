@@ -270,9 +270,12 @@ A Etapa 6 está em andamento. Já estão prontos:
 - a simulação pela aplicação: a tela Simular, com defeito injetado (extrato filtrado ou velho) recusado pela trava, e
   o botão "Simular agora" do acompanhamento, que mostra na hora o efeito das edições, uma por vez e com cache (#129);
 - o protocolo, com os dados, a linha do tempo das fases (os períodos do histórico SCD2, conferidos em teste contra o
-  banco) e as alterações, e a auditoria, com todas as alterações filtradas e paginadas no servidor (#130).
+  banco) e as alterações, e a auditoria, com todas as alterações filtradas e paginadas no servidor (#130);
+- as consultas da CRP: o arquivo por ano do depósito, as devoluções (devolvidos e marcados em um estágio ou nos dois) e
+  as quebras de regra, cada linha com o dia de negócio e a gravação de origem, sobre views do banco testadas contra a
+  RN-06, a RN-07 e a RN-08 (#131).
 
-As outras telas vêm a seguir, a começar por arquivo, devoluções e quebras de regra (#131).
+As outras telas vêm a seguir, a começar pelo cadastro com a revisão dos avisos de parceiro parecido (#132).
 
 ## Stack
 
