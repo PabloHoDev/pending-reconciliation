@@ -92,8 +92,8 @@ Um protocolo entra no acompanhamento se passar, em ordem, por todos os filtros. 
 cada descarte:
 
 1. `PARCEIRO` está na carteira, entre os parceiros ativos (o que saiu da carteira não gera protocolo novo, RN-13).
-   O texto é normalizado (caixa, acento, espaços). Um nome parecido mas diferente vira **aviso**, não entra (ver
-   RN-11).
+   O texto é normalizado (caixa, acento, espaços). Uma grafia que a gestão reconheceu como do parceiro (alias, RN-13)
+   bate como o nome dele. Um nome parecido mas diferente vira **aviso**, não entra (ver RN-11).
 2. `AREA` ∈ {`TRIAGEM_FINANCEIRA`, `APOIO_RELACIONAMENTO`, `RELACIONAMENTO_PARCEIRO`}.
 3. `STATUS` ∈ {`ABERTO`, `RECUSADO`}.
 4. O ano de `DATA_DEPOSITO` tem uma base que recebe novos. Ano anterior = backlog (não entra). Ano futuro sem
@@ -186,7 +186,9 @@ da CRP revisar (RN-13). Se o nome for de um parceiro conhecido de fora da cartei
 "Muito parecido" é medido entre os nomes já normalizados (RN-01, item 1): similaridade de Damerau-Levenshtein
 (edições pelo tamanho do nome maior, com a inversão de duas letras vizinhas contando como uma edição) de pelo menos
 0,94. A medida e o limiar saíram da avaliação contra o gabarito ([ADR-0005](adr/0005-matching-de-parceiro-parecido.md)).
-A linha continua fora da carteira: o aviso não faz o protocolo nascer.
+A linha continua fora da carteira: o aviso não faz o protocolo nascer. O aviso vai para a fila da gestão, um por
+nome, e some quando o nome ganha lugar no cadastro: alias do parceiro ("é dele") ou parceiro conhecido de fora
+("não é"). A gravação seguinte já não avisa o nome decidido.
 
 ### RN-12 · Estágio da pendência
 
@@ -225,18 +227,21 @@ O cadastro (carteira, equipe e parceiros conhecidos de fora) nasce na implantaç
 CRP**: uma pessoa da CRP que não trabalha a fila das pendências, e sim quem trabalha cada parceiro. As equipes do hub e
 da Central continuam só com os campos delas (RN-09).
 
-| Decisão                         | O que a gestão faz                                                                     | O que muda no motor                                                                                                                     |
-| ------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Aviso de parecido: **é dele**   | Registra a grafia como alias do parceiro da carteira (`crp.parceiro_aliases`, Etapa 6) | A grafia passa a bater com o parceiro, e as linhas dela que ainda não estão na CRP nascem na gravação seguinte (RN-01)                  |
-| Aviso de parecido: **não é**    | Inclui o nome em `crp.parceiros_fora`                                                  | O aviso daquele nome não aparece mais (RN-11). A linha continua fora da carteira                                                        |
-| **Entrada** de parceiro         | Inclui o parceiro com região, cidade do hub e os dois analistas                        | Na gravação seguinte, as linhas dele passam pelo funil como as de qualquer parceiro da carteira, inclusive as que já estavam no extrato |
-| **Saída** de parceiro           | Marca o parceiro como fora da carteira (`ativo` falso); ele nunca é apagado            | Ele não gera protocolo novo. Os protocolos dele que já estão na CRP seguem sendo atualizados até concluir                               |
-| **Troca de analista**           | Troca o analista do hub ou da Central do parceiro                                      | Vale para os protocolos que nascerem depois. Os abertos ficam com quem está neles: reatribuir é das equipes, no campo de analista       |
-| **Entrada e saída de analista** | Inclui o analista na equipe, ou o marca como inativo                                   | Analista inativo não é posto em parceiro, e não fica inativo enquanto responder por um parceiro da carteira                             |
+| Decisão                         | O que a gestão faz                                                            | O que muda no motor                                                                                                                     |
+| ------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Aviso de parecido: **é dele**   | Registra a grafia como alias do parceiro da carteira (`crp.parceiro_aliases`) | A grafia passa a bater com o parceiro, e as linhas dela que ainda não estão na CRP nascem na gravação seguinte (RN-01)                  |
+| Aviso de parecido: **não é**    | Inclui o nome em `crp.parceiros_fora`                                         | O aviso daquele nome não aparece mais (RN-11). A linha continua fora da carteira                                                        |
+| **Entrada** de parceiro         | Inclui o parceiro com região, cidade do hub e os dois analistas               | Na gravação seguinte, as linhas dele passam pelo funil como as de qualquer parceiro da carteira, inclusive as que já estavam no extrato |
+| **Saída** de parceiro           | Marca o parceiro como fora da carteira (`ativo` falso); ele nunca é apagado   | Ele não gera protocolo novo. Os protocolos dele que já estão na CRP seguem sendo atualizados até concluir                               |
+| **Troca de analista**           | Troca o analista do hub ou da Central do parceiro                             | Vale para os protocolos que nascerem depois. Os abertos ficam com quem está neles: reatribuir é das equipes, no campo de analista       |
+| **Entrada e saída de analista** | Inclui o analista na equipe, ou o marca como inativo                          | Analista inativo não é posto em parceiro, e não fica inativo enquanto responder por um parceiro da carteira                             |
 
 - **O cadastro de um parceiro ativo é sempre válido**: o analista do hub é do hub da região dele, o da Central é da
   Central, os dois estão ativos, e a cidade do hub é a de uma filial da região. O banco recusa o contrário, para
   qualquer papel. Assim a gestão não consegue deixar o motor parado na RN-01.
+- **Um nome tem um lugar só no cadastro**: parceiro da carteira, alias de um deles ou parceiro conhecido de fora. O
+  banco recusa o alias com o nome de um parceiro, e o parceiro com o nome de um alias. O alias vale enquanto o parceiro
+  dele está na carteira, e não se apaga.
 - **Nome, região e cidade do parceiro não mudam.** O nome normalizado é a chave do funil, e a região decide o hub. Um
   parceiro que muda de região sai da carteira e entra de novo, com o cadastro novo.
 - **Toda mudança vai para a trilha** (`audit.alteracoes_cadastro`), com a linha antes e depois, quem fez e quando.

@@ -47,6 +47,7 @@ sem herdar.**
   protocolos, que o login membro sem herdar só alcança o cadastro com `SET ROLE`, e as recusas dos gatilhos.
 - A implantação (`orv_engine`) e o dono do banco não entram na trilha do cadastro: o cadastro inicial é o da
   implantação, registrada pelo comando que a roda.
-- `crp.parceiro_aliases` (#132) recebe as permissões do `orv_cadastro` na migration que a criar.
+- `crp.parceiro_aliases` (#132, migration `0023`) recebe do `orv_cadastro` só `SELECT` e `INSERT` por coluna, e entra
+  na trilha pelo mesmo gatilho. A tela do cadastro passa pelo mesmo limite de taxa das edições das equipes.
 - Quando a aplicação tiver logins por pessoa (fora do escopo do demo), o `orv.usuario` passa a ser o login, e este
   ADR é revisto.
