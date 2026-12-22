@@ -6,9 +6,21 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
 /** Tema claro e escuro pela classe `dark` no `<html>`, seguindo o sistema até a pessoa escolher. */
-export function ProvedorDeTema({ children }: { children: ReactNode }) {
+export function ProvedorDeTema({
+  children,
+  nonce,
+}: {
+  children: ReactNode;
+  nonce?: string | undefined;
+}) {
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+    <ThemeProvider
+      attribute="class"
+      defaultTheme="system"
+      enableSystem
+      disableTransitionOnChange
+      {...(nonce === undefined ? {} : { nonce })}
+    >
       {children}
     </ThemeProvider>
   );

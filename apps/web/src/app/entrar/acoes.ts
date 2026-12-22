@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { CODIGOS_DE_REGIAO } from "@/lib/personas";
 import { apagarSessao, gravarSessao } from "@/servidor/sessao";
 

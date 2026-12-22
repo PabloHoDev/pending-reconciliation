@@ -1,5 +1,5 @@
 import type { Equipe } from "@orvalia/db";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 /**
  * As personas de demonstração (telas.md, seção 1). O visitante é quem não tem sessão; o operador entra por GitHub

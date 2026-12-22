@@ -39,6 +39,21 @@ export default tseslint.config(
     settings: { next: { rootDir: "apps/web/" } },
   },
   {
+    // O Zod da web vem de src/lib/zod.ts, que liga o `jitless` antes de qualquer esquema (CSP sem eval, #135).
+    files: ["apps/web/**/*.{ts,tsx}"],
+    ignores: ["apps/web/src/lib/zod.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            { name: "zod", message: 'Importe de "@/lib/zod", que desliga o teste de eval do Zod.' },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // O mundo sintético é reprodutível por semente: nada de sorteio ou relógio fora do gerador.
     files: ["packages/synth/src/**/*.ts"],
     rules: {

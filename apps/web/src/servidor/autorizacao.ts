@@ -6,7 +6,7 @@ import {
   type Equipe,
 } from "@orvalia/db";
 import { and, eq, sql } from "drizzle-orm";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import {
   CAMPOS_DA_EQUIPE,
   CAMPOS_EDITAVEIS,
