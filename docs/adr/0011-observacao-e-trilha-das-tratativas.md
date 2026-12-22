@@ -35,8 +35,9 @@ um registro de tratativas só de inserção (data, autor, texto), com uma linha 
 
 ## Consequências
 
-- A linha do tempo do protocolo (#130) lê `audit.alteracoes` filtrando os campos das equipes, junto do histórico de
-  fases (SCD2).
+- A tela do protocolo (#130) mostra a linha do tempo das fases (SCD2) e, ao lado, `audit.alteracoes` do protocolo, da
+  mais recente para a mais antiga: os estágios e as observações das equipes e os campos que o motor mudou, cada um com
+  quem fez. A auditoria (`/auditoria`) filtra a mesma trilha por campo e por origem, para ver só as tratativas.
 - Com a observação sobrescrita, o acompanhamento não precisa paginar anotações: uma linha por protocolo.
 - Se as equipes precisarem anotar sem mudar o estágio várias vezes ao dia, ou de anexar arquivo, este ADR é revisto,
   e o registro de tratativas passa a fazer sentido.

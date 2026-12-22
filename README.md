@@ -268,9 +268,11 @@ A Etapa 6 está em andamento. Já estão prontos:
 - as execuções e a conferência do dia: o histórico, as dez abas de cada execução (conferidas em teste contra as
   contagens do motor) e o download em `.xlsx` ou CSV, sem fórmula e com limite de taxa por IP (#128);
 - a simulação pela aplicação: a tela Simular, com defeito injetado (extrato filtrado ou velho) recusado pela trava, e
-  o botão "Simular agora" do acompanhamento, que mostra na hora o efeito das edições, uma por vez e com cache (#129).
+  o botão "Simular agora" do acompanhamento, que mostra na hora o efeito das edições, uma por vez e com cache (#129);
+- o protocolo, com os dados, a linha do tempo das fases (os períodos do histórico SCD2, conferidos em teste contra o
+  banco) e as alterações, e a auditoria, com todas as alterações filtradas e paginadas no servidor (#130).
 
-As outras telas vêm a seguir, a começar pelo protocolo com a linha do tempo e a auditoria (#130).
+As outras telas vêm a seguir, a começar por arquivo, devoluções e quebras de regra (#131).
 
 ## Stack
 
