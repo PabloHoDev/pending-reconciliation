@@ -20,8 +20,8 @@ export const ROTAS: readonly Rota[] = [
   { href: "/devolucoes", titulo: "Devoluções", grupo: "Consulta", pronta: true },
   { href: "/quebras-de-regra", titulo: "Quebras de regra", grupo: "Consulta", pronta: true },
   { href: "/auditoria", titulo: "Auditoria", grupo: "Consulta", pronta: true },
-  { href: "/erp", titulo: "ERP Orvalia", grupo: "Projeto", pronta: false },
-  { href: "/sobre", titulo: "Sobre o projeto", grupo: "Projeto", pronta: false },
+  { href: "/erp", titulo: "ERP Orvalia", grupo: "Projeto", pronta: true },
+  { href: "/sobre", titulo: "Sobre o projeto", grupo: "Projeto", pronta: true },
 ];
 
 /** A rota da navegação que corresponde ao caminho atual: a mais específica (`/execucoes/simular` antes de `/execucoes`). */
