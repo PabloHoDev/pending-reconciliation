@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { VERSAO_REGRAS } from "@orvalia/engine";
@@ -13,12 +14,15 @@ export const metadata: Metadata = {
     "Motor de conciliação diária de repasses pendentes da Orvalia Distribuição (dados sintéticos).",
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // O nonce da CSP desta requisição (proxy.ts), para o script do tema rodar antes da hidratação. Ler o cabeçalho
+  // também deixa toda página dinâmica: página estática não tem requisição, nem nonce.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     // O next-themes muda a classe do <html> antes da hidratação.
     <html lang="pt-BR" suppressHydrationWarning>
       <body className="min-h-dvh">
-        <ProvedorDeTema>
+        <ProvedorDeTema nonce={nonce}>
           <a
             href="#conteudo"
             className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:ring-2 focus:ring-ring"
