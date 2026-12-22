@@ -162,6 +162,13 @@
       "when": 1797906060606,
       "tag": "0022_consultas_da_crp",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797908989265,
+      "tag": "0023_aliases_do_cadastro",
+      "breakpoints": true
     }
   ]
 }
