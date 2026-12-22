@@ -28,6 +28,11 @@ export { RESULTADOS_DO_FUNIL, type ResultadoDoFunil };
 export interface ContextoDoFunil {
   /** Os nomes da carteira, já passados por `normalizarNome` (RN-01, item 1). */
   carteira: ReadonlySet<string>;
+  /**
+   * RN-13: as grafias que a gestão reconheceu como de um parceiro ativo da carteira (`crp.parceiro_aliases`),
+   * normalizadas. Batem com a carteira no item 1 como o nome dela, e por isso nunca viram aviso de parecido.
+   */
+  aliases: ReadonlySet<string>;
   /** O ano da única base que recebe protocolos novos (RN-02). Antes dele é backlog; depois, ano sem base. */
   anoDaBase: number;
   /** Protocolos que já estão em algum destino: acompanhamento, arquivo ou devoluções (RN-01, item 5). */
@@ -78,7 +83,8 @@ export function classificarLinha(
   contexto: ContextoDoFunil,
   jaNovos: ReadonlySet<string>,
 ): ResultadoDoFunil {
-  if (linha.parceiroNormalizado === null || !contexto.carteira.has(linha.parceiroNormalizado)) {
+  const nome = linha.parceiroNormalizado;
+  if (nome === null || !(contexto.carteira.has(nome) || contexto.aliases.has(nome))) {
     return "parceiro_fora_da_carteira";
   }
   if (linha.area === null || !AREAS_DO_FUNIL.has(linha.area)) return "area_fora_do_funil";

@@ -135,7 +135,12 @@ export const COLUNAS_DAS_EQUIPES = [
 export type ColunaDasEquipes = (typeof COLUNAS_DAS_EQUIPES)[number];
 
 /** RN-13: as tabelas do cadastro que a gestão da CRP mantém, e o que cada alteração delas foi. */
-export const TABELAS_DO_CADASTRO = ["equipe", "parceiros_carteira", "parceiros_fora"] as const;
+export const TABELAS_DO_CADASTRO = [
+  "equipe",
+  "parceiros_carteira",
+  "parceiros_fora",
+  "parceiro_aliases",
+] as const;
 export type TabelaDoCadastro = (typeof TABELAS_DO_CADASTRO)[number];
 export const OPERACOES_DO_CADASTRO = ["inclusao", "alteracao"] as const;
 export type OperacaoDoCadastro = (typeof OPERACOES_DO_CADASTRO)[number];

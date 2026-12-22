@@ -93,7 +93,9 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   parceiro da carteira vira aviso (RN-11). Quatro medidas foram comparadas em 200 mundos sintéticos (400 parecidos
   e ~400 mil outros nomes): Damerau-Levenshtein normalizada, com limiar 0,94, teve precisão 0,973 e revocação
   0,980, contra 0,735 de revocação da Levenshtein, que conta a inversão de letras como dois erros. A curva sai de
-  `npm run avaliar:matching`, e a escolha está no [ADR-0005](docs/adr/0005-matching-de-parceiro-parecido.md).
+  `npm run avaliar:matching`, e a escolha está no [ADR-0005](docs/adr/0005-matching-de-parceiro-parecido.md). O
+  aviso fecha o ciclo na tela do cadastro: a gestão diz se o nome é do parceiro (vira alias, e a grafia passa a nascer
+  pela carteira) ou não (vira parceiro conhecido de fora), e o banco garante que um nome tenha um lugar só.
 - **Implantação com menor privilégio e sem destruir nada.** A carga inicial da CRP é gravada como `orv_engine`, que
   não pode apagar: num banco que já tem dados, a implantação recusa sem mexer em nada. O destino de cada protocolo
   é decidido pelo gerador e conferido contra a fase que o próprio banco calcula
@@ -273,9 +275,13 @@ A Etapa 6 está em andamento. Já estão prontos:
   banco) e as alterações, e a auditoria, com todas as alterações filtradas e paginadas no servidor (#130);
 - as consultas da CRP: o arquivo por ano do depósito, as devoluções (devolvidos e marcados em um estágio ou nos dois) e
   as quebras de regra, cada linha com o dia de negócio e a gravação de origem, sobre views do banco testadas contra a
-  RN-06, a RN-07 e a RN-08 (#131).
+  RN-06, a RN-07 e a RN-08 (#131);
+- o cadastro pela gestão da CRP: a fila dos avisos de parceiro parecido, em que "é dele" vira alias do parceiro (e a
+  grafia passa a nascer pela carteira na gravação seguinte) e "não é" vira parceiro conhecido de fora, mais a troca
+  de analistas, a entrada e saída de parceiros e analistas e a trilha do cadastro, tudo num papel próprio do banco
+  (#132).
 
-As outras telas vêm a seguir, a começar pelo cadastro com a revisão dos avisos de parceiro parecido (#132).
+As outras telas vêm a seguir, a começar pelo operador por GitHub e as ações de operação (#133).
 
 ## Stack
 

@@ -486,6 +486,15 @@ async function executar(
   const foraConhecidos = await tx
     .select({ nome: schema.parceirosFora.nomeNormalizado })
     .from(schema.parceirosFora);
+  // RN-13: o alias vale enquanto o parceiro dele está na carteira.
+  const aliases = await tx
+    .select({ nome: schema.parceiroAliases.nomeNormalizado })
+    .from(schema.parceiroAliases)
+    .innerJoin(
+      schema.parceirosCarteira,
+      eq(schema.parceirosCarteira.id, schema.parceiroAliases.parceiroId),
+    )
+    .where(eq(schema.parceirosCarteira.ativo, true));
 
   // staging: os campos tipados e os problemas de cada linha.
   await inserirEmMassa(
@@ -534,6 +543,7 @@ async function executar(
   // Funil da RN-01: a contagem de todos os resultados (zeros inclusive) e o resultado de cada linha.
   const resultado = aplicarFunil(lido.linhas, {
     carteira: new Set(carteira.map((c) => c.nome)),
+    aliases: new Set(aliases.map((a) => a.nome)),
     anoDaBase: ANO_DA_BASE,
     conhecidos: new Set(naCrp.map((p) => p.protocolo)),
     foraConhecidos: new Set(foraConhecidos.map((p) => p.nome)),
@@ -690,7 +700,10 @@ const COLUNA: Record<CampoDoEstado, string> = {
 const abrePeriodo = (m: Mudanca) =>
   m.campos.some((c) => c === "area" || c === "status" || c === "destino");
 
-/** O cadastro de cada parceiro da carteira, pelo nome normalizado (RN-01, "Como nasce a linha"). */
+/**
+ * O cadastro de cada parceiro da carteira, pelo nome normalizado (RN-01, "Como nasce a linha"). Cada alias do parceiro
+ * (RN-13) aponta para o mesmo cadastro: a linha com a grafia reconhecida nasce com o parceiro dela.
+ */
 async function lerCadastro(tx: Transacao): Promise<Map<string, CadastroDoParceiro>> {
   const { rows } = await tx.execute<{
     id: number;
@@ -706,6 +719,15 @@ async function lerCadastro(tx: Transacao): Promise<Map<string, CadastroDoParceir
       array(select f.cidade from crp.filiais f where f.regiao = p.regiao order by f.codigo) as cidades,
       h.nome as analista_hub, c.nome as analista_central, c.ativo as central_ativo
     from crp.parceiros_carteira p
+    join crp.equipe h on h.id = p.analista_hub_id
+    join crp.equipe c on c.id = p.analista_central_id
+    where p.ativo
+    union all
+    select p.id, a.nome_normalizado as nome, p.regiao, p.cidade_hub,
+      array(select f.cidade from crp.filiais f where f.regiao = p.regiao order by f.codigo) as cidades,
+      h.nome as analista_hub, c.nome as analista_central, c.ativo as central_ativo
+    from crp.parceiro_aliases a
+    join crp.parceiros_carteira p on p.id = a.parceiro_id
     join crp.equipe h on h.id = p.analista_hub_id
     join crp.equipe c on c.id = p.analista_central_id
     where p.ativo`);

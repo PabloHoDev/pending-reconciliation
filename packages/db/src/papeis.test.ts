@@ -53,6 +53,7 @@ const CADASTRO_DA_GESTAO = {
     altera: ["analista_central_id", "analista_hub_id", "ativo"],
   },
   "crp.parceiros_fora": { insere: ["nome", "nome_normalizado"], altera: [] },
+  "crp.parceiro_aliases": { insere: ["nome", "nome_normalizado", "parceiro_id"], altera: [] },
 } as const satisfies Record<string, { insere: string[]; altera: string[] }>;
 
 let conexao: ConexaoPGlite;
@@ -601,7 +602,6 @@ describe("RN-13: cadastro pela gestão da CRP (orv_cadastro)", () => {
         );
       }
     }
-    expect(await tabelas("crp")).not.toContain("crp.parceiro_aliases");
   });
 
   it("RN-13: não alcança o protocolo, nem os campos das equipes (RN-09)", async () => {
@@ -716,6 +716,59 @@ describe("RN-13: cadastro pela gestão da CRP (orv_cadastro)", () => {
     expect(r.resultado).toEqual({ erro: expect.stringMatching(/RN-13: a cidade do hub/) });
   });
 
+  it("RN-11/RN-13: o alias da revisão de um aviso vai para a trilha, com quem fez", async () => {
+    const r = await comoGestao([
+      `insert into crp.parceiro_aliases (parceiro_id, nome, nome_normalizado)
+        values (${parceiroId}, 'Transluz Cargas Ltd', 'TRANSLUZ CARGAS LTD')`,
+    ]);
+    expect(r.resultado).toEqual({ linhas: [] });
+    expect(r.trilha).toEqual([
+      {
+        usuario: "gestao:teste",
+        tabela: "parceiro_aliases",
+        operacao: "inclusao",
+        antes: null,
+        depois: expect.objectContaining({
+          parceiro_id: parceiroId,
+          nome_normalizado: "TRANSLUZ CARGAS LTD",
+        }),
+      },
+    ]);
+  });
+
+  it("RN-13: um nome tem um lugar só no cadastro: alias, carteira ou de fora", async () => {
+    const alias = (nome: string) =>
+      `insert into crp.parceiro_aliases (parceiro_id, nome, nome_normalizado)
+        values (${parceiroId}, '${nome}', '${nome}')`;
+    const daCarteira = await comoGestao([alias("TRANSLUZ CARGAS LTDA")]);
+    expect(daCarteira.resultado).toEqual({
+      erro: expect.stringMatching(/RN-13: .* não pode ser alias/),
+    });
+    const deFora = await comoGestao([
+      "insert into crp.parceiros_fora (nome, nome_normalizado) values ('TRANSLUS', 'TRANSLUS')",
+      alias("TRANSLUS"),
+    ]);
+    expect(deFora.resultado).toEqual({
+      erro: expect.stringMatching(/RN-13: .* não pode ser alias/),
+    });
+    const foraDepois = await comoGestao([
+      alias("TRANSLUS"),
+      "insert into crp.parceiros_fora (nome, nome_normalizado) values ('TRANSLUS', 'TRANSLUS')",
+    ]);
+    expect(foraDepois.resultado).toEqual({ erro: expect.stringMatching(/RN-13: .* já é alias/) });
+    // Para qualquer papel: nem o motor inclui na carteira um nome que já é alias.
+    const motor = await comoGestao(
+      [
+        alias("TRANSLUS"),
+        `insert into crp.parceiros_carteira
+          (nome, nome_normalizado, regiao, cidade_hub, analista_hub_id, analista_central_id)
+          values ('TRANSLUS', 'TRANSLUS', 'R01', 'Vila Aruã', ${hubId}, ${centralId})`,
+      ],
+      { papel: "orv_engine", usuario: "" },
+    );
+    expect(motor.resultado).toEqual({ erro: expect.stringMatching(/RN-13: .* já é alias/) });
+  });
+
   it("RN-13: inclui parceiro na carteira com o cadastro certo, e o dono do banco não entra na trilha", async () => {
     const incluir = `insert into crp.parceiros_carteira
         (nome, nome_normalizado, regiao, cidade_hub, analista_hub_id, analista_central_id)
@@ -826,7 +879,12 @@ describe("orv_engine", () => {
 });
 
 describe("orv_simulacao (ADR-0013)", () => {
-  const CRP_QUE_A_SIMULACAO_LE = ["crp.parceiros_carteira", "crp.parceiros_fora", "crp.protocolos"];
+  const CRP_QUE_A_SIMULACAO_LE = [
+    "crp.parceiro_aliases",
+    "crp.parceiros_carteira",
+    "crp.parceiros_fora",
+    "crp.protocolos",
+  ];
 
   it("lê da CRP só o que o motor lê para simular, e não escreve nela", async () => {
     for (const tabela of await tabelas("crp")) {

@@ -93,6 +93,27 @@ export const parceirosFora = crp.table("parceiros_fora", {
 });
 
 /**
+ * RN-13: as grafias que a gestão da CRP reconheceu, na revisão de um aviso de parecido (RN-11), como de um parceiro
+ * da carteira. A grafia passa a bater com o parceiro no funil (RN-01, item 1), e a linha dela nasce com o cadastro
+ * dele. Vale enquanto o parceiro estiver ativo. Um nome é de um lugar só do cadastro: o banco recusa o alias com o
+ * nome de um parceiro da carteira ou de fora, e o contrário (migration `0023`).
+ */
+export const parceiroAliases = crp.table(
+  "parceiro_aliases",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    parceiroId: integer("parceiro_id")
+      .notNull()
+      .references(() => parceirosCarteira.id),
+    /** A grafia como veio no extrato. */
+    nome: text("nome").notNull(),
+    /** RN-01: a mesma normalização da carteira (`normalizarNome`). */
+    nomeNormalizado: text("nome_normalizado").notNull().unique(),
+  },
+  (t) => [index("parceiro_aliases_parceiro_idx").on(t.parceiroId)],
+);
+
+/**
  * RN-04: a fase é coluna gerada pelo banco. A mesma regra existe em
  * `@orvalia/engine` (derivarFase) e um teste garante que as duas concordam.
  */

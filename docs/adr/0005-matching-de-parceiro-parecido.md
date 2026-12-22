@@ -80,8 +80,10 @@ parceiros diferentes com o mesmo sufixo como parecidos, e um erro na raiz derrub
 
 - O aviso é barato: o motor compara cada nome **distinto** do extrato com a carteira uma vez só, então ~40 mil
   linhas custam ~2 mil comparações com ~20 nomes.
-- O limiar é uma escolha sobre dados sintéticos. Quando a tela de Cadastro (Etapa 6) registrar a revisão dos avisos
-  (`crp.parceiro_aliases`), esses avisos revisados viram a régua real, e esta avaliação deve ser refeita com eles.
+- O limiar é uma escolha sobre dados sintéticos. A tela de Cadastro (#132) passou a registrar a revisão dos avisos:
+  "é dele" em `crp.parceiro_aliases`, "não é" em `crp.parceiros_fora`, as duas com quem decidiu e quando em
+  `audit.alteracoes_cadastro`. No demo, quem revisa são os visitantes, e a restauração semanal apaga as decisões; numa
+  operação real, esses avisos revisados viram a régua, e esta avaliação deve ser refeita com eles.
 - Mudar a medida, o limiar ou os erros do gerador exige refazer a avaliação e atualizar este ADR. O `CLAUDE.md`
   registra o comando.
 - A execução lê os parceiros de fora conhecidos de `crp.parceiros_fora`, que a implantação preenche, e grava os
