@@ -1,5 +1,5 @@
 import { EQUIPES, type Equipe, type TabelaDoCadastro } from "@orvalia/db";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { lerParametro, type ParametrosDaUrl } from "./paginacao.ts";
 
 /**
