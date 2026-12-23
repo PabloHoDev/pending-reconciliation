@@ -25,6 +25,13 @@ export default async function Entrar() {
         </p>
       ) : null}
       <FormularioDeEntrada />
+      <p className="mt-8 max-w-xl text-sm text-muted-foreground">
+        É o operador do demo?{" "}
+        <a href="/operador" className="font-medium text-foreground underline underline-offset-4">
+          Entre com o GitHub
+        </a>
+        .
+      </p>
     </>
   );
 }
