@@ -1,5 +1,11 @@
 import { criarAleatorio } from "./aleatorio.ts";
-import { anomaliaDoDia, aplicarDefeitosDeLinha, defeitoDoDia, filtrarExtrato } from "./defeitos.ts";
+import {
+  anomaliaDoDia,
+  aplicarDefeitosDeLinha,
+  defeitoDoDia,
+  filtrarExtrato,
+  type DefeitoDoDia,
+} from "./defeitos.ts";
 import { avancarDia, iniciarErp, type Erp, type EventosDoDia } from "./erp.ts";
 import { criarExportador, nomeDoArquivo, paraCsv } from "./extrato.ts";
 import { avaliarExtrato, criarContexto, funilVazio, type Gabarito } from "./gabarito.ts";
@@ -39,6 +45,11 @@ export interface EstadoDaSimulacao {
   conhecidos: Set<string>;
   /** `null` antes do primeiro extrato: um extrato velho no primeiro dia sai como um dia comum. */
   anterior: ExtratoAnterior | null;
+  /**
+   * Defeitos que o operador programou (#133), por dia: valem no lugar do sorteio da semente. Sem nenhum, a simulação
+   * é a da semente, igual à contínua.
+   */
+  programados?: ReadonlyMap<string, DefeitoDoDia>;
 }
 
 /**
@@ -77,7 +88,7 @@ export function retomarSimulacao(
     const arquivo = nomeDoArquivo(dia);
     const a = criarAleatorio(mundo.semente, `extrato/${dia}`);
     const linhas = exportar(erp);
-    const trava = defeitoDoDia(mundo.semente, dia);
+    const trava = estado.programados?.get(dia) ?? defeitoDoDia(mundo.semente, dia);
 
     // Dia travado: o motor recusa o arquivo, nada entra na CRP e os novos de hoje ficam para o próximo extrato.
     if (trava === "extrato_velho" && estado.anterior !== null) {

@@ -67,7 +67,13 @@ export async function avancarSynth(
       );
     }
     const dia = proximoDiaUtil(cal.diaNegocioAtual);
-    const defeito = defeitoDoDia(cal.semente, dia);
+    // O operador pode ter programado um defeito para o dia (#133): ele vale no lugar do sorteio da semente.
+    const [programado] = await tx
+      .select({ defeito: defeitosProgramados.defeito })
+      .from(defeitosProgramados)
+      .where(eq(defeitosProgramados.dia, dia));
+    const defeito = programado?.defeito ?? defeitoDoDia(cal.semente, dia);
+    const programados = new Map(programado ? [[dia, programado.defeito]] : []);
 
     let anterior: ExtratoAnterior | null = null;
     if (defeito === "extrato_velho") anterior = await lerExtratoAnterior(tx, saida, cal);
@@ -109,7 +115,7 @@ export async function avancarSynth(
     for (const { protocolo } of novos.rows) conhecidos.add(protocolo);
 
     progresso(`Simulando ${dia}…`);
-    const simulado = retomarSimulacao(mundo, erp, { conhecidos, anterior }).avancar();
+    const simulado = retomarSimulacao(mundo, erp, { conhecidos, anterior, programados }).avancar();
 
     const pastaExtratos = join(saida, "extratos");
     const pastaGabaritos = join(saida, "gabaritos");
@@ -125,7 +131,7 @@ export async function avancarSynth(
     await tx.delete(repasses);
     await inserirRepasses(tx, erp);
     await tx.update(calendario).set({ diaNegocioAtual: dia }).where(eq(calendario.id, cal.id));
-    if (defeito) await tx.insert(defeitosProgramados).values({ dia, defeito });
+    if (defeito && !programado) await tx.insert(defeitosProgramados).values({ dia, defeito });
     await tx
       .insert(gabaritos)
       .values({ dia, arquivo: simulado.arquivo, gabarito: simulado.gabarito });

@@ -2,6 +2,7 @@ import { mkdtemp, readdir, readFile, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { schema } from "@orvalia/db";
+import { eq } from "drizzle-orm";
 import type { ConexaoPGlite } from "@orvalia/db/client";
 import { criarBancoDeTeste } from "@orvalia/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -114,6 +115,32 @@ describe("npm run synth -- --advance (#52)", () => {
       const gabarito = JSON.parse(peloBanco.arquivos["gabaritos/GAB_20260130.json"]!) as Gabarito;
       expect(gabarito.funil.ja_acompanhado).toBeGreaterThan(0);
       expect(gabarito.novos.length).toBeGreaterThan(0);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "o defeito que o operador programou vale no lugar do sorteio da semente (#133)",
+    async () => {
+      // O banco está em 30/01 (teste anterior). 02/02 seria um dia comum pela semente 42.
+      expect(await diaDoCalendario()).toBe("2026-01-30");
+      await conexao.db
+        .insert(schema.defeitosProgramados)
+        .values({ dia: "2026-02-02", defeito: "extrato_filtrado" });
+
+      const resumo = await avancarSynth(conexao.db, avancada);
+      expect([resumo.dia, resumo.trava]).toEqual(["2026-02-02", "extrato_filtrado"]);
+      const gabarito = JSON.parse(
+        await readFile(join(avancada, "gabaritos", "GAB_20260202.json"), "utf8"),
+      ) as Gabarito;
+      expect(gabarito.trava).toBe("extrato_filtrado");
+      expect(gabarito.novos).toEqual([]);
+
+      const programados = await conexao.db
+        .select()
+        .from(schema.defeitosProgramados)
+        .where(eq(schema.defeitosProgramados.dia, "2026-02-02"));
+      expect(programados).toEqual([{ dia: "2026-02-02", defeito: "extrato_filtrado" }]);
     },
     TIMEOUT_MS,
   );
