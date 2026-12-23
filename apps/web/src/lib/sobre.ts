@@ -101,6 +101,13 @@ export const ADRS: readonly Adr[] = [
     arquivo: "0013-simulacao-pela-aplicacao.md",
     resumo: "O visitante roda o motor sem gravar na CRP; a mesma simulação sai do cache.",
   },
+  {
+    numero: "0014",
+    titulo: "Ações do operador: login próprio com GitHub, execução pelos workflows",
+    arquivo: "0014-acoes-do-operador.md",
+    resumo:
+      "O operador é conferido pelo ID em cada ação; gravar, avançar e restaurar rodam nos workflows, não na aplicação.",
+  },
 ];
 
 export interface Camada {

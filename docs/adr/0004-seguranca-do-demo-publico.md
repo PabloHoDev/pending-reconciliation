@@ -81,7 +81,7 @@ CONFLICT DO UPDATE` atômico), não em memória: numa função serverless cada r
 
 ### 5. Operador por GitHub, conferido pelo ID numérico
 
-- Login com GitHub OAuth (Auth.js). O operador é reconhecido pelo **ID numérico** da conta (`OPERATOR_GITHUB_ID`),
+- Login com GitHub OAuth (feito pela aplicação, com `state` e PKCE: [ADR-0014](0014-acoes-do-operador.md)). O operador é reconhecido pelo **ID numérico** da conta (`OPERATOR_GITHUB_ID`),
   não pelo login: o login pode ser trocado e depois registrado por outra pessoa.
 - Qualquer outra conta do GitHub que faça login continua sendo visitante.
 - Toda ação de operador confere o ID no servidor, na própria ação, e não só na tela.

@@ -11,6 +11,7 @@ const PAPEIS = [
   "orv_readonly",
   "orv_cadastro",
   "orv_simulacao",
+  "orv_operador",
 ] as const;
 
 /** A janela de 7 dias de negócio: as únicas tabelas em que o motor apaga (limpeza no fim de cada execução). */
@@ -1042,6 +1043,35 @@ describe("erp", () => {
     }
   });
 
+  it("orv_operador (ADR-0014) lê o calendário e programa defeitos, e não alcança mais nada do erp", async () => {
+    const NO_ERP: Record<string, string[]> = {
+      "erp.calendario": ["SELECT"],
+      "erp.defeitos_programados": ["SELECT", "INSERT", "DELETE"],
+    };
+    for (const tabela of await tabelas("erp")) {
+      for (const privilegio of ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE"]) {
+        expect(await pode("orv_operador", tabela, privilegio), `${privilegio} ${tabela}`).toBe(
+          NO_ERP[tabela]?.includes(privilegio) ?? false,
+        );
+      }
+    }
+    expect(await comoPapel("orv_operador", "select count(*) from erp.repasses")).toEqual({
+      erro: expect.stringMatching(/permission denied/),
+    });
+  });
+
+  it("orv_operador não alcança nenhum outro schema", async () => {
+    for (const schema of ["crp", "audit", "raw", "staging", "demo"]) {
+      for (const tabela of await tabelas(schema)) {
+        for (const privilegio of ["SELECT", "INSERT", "UPDATE", "DELETE"]) {
+          expect(await pode("orv_operador", tabela, privilegio), `${privilegio} ${tabela}`).toBe(
+            false,
+          );
+        }
+      }
+    }
+  });
+
   it.each(["orv_engine", "orv_web", "orv_readonly", "orv_cadastro", "orv_simulacao"] as const)(
     "%s não alcança o erp: o motor só conhece o extrato em CSV",
     async (papel) => {
@@ -1083,7 +1113,7 @@ describe("analytics", () => {
     },
   );
 
-  it.each(["orv_synth", "orv_cadastro", "orv_simulacao"] as const)(
+  it.each(["orv_synth", "orv_cadastro", "orv_simulacao", "orv_operador"] as const)(
     "%s não alcança analytics",
     async (papel) => {
       for (const { nome } of await objetosDoAnalytics()) {

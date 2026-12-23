@@ -279,9 +279,12 @@ A Etapa 6 está em andamento. Já estão prontos:
 - o cadastro pela gestão da CRP: a fila dos avisos de parceiro parecido, em que "é dele" vira alias do parceiro (e a
   grafia passa a nascer pela carteira na gravação seguinte) e "não é" vira parceiro conhecido de fora, mais a troca
   de analistas, a entrada e saída de parceiros e analistas e a trilha do cadastro, tudo num papel próprio do banco
-  (#132).
-
-As outras telas vêm a seguir, a começar pelo operador por GitHub e as ações de operação (#133).
+  (#132);
+- as telas Início, ERP Orvalia e Sobre: o roteiro de 3 minutos, a origem com o extrato de cada dia para baixar e as
+  decisões do projeto (#134);
+- o operador: login pelo GitHub, conferido pelo ID numérico em cada ação. Gravar o dia, avançar o ERP e restaurar o
+  demo disparam os workflows do agendamento, e os defeitos do ERP são programados num papel próprio do banco
+  ([ADR-0014](docs/adr/0014-acoes-do-operador.md), #133).
 
 ## Stack
 
@@ -311,6 +314,7 @@ As outras telas vêm a seguir, a começar pelo operador por GitHub e as ações 
 | [0011](docs/adr/0011-observacao-e-trilha-das-tratativas.md) | Observação num campo só; a sequência de tratativas é a trilha de auditoria, mostrada na linha do tempo            |
 | [0012](docs/adr/0012-papel-da-gestao-do-cadastro.md)        | Gestão do cadastro num papel próprio, que o login da aplicação só alcança por `SET ROLE`, com trilha por gatilho  |
 | [0013](docs/adr/0013-simulacao-pela-aplicacao.md)           | Simulação pela aplicação num papel que não escreve na CRP, uma por vez e com cache invalidado por qualquer edição |
+| [0014](docs/adr/0014-acoes-do-operador.md)                  | Operador pelo GitHub com login próprio (state e PKCE); gravar, avançar e restaurar pelos workflows                |
 
 ## Estrutura
 

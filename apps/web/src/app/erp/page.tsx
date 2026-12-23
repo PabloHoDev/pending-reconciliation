@@ -117,8 +117,11 @@ export default async function Erp() {
         </div>
       </section>
       <p className="mt-4 max-w-prose text-sm text-muted-foreground">
-        Os defeitos programados (extrato filtrado e extrato velho) ficam com o operador e chegam com
-        o acesso do operador, pelo GitHub.
+        Os defeitos programados (extrato filtrado e extrato velho) são do operador, na{" "}
+        <a href="/operador" className="underline underline-offset-4">
+          tela do operador
+        </a>
+        .
       </p>
     </>
   );

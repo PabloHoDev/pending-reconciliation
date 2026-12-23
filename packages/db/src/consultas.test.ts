@@ -336,7 +336,13 @@ describe("permissões das views (#131)", () => {
         )[0]!.pode;
       expect(await pode("orv_web", "SELECT")).toBe(true);
       expect(await pode("orv_engine", "SELECT")).toBe(true);
-      for (const papel of ["orv_readonly", "orv_synth", "orv_cadastro", "orv_simulacao"]) {
+      for (const papel of [
+        "orv_readonly",
+        "orv_synth",
+        "orv_cadastro",
+        "orv_simulacao",
+        "orv_operador",
+      ]) {
         expect(await pode(papel, "SELECT"), papel).toBe(false);
       }
       for (const privilegio of ["INSERT", "UPDATE", "DELETE"]) {
