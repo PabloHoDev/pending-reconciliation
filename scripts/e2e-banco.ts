@@ -8,7 +8,7 @@
  * roteiro (o DEVOLVIDO das duas equipes) não sobram para a rodada seguinte.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
@@ -24,7 +24,17 @@ const env: NodeJS.ProcessEnv = { ...process.env, PGLITE_DIR: semente };
 delete env.DATABASE_URL;
 delete env.ORV_AMBIENTE;
 
-if (!existsSync(pronto)) {
+/** Se o seed já terminou: a marca só é escrita depois dele, e lida sem um `existsSync` antes. */
+function semeado(): boolean {
+  try {
+    readFileSync(pronto);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+if (!semeado()) {
   rmSync(semente, { recursive: true, force: true });
   mkdirSync(pasta, { recursive: true });
   console.log("e2e: semeando 11 dias da semente 42 (uma vez só)…");
@@ -34,7 +44,8 @@ if (!existsSync(pronto)) {
     { cwd: raiz, env, stdio: "inherit", shell: process.platform === "win32" },
   );
   if (seed.status !== 0) process.exit(seed.status ?? 1);
-  writeFileSync(pronto, new Date().toISOString());
+  // "wx" não sobrescreve: se outra rodada escreveu a marca no meio tempo, a escrita falha em vez de mentir.
+  writeFileSync(pronto, new Date().toISOString(), { flag: "wx" });
 }
 
 rmSync(rodada, { recursive: true, force: true });
