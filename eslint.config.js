@@ -12,6 +12,10 @@ export default tseslint.config(
       "**/coverage/**",
       "**/dist/**",
       "**/drizzle/**",
+      // Banco e relatórios dos testes de ponta a ponta (#136).
+      "**/.e2e/**",
+      "**/playwright-report/**",
+      "**/test-results/**",
       // Pasta criada por extensão de editor, fora do Git.
       ".github/modernize/**",
     ],

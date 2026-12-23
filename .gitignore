@@ -12,6 +12,9 @@ coverage/
 
 # Bancos locais (PGlite) e dados gerados
 .pglite/
+.e2e/
+playwright-report/
+test-results/
 data/raw/
 data/processed/
 
