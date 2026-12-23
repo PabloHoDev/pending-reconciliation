@@ -68,7 +68,7 @@ function AvisoDaPersona({ sessao, regiao }: { sessao: Sessao | undefined; regiao
     <p className="mb-4 text-sm text-muted-foreground" role="note">
       {texto}{" "}
       {sessao === undefined ? (
-        <Link href="/entrar" className="text-primary underline-offset-4 hover:underline">
+        <Link href="/entrar" className="text-primary underline underline-offset-4">
           Entrar como persona
         </Link>
       ) : null}

@@ -127,7 +127,7 @@ export function EdicaoDaEquipe({
     <form
       onSubmit={salvar}
       className="w-56 space-y-1.5"
-      aria-label={`Campos do ${equipe === "hub" ? "hub" : "da Central"} em ${protocolo}`}
+      aria-label={`Campos ${equipe === "hub" ? "do hub" : "da Central"} em ${protocolo}`}
     >
       <label className="block">
         <span className="sr-only">{rotulo("estagio")}</span>
