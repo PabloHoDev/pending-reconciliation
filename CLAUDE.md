@@ -36,6 +36,10 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
   (`pg_try_advisory_xact_lock`, chave própria) e com cache em `demo.simulacoes`, consultado antes da cota. Tabela nova
   que o motor escreve na simulação concede também ao `orv_simulacao`; estado novo que mude o resultado da simulação
   entra na assinatura do cache (`assinaturaDaSimulacao`).
+- Ação de operador confere a conta na própria ação, com `autorizarOperador` (ID numérico contra
+  `OPERATOR_GITHUB_ID`, ADR-0014), antes de abrir transação ou chamar o GitHub. Gravar, avançar e restaurar disparam os
+  workflows (`despacho.ts`): a aplicação não recebe `orv_engine` nem `orv_synth`. Defeito programado roda como
+  `orv_operador`, só para dia depois do atual. Cookie selado novo ganha finalidade própria (`Finalidade` em `selo.ts`).
 - O cadastro (equipe, carteira, parceiros de fora) é da gestão da CRP, no papel `orv_cadastro` (RN-13, ADR-0012),
   que o login da aplicação só alcança por `SET LOCAL ROLE` com `orv.usuario` na transação. Nunca dê colunas do
   cadastro ao `orv_web`. Tabela nova do cadastro concede ao `orv_cadastro`, ganha o gatilho

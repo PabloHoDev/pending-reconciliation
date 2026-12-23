@@ -17,6 +17,9 @@ As personas de demonstração usam uma sessão selada (cookie `httpOnly`, ADR-00
 servidor**, a cada ação, e o banco tem a segunda camada (`modelo-de-dados.md`, seção 5). As ações da gestão rodam
 no papel `orv_cadastro`, que o login da aplicação só alcança por `SET ROLE` ([ADR-0012](adr/0012-papel-da-gestao-do-cadastro.md)).
 
+O operador entra pela tela `/operador` (fora da navegação), com login do GitHub conferido pelo ID numérico
+([ADR-0014](adr/0014-acoes-do-operador.md)). Qualquer outra conta continua visitante.
+
 ## 2. Mapa das telas
 
 | Rota                 | Tela                 | O que mostra / faz                                                                                                                                                                                                        |
