@@ -1,7 +1,7 @@
 # ADR-0007 · Anomalias de volume por z-score robusto, calculadas pelo motor
 
 - **Status:** aceito
-- **Data:** 2026-12-16
+- **Data:** 2026-12-16; revisto em 2026-12-25 (#109: a trava de confirmação e o limite 4)
 
 ## Contexto
 
@@ -19,7 +19,9 @@ triplo dos repasses novos. O dia vai para o gabarito (`anomalia: "pico_de_novos"
 1. **Medida:** z-score robusto de Iglewicz e Hoaglin, `0,6745 × (x − mediana) / MAD`, sobre as últimas **20**
    gravações. Sem MAD (metade ou mais dos valores iguais), o desvio absoluto médio × 1,2533 faz o papel; sem variação
    nenhuma, não há score.
-2. **Limite:** |z| > **3,5**, dos dois lados: volume baixo demais também é anomalia.
+2. **Limite:** |z| > **4**, dos dois lados: volume baixo demais também é anomalia. Era 3,5, o valor de referência
+   do método, até a trava existir; com ela, cada alarme falso custa uma confirmação, e 4 acha os mesmos picos com
+   pouco mais da metade dos alarmes (ver a avaliação).
 3. **Histórico mínimo:** com menos de **10** gravações anteriores, nada é marcado.
 4. **Volume por dia útil desde a última gravação:** depois de um dia recusado, o movimento acumulado não vira
    alarme.
@@ -27,9 +29,18 @@ triplo dos repasses novos. O dia vai para o gabarito (`anomalia: "pico_de_novos"
    `packages/engine/src/anomalias.ts` e a grava em `audit.execucoes.anomalia`. A view
    `analytics.mv_volume_execucoes` só abre esse JSON para o gráfico de controle do painel, com a mediana e a faixa
    normal de cada dia.
-6. **Só detecção, por enquanto.** A seção 4 também diz que uma execução anômala é gravada só com confirmação. Essa
-   trava muda o agendamento diário (Etapa 7): um dia anômalo pararia o cron até alguém confirmar. Fica para uma
-   decisão própria (#109).
+6. **Trava de confirmação (#109).** No modo de gravação, uma execução anômala é recusada antes de tocar a CRP, com o
+   código de saída **4** (o 2 continua sendo o das outras travas) e a mensagem dizendo qual volume saiu da faixa. O
+   funil e os estados do dia ficam na execução, para a conferência mostrar o que o dia faria. Com
+   `--confirmar-anomalia "<quem e por quê>"`, o dia é gravado e a confirmação vai para
+   `audit.execucoes.anomalia_confirmada_por`; um `CHECK` só a aceita, não vazia, numa gravação concluída de dia
+   anômalo. A simulação não tem trava: ela mostra a anomalia antes de alguém decidir.
+7. **O agendamento não para.** O código 4 é aviso, não falha: o workflow diário (#139) registra a recusa, avisa o
+   operador e segue o calendário. O operador confere o dia e grava com a confirmação, pela linha de comando ou pela
+   ação de gravar, até a gravação do dia seguinte. Se ninguém confirmar, nada se perde: o extrato é a foto inteira
+   do ERP, e o do dia seguinte traz o movimento, como depois de qualquer dia recusado (o volume por dia útil, item 4,
+   não transforma esse acúmulo em alarme). Um volume que segue fora do normal dia após dia continua sendo recusado
+   até alguém olhar, e é exatamente o caso que pede uma pessoa.
 
 ## Avaliação
 
@@ -46,18 +57,22 @@ seguinte. A detecção é a mesma função do motor. Dos 1.985 dias com históri
 | 5,0    | 94            | 2              | 6              | 0,979    | 0,940     |
 | 6,0    | 92            | 0              | 8              | 1,000    | 0,920     |
 
-No limite do motor, 98 % dos picos são achados, com alarme falso em ~1 % dos dias comuns (19 de 1.885). Um teste em 2 sementes falha se a revocação no limite cair abaixo de 0,75 ou os alarmes falsos
-passarem de 5 % dos dias.
+No limite do motor, 98 % dos picos são achados, com alarme falso em 0,6 % dos dias comuns (11 de 1.885): cerca de
+meia confirmação desnecessária por semente em 120 dias úteis, perto de seis meses de operação. Com 3,5, seria quase
+uma (19 alarmes). Acima de 4, a revocação começa a cair (5 perde 6 picos). Um teste em 2 sementes falha se a
+revocação no limite cair abaixo de 0,75 ou os alarmes falsos passarem de 5 % dos dias.
 
 ## Alternativas consideradas
 
-| Opção                                        | Por que não                                                                                                                                                                                                 |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Média e desvio padrão                        | Um pico na janela infla o desvio e esconde o pico seguinte; a mediana e o MAD não se deixam levar                                                                                                           |
-| Limite fixo por métrica                      | A regra de negócio proíbe: o volume muda com a carteira e com a época                                                                                                                                       |
-| Calcular o score na view, em SQL             | A regra ficaria em dois lugares (SQL e TypeScript), e a trava de confirmação vai precisar dela no motor, antes do `COMMIT`                                                                                  |
-| Limite 4,0                                   | Na avaliação, a mesma revocação com menos alarmes falsos. Fica 3,5, o valor de referência do método, até a trava existir: aí um alarme falso passa a custar uma confirmação, e o limite volta à mesa (#109) |
-| Modelar a sazonalidade (segunda, fim de mês) | Tiraria parte dos alarmes falsos, mas amarra o motor ao calendário do gerador. Os alarmes que sobram são ~1 % dos dias                                                                                      |
+| Opção                                        | Por que não                                                                                                                                                                     |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Média e desvio padrão                        | Um pico na janela infla o desvio e esconde o pico seguinte; a mediana e o MAD não se deixam levar                                                                               |
+| Limite fixo por métrica                      | A regra de negócio proíbe: o volume muda com a carteira e com a época                                                                                                           |
+| Calcular o score na view, em SQL             | A regra ficaria em dois lugares (SQL e TypeScript), e a trava de confirmação vai precisar dela no motor, antes do `COMMIT`                                                      |
+| Limite 3,5                                   | O valor de referência do método, usado até a trava existir. Com a trava, cada alarme falso custa uma confirmação: 19 em vez de 11 na avaliação, para os mesmos 98 picos achados |
+| Gravar e só marcar o dia anômalo             | Seria o mesmo que não ter a trava: a seção 4 pede confirmação antes de gravar                                                                                                   |
+| Parar o agendamento até alguém confirmar     | Um alarme falso num fim de semana pararia o demo. Como o extrato do dia seguinte traz o movimento, recusar e seguir não perde nada                                              |
+| Modelar a sazonalidade (segunda, fim de mês) | Tiraria parte dos alarmes falsos, mas amarra o motor ao calendário do gerador. Os alarmes que sobram são ~1 % dos dias                                                          |
 
 ## Consequências
 
@@ -66,5 +81,8 @@ passarem de 5 % dos dias.
 - O gerador mudou: os hashes do ERP, dos extratos, da CRP implantada e da gravação da semente 42 foram atualizados
   de propósito, e `VERSAO_REGRAS` foi para 0.7.0.
 - Hoje só o pico de novos é injetado. As outras métricas são vigiadas, mas a avaliação mede só os novos.
+- A trava (#109) acrescentou a coluna `anomalia_confirmada_por` (migration `0026`) e o código de saída 4, e
+  `VERSAO_REGRAS` foi para 0.12.0. O seed do demo faz o papel do operador: num dia anômalo, a primeira gravação é
+  recusada e a segunda grava com a confirmação, e as duas ficam no histórico.
 - Mudou a medida, a janela, o histórico mínimo ou o limite (`PARAMETROS_ANOMALIA`)? Refaça a avaliação e atualize
   este ADR.

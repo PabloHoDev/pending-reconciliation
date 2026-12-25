@@ -69,7 +69,7 @@ describe(`gravar ${DIAS} dias seguidos (semente 42)`, () => {
   it("o banco depois dos dias gravados não muda sem querer (equivalência das otimizações, #61)", () => {
     // Mudou o resultado de propósito (regra, gerador ou esquema)? Confira e atualize este hash no mesmo commit.
     expect(hashDepoisDaGravacao).toBe(
-      "600e1cfaca939e710ec9c983b0e3d2b3bcc9070d6754d8b824a4c9f43fddad25",
+      "07765cd7dbc75edf3a6e4f90fa99ec8f0967fb114a430a7a5c136ebfacc767d9",
     );
   });
 
@@ -595,6 +595,68 @@ describe("seção 4: anomalia de volume (ADR-0007)", () => {
     },
     TIMEOUT_MS,
   );
+
+  it(
+    "seção 4 (#109): o dia anômalo é recusado sem a confirmação e gravado com ela, que fica registrada",
+    async () => {
+      // O histórico de dezembro do teste anterior continua: o dia seguinte também tem o triplo dos novos.
+      const dia = sim.avancar();
+      expect(dia.gabarito.trava).toBeNull();
+      const entrada = { dia: dia.dia, arquivo: dia.arquivo, texto: dia.csv };
+      const antes = await contagens();
+
+      const recusada = await gravar(conexao.db, entrada);
+      expect(recusada).toMatchObject({
+        situacao: "recusada",
+        codigoSaida: CODIGOS_DE_SAIDA.recusada_por_anomalia,
+      });
+      expect(recusada.anomalia?.anomala).toBe(true);
+      expect(recusada.mensagem).toMatch(
+        /^Volume fora do normal \(novos: .+ por dia útil, faixa normal de /,
+      );
+      expect(recusada.mensagem).toMatch(/--confirmar-anomalia/);
+      // Nada foi para a CRP, mas o funil e os estados ficam na execução, para a conferência do dia.
+      expect(await contagens()).toEqual(antes);
+      expect(recusada.funil?.contagem.novo).toBeGreaterThan(0);
+      expect(
+        await consultar(
+          "select situacao::text, codigo_saida, anomalia_confirmada_por from audit.execucoes where id = $1",
+          [recusada.execucaoId],
+        ),
+      ).toEqual([{ situacao: "recusada", codigo_saida: 4, anomalia_confirmada_por: null }]);
+
+      // Confirmação em branco não é confirmação.
+      const emBranco = await gravar(conexao.db, { ...entrada, confirmacaoDeAnomalia: "  " });
+      expect(emBranco.codigoSaida).toBe(CODIGOS_DE_SAIDA.recusada_por_anomalia);
+
+      const quem = "Operador de teste: pico conferido com o ERP";
+      const gravada = await gravar(conexao.db, { ...entrada, confirmacaoDeAnomalia: quem });
+      expect(gravada).toMatchObject({ situacao: "gravada", codigoSaida: 0 });
+      expect(gravada.mensagem).toMatch(/gravado com a confirmação de: Operador de teste/);
+      // O dia anterior só foi simulado: o extrato deste traz os novos dele também, e o motor grava todos.
+      expect(gravada.contagens["gravados_novos"]).toBeGreaterThanOrEqual(dia.gabarito.novos.length);
+      expect(await contar("crp.protocolos")).toBe(
+        antes.protocolos! + gravada.contagens["gravados_novos"]!,
+      );
+      expect(
+        await consultar(
+          "select anomalia_confirmada_por, (anomalia ->> 'anomala')::boolean as anomala from audit.execucoes where id = $1",
+          [gravada.execucaoId],
+        ),
+      ).toEqual([{ anomalia_confirmada_por: quem, anomala: true }]);
+    },
+    TIMEOUT_MS,
+  );
+
+  it("seção 4 (#109): o banco só guarda confirmação numa gravação de dia anômalo", async () => {
+    // As gravações do beforeAll não são anômalas: o CHECK recusa a confirmação nelas.
+    await expect(
+      conexao.client.query(
+        "update audit.execucoes set anomalia_confirmada_por = 'x' where id = $1",
+        [execucoes[0]!.execucaoId],
+      ),
+    ).rejects.toThrow(/execucoes_confirmacao_so_de_anomalia/);
+  });
 });
 
 describe("previsão de backlog (#122, ADR-0010)", () => {
