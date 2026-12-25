@@ -1,3 +1,5 @@
+import { linhasComAssinatura } from "./assinatura.ts";
+
 /**
  * Regras do título e do corpo do Pull Request (CONTRIBUTING, passo 4).
  *
@@ -119,7 +121,22 @@ export interface PullRequest {
   autor: string;
 }
 
+/**
+ * O corpo vira o corpo do commit no squash: assinatura de ferramenta não entra (#178). O que está em código ou em
+ * comentário não aparece no PR, mas vai para o commit do mesmo jeito, então conta.
+ */
+export function checarAssinatura(corpo: string): string[] {
+  return linhasComAssinatura(corpo).map(
+    (linha) =>
+      `Tire a assinatura de ferramenta do corpo (ela iria para o commit da main): "${linha}".`,
+  );
+}
+
 export function checarPr({ titulo, corpo, autor }: PullRequest): string[] {
   const semTemplate = (AUTORES_SEM_TEMPLATE as readonly string[]).includes(autor);
-  return [...checarTitulo(titulo), ...(semTemplate ? [] : checarCorpo(corpo))];
+  return [
+    ...checarTitulo(titulo),
+    ...(semTemplate ? [] : checarCorpo(corpo)),
+    ...checarAssinatura(corpo),
+  ];
 }

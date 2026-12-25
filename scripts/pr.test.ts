@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  checarAssinatura,
   checarCorpo,
   checarPr,
   checarTitulo,
@@ -139,5 +140,17 @@ describe("checarPr", () => {
 
   it("de pessoa, confere título e corpo juntos", () => {
     expect(checarPr({ titulo: "Feat/x", corpo: "", autor: "alguem" })).toHaveLength(2);
+  });
+  it("recusa a assinatura de ferramenta no corpo, mesmo em código, porque ela iria para o commit (#178)", () => {
+    const assinatura = `_${["Generated", "by"].join(" ")} [Claude Code](https://claude.ai/code)_`;
+    const recusa = (linha: string) =>
+      `Tire a assinatura de ferramenta do corpo (ela iria para o commit da main): "${linha}".`;
+    const pr = (corpo: string) =>
+      checarPr({ titulo: "ci: recusa a assinatura", corpo, autor: "alguem" });
+    expect(pr(`${preencher(TEMPLATE)}\n---\n${assinatura}\n`)).toEqual([recusa(assinatura)]);
+    expect(pr(`${preencher(TEMPLATE)}\n\`${assinatura}\`\n`)).toEqual([
+      recusa(`\`${assinatura}\``),
+    ]);
+    expect(checarAssinatura(preencher(TEMPLATE))).toEqual([]);
   });
 });
