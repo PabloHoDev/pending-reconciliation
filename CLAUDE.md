@@ -101,7 +101,10 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
 - `npm run e2e [-- --trace off]`: compila a aplicação e roda o Playwright (`apps/web/e2e/*.e2e.ts`) sobre o PGlite
   de `scripts/e2e-banco.ts` (11 dias da semente 42, semeado uma vez em `.e2e/` e copiado a cada rodada). O teste falha
   com violação de CSP, erro no console, resposta 4xx/5xx ou violação WCAG AA do axe: tela nova do roteiro entra na
-  lista do `acessibilidade.e2e.ts`. Com outro Chromium instalado, `ORV_E2E_CHROMIUM` aponta para o executável.
+  lista do `acessibilidade.e2e.ts`. Com outro Chromium instalado, `ORV_E2E_CHROMIUM` aponta para o executável. O
+  login do operador vai a um dublê do GitHub (`apps/web/e2e/github-duble.ts`), por `ORV_GITHUB_DUBLE`, que a
+  aplicação só aceita com `ORV_AMBIENTE=local` e endereço `http` de loopback: fora disso, o login do operador fica
+  desligado. Nunca configure essa variável fora da máquina.
 - `npm run dev`: aplicação web (`apps/web`, Next.js) em `localhost:3000`. `npm run build` compila como no CI.
 - `@orvalia/db` exporta só domínio, esquema e `decidirConexao` (código puro). O cliente PGlite fica em
   `@orvalia/db/client`: a aplicação web não deve importá-lo, senão o build tenta empacotar caminhos de disco e o WASM.

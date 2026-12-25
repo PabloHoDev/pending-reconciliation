@@ -63,4 +63,8 @@ workflows do agendamento. Programar defeito usa um papel novo e pequeno, `orv_op
   no lugar do sorteio, e a simulação sem defeito programado continua igual à contínua.
 - O callback do OAuth App é a URL pública mais `/operador/retorno`. Um preview com outro domínio não faz login de
   operador, e o operador usa a URL de produção.
+- O login inteiro também tem teste de ponta a ponta (#179), contra um dublê local do GitHub. O endereço dele vem de
+  `ORV_GITHUB_DUBLE`, que a aplicação só aceita com `ORV_AMBIENTE=local` e um endereço `http` de loopback; fora
+  disso, o login do operador fica desligado, em vez de cair no GitHub de verdade. Um preview ou a produção com a
+  variável errada não abre o login a um servidor de fora.
 - `#139` e `#140` passam a ter o `workflow_dispatch` com estas entradas como parte do contrato.

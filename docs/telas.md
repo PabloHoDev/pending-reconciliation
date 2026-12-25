@@ -70,6 +70,12 @@ Cada passo é um teste de ponta a ponta (`apps/web/e2e/roteiro.e2e.ts`, `npm run
 11 dias gravados: o 11º, 19/01, é o pico de novos que o painel marca. Toda página do teste falha com violação da CSP,
 erro no console ou resposta 4xx/5xx.
 
+Fora do roteiro, `cadastro.e2e.ts` e `operador.e2e.ts` cobrem as telas que mudam dados com permissão própria (#179).
+A gestão decide um aviso de parecido como "é dele" e vê o alias na carteira e na trilha, e o visitante continua só
+lendo (RN-11, RN-13). O operador entra pelo GitHub, programa um defeito do ERP, vê o mesmo dia recusado, remove o
+defeito e sai; outra conta, mesmo com o login do operador, continua visitante (ADR-0014). O GitHub, nesses testes, é
+um dublê local (`apps/web/e2e/github-duble.ts`) que confere o `client_id`, o segredo, o PKCE e o código de uso único.
+
 ## 5. Diretrizes de interface
 
 - Desktop primeiro (é ferramenta de operação), mas utilizável no celular para o painel e a leitura.
@@ -78,4 +84,5 @@ erro no console ou resposta 4xx/5xx.
 - Toda tela de dados diz **de qual dia de negócio** e de **qual execução** os números vêm.
 - Tema claro e escuro, contraste AA e navegação por teclado nas tabelas editáveis. O
   `apps/web/e2e/acessibilidade.e2e.ts` passa o axe (WCAG 2.0 e 2.1, A e AA) nas telas do roteiro, nos dois temas, e
-  edita um protocolo só pelo teclado.
+  edita um protocolo só pelo teclado. Passa também no cadastro da gestão e na tela do operador, com os controles
+  que só eles veem.
