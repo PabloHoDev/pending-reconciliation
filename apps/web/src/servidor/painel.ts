@@ -202,9 +202,9 @@ async function lerVolume(tx: TransacaoDaCrp): Promise<PontoDeVolume[]> {
 export async function consultarPainel(db: BancoDaAplicacao): Promise<DadosDoPainel> {
   return db.transaction(async (tx) => {
     await tx.execute(sql.raw(`set local role ${PAPEL_DA_APLICACAO}`));
-    const [ultima] = await linhas<{ situacao: string }>(
+    const [ultima] = await linhas<{ pendente: boolean }>(
       tx,
-      sql`select situacao::text from audit.execucoes
+      sql`select painel_atualizado_em is null as pendente from audit.execucoes
           where modo = 'gravacao' and situacao in ('gravada', 'gravada_com_pendencia_painel')
           order by dia_negocio desc limit 1`,
     );
@@ -240,7 +240,7 @@ export async function consultarPainel(db: BancoDaAplicacao): Promise<DadosDoPain
           from analytics.mv_previsao_backlog where regiao = ${TOTAL} order by horizonte`,
     );
     return {
-      pendenciaDoPainel: ultima?.situacao === "gravada_com_pendencia_painel",
+      pendenciaDoPainel: ultima?.pendente ?? false,
       indicadores,
       funil,
       backlogPorRegiao,
