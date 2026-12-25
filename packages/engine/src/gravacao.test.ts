@@ -17,6 +17,8 @@ import { proximosDiasUteis, TOTAL } from "./previsao.ts";
 import {
   atualizarPainel,
   CODIGOS_DE_SAIDA,
+  devolverEspacoDaJanela,
+  TABELAS_DA_JANELA,
   gravar,
   simular,
   type ResultadoDaExecucao,
@@ -529,6 +531,50 @@ describe("RN-10: gravação sem o refresh do painel (#104)", () => {
       await contar("audit.execucoes where id = $1 and painel_atualizado_em is null", [execucaoId]),
     ).toBe(1);
     await atualizarPainel(conexao.db);
+  });
+});
+
+describe("#96: o espaço da limpeza da janela volta para reúso", () => {
+  const ultimoVacuum = async () =>
+    Object.fromEntries(
+      (
+        await consultar<{ tabela: string; em: string | null }>(
+          `select schemaname || '.' || relname as tabela, last_vacuum::text as em
+           from pg_stat_user_tables where schemaname || '.' || relname = any($1)`,
+          [[...TABELAS_DA_JANELA]],
+        )
+      ).map((l) => [l.tabela, l.em]),
+    );
+
+  it("cada gravação roda VACUUM nas tabelas da janela depois do COMMIT, e mede o tempo", async () => {
+    const vacuum = await ultimoVacuum();
+    expect(Object.keys(vacuum).sort()).toEqual([...TABELAS_DA_JANELA].sort());
+    for (const tabela of TABELAS_DA_JANELA) expect(vacuum[tabela], tabela).not.toBeNull();
+    for (const e of execucoes) {
+      expect(e.temposMs["vacuum"]).toBeGreaterThanOrEqual(0);
+      expect(e.mensagem).toBeNull();
+    }
+  });
+
+  it("o orv_engine basta para o VACUUM; sem MAINTAIN, o motor falha com o motivo em vez de pular a tabela", async () => {
+    // O orv_simulacao usa raw e staging, mas não tem MAINTAIN. O VACUUM, sozinho, só avisaria e seguiria; o motor
+    // confere a permissão antes e falha com o motivo, sem rodar nada.
+    const comoPapel = async (papel: string) => {
+      await conexao.client.query(`set role ${papel}`);
+      try {
+        await devolverEspacoDaJanela(conexao.db);
+      } finally {
+        await conexao.client.query("reset role");
+      }
+    };
+    const antes = await ultimoVacuum();
+    await expect(comoPapel("orv_simulacao")).rejects.toThrow(/não tem MAINTAIN em raw.extratos/);
+    expect(await ultimoVacuum()).toEqual(antes);
+    await comoPapel("orv_engine");
+    const depois = await ultimoVacuum();
+    for (const tabela of TABELAS_DA_JANELA) {
+      expect(Date.parse(depois[tabela]!), tabela).toBeGreaterThan(Date.parse(antes[tabela]!));
+    }
   });
 });
 

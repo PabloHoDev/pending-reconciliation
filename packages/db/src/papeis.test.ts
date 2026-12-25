@@ -801,6 +801,19 @@ describe("RN-13: cadastro pela gestão da CRP (orv_cadastro)", () => {
   });
 });
 
+describe("#96: VACUUM das tabelas da janela", () => {
+  it("o motor tem MAINTAIN em raw, staging e audit.funil_linhas, inclusive nas tabelas que vierem depois", async () => {
+    const janela = [...(await tabelas("raw", "staging")), "audit.funil_linhas"];
+    expect(janela.length).toBeGreaterThanOrEqual(5);
+    for (const tabela of janela) {
+      expect(await pode("orv_engine", tabela, "MAINTAIN"), tabela).toBe(true);
+      for (const papel of ["orv_web", "orv_readonly", "orv_simulacao"] as const) {
+        expect(await pode(papel, tabela, "MAINTAIN"), `${papel} em ${tabela}`).toBe(false);
+      }
+    }
+  });
+});
+
 describe("controle otimista", () => {
   it("toda alteração sobe a versão e carimba atualizado_em", async () => {
     const { rows } = await conexao.client.query<{ versao: string; mudou: boolean }>(

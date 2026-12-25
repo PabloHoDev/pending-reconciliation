@@ -294,24 +294,37 @@ gravação com a situação `gravada`.
 em cada dia, no máximo dois extratos: o da gravação e o da última outra execução (simulação ou recusa, #99).
 As tabelas do domínio, o histórico SCD2 e as contagens por execução crescem devagar e ficam para sempre.
 
-Medido com `npm run seed` (semente 42, 60 dias úteis, 54 gravados e 6 recusados pelas travas), depois do `VACUUM FULL`,
+Medido com `npm run seed` (semente 42, 60 dias úteis, 54 gravados e 6 recusados pelas travas; 5 dos gravados com volume fora do normal, recusados antes sem a confirmação, #109), depois do `VACUUM FULL`,
 já com o gerador do ADR-0007 (um pico de novos por mês), o backlog com a previsão do ADR-0010 e as edições das
 equipes simuladas na trilha (`audit.alteracoes`, #126):
 
 | Schema      |      Tamanho | Maior tabela                           |
 | ----------- | -----------: | -------------------------------------- |
-| `raw`       |     148,4 MB | `raw.extrato_linhas`, 148,3 MB         |
+| `raw`       |     148,6 MB | `raw.extrato_linhas`, 148,5 MB         |
 | `staging`   |      46,6 MB | `staging.extrato`, 46,6 MB             |
-| `audit`     |      42,6 MB | `audit.funil_linhas`, 36,3 MB          |
+| `audit`     |      42,7 MB | `audit.funil_linhas`, 36,3 MB          |
 | `erp`       |       7,8 MB | `erp.repasses`, 7,4 MB                 |
-| `crp`       |       5,4 MB | `crp.protocolos_historico`, 3,5 MB     |
+| `crp`       |       5,5 MB | `crp.protocolos_historico`, 3,5 MB     |
 | `analytics` |       0,3 MB | as seis views materializadas do painel |
-| **Total**   | **251,1 MB** | 49 % de 0,5 GB                         |
+| **Total**   | **251,4 MB** | 49 % de 0,5 GB                         |
 
 A janela de 7 dias é ~92 % do banco; 60 dias de domínio e de trilha (`crp`, `audit.alteracoes`, `audit.execucoes`)
-somam menos de 15 MB. Apagar a janela, porém, não devolve espaço: sem compactar, os mesmos 60 dias ocupavam
-2.149 MB, quase tudo linha apagada. O PGlite não roda o autovacuum, e na Neon ele só reaproveita o espaço. Devolver o
-espaço da limpeza diária é a #96.
+somam menos de 15 MB. Apagar a janela, porém, não devolve espaço: as linhas apagadas ficam no arquivo até um
+`VACUUM`, e o PGlite não roda o autovacuum. Por isso, depois de cada gravação, o motor roda `VACUUM (ANALYZE)` nas
+tabelas da janela (`devolverEspacoDaJanela`, #96), como `orv_engine`, com `MAINTAIN` (migration `0027`). O `VACUUM`
+simples não devolve o arquivo ao sistema, mas deixa o espaço para o dia seguinte: com a janela cheia, o banco para de
+crescer. Medido com `npm run seed` (semente 42), antes do `VACUUM FULL` do fim:
+
+| Seed                   | Sem o `VACUUM` diário | Com o `VACUUM` diário | Dado vivo (`VACUUM FULL`) |
+| ---------------------- | --------------------: | --------------------: | ------------------------: |
+| 15 dias úteis          |              568,5 MB |              361,6 MB |                  225,3 MB |
+| 60 dias úteis          |            2.346,4 MB |              339,0 MB |                  251,4 MB |
+| Tempo do seed, 60 dias |                 483 s |                 411 s |                           |
+
+O banco em operação fica perto do dado vivo, mais ~90 MB de espaço livre que o dia seguinte reaproveita: 339 MB, 66 % de
+0,5 GB, com a janela de 7 dias mantida. Na Neon o autovacuum faz o mesmo papel, e o `VACUUM` do motor garante que ele
+não fique para trás depois das ~120 mil linhas apagadas por dia. O seed continua terminando com `VACUUM FULL`, para o
+banco do demo nascer só com o que vale.
 
 O seed grava cada dia uma vez, então a tabela acima não depende de quantas simulações o demo roda. Simulações
 repetidas do mesmo dia (o caso do demo aberto, ADR-0004) foram medidas à parte, com a semente 42 e a CRP implantada,

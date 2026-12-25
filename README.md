@@ -112,7 +112,9 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   o resultado não mudou ([ADR-0006](docs/adr/0006-carga-em-massa-por-json.md)).
 - **Orçamento de armazenamento medido, não suposto.** `npm run seed` grava os 60 dias úteis da semente 42 com as
   equipes simuladas, como o demo vai nascer, e mede cada tabela. O banco fica com 250 MB, 49 % do plano gratuito.
-  A medida mostrou que apagar a janela de 7 dias não devolvia espaço: sem compactar, eram 2,16 GB (#96).
+  A medida mostrou que apagar a janela de 7 dias não devolvia espaço: sem compactar, eram 2,3 GB. Com um `VACUUM`
+  nas tabelas da janela depois de cada gravação, o banco para de crescer quando a janela enche e fica em 339 MB nos
+  mesmos 60 dias, perto dos 251 MB de dado vivo (#96).
 - **Estados e destinos calculados por regra, conferidos contra o ERP simulado.** Uma função pura aplica o extrato
   aos protocolos da CRP: área e status sem apagar com vazio, data de conclusão fixa, reaberto com aviso, devolução
   antes do arquivo e quebras de regra apontadas. O teste compara as conclusões e reaberturas do motor com os eventos
