@@ -128,7 +128,9 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   (todos os protocolos, com a idade até o último dia gravado) e as views materializadas de idade por região e fase,
   entradas e conclusões por semana e tempo em cada fase, este juntando os períodos seguidos do histórico na mesma
   fase. O motor dá o refresh numa transação própria, com `MAINTAIN` e sem ser dono das views; se falhar, o dia fica
-  gravado como `gravada_com_pendencia_painel` (código de saída 3). O teste recalcula cada view a partir da CRP e
+  gravado como `gravada_com_pendencia_painel` (código de saída 3), e `npm run painel` refaz o refresh e fecha a
+  pendência. Cada gravação guarda a hora do refresh que a incluiu, então uma queda entre o `COMMIT` e o refresh também
+  aparece. O teste recalcula cada view a partir da CRP e
   força a falha tirando a permissão ([gravacao.test.ts](packages/engine/src/gravacao.test.ts)). A tela do painel lê
   só essa camada, avisa quando o refresh ficou pendente e tem cada número conferido contra as tabelas de origem
   ([painel.test.ts](apps/web/src/servidor/painel.test.ts)).
@@ -349,6 +351,7 @@ npm run synth -- --advance  # avança o ERP gravado um dia útil (o passo do age
 npm run implantar   # implantação da CRP: cadastro, parceiros de fora conhecidos e carga inicial, uma vez só
 npm run engine -- --date 2026-01-05  # motor em simulação sobre o extrato do dia
 npm run engine -- --date 2026-01-05 --mode gravacao  # grava o dia na CRP (um por vez, em ordem)
+npm run painel      # refaz o refresh do painel e fecha a pendência, se a gravação saiu com 3 (RN-10)
 npm run equipes -- --date 2026-01-05  # as equipes editam o acompanhamento (DEVOLVIDO da RN-07)
 npm run seed -- --start 2026-01-05 --days 60 --seed 42  # num banco vazio: tudo acima, 60 dias gravados (~12 min)
 npm run avaliar:matching -- --sementes 200  # precisão × revocação do aviso de nome parecido (RN-11)

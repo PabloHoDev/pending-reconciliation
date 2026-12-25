@@ -131,6 +131,9 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
   `EXR_AAAAMMDD.csv` (padrão `data/raw/synth/extratos/`). Simula por padrão; `gravacao` grava o dia na CRP, um dia por
   vez e em ordem. Sai com 0 (simulada ou gravada), 2 (recusada pelas travas), 3 (gravada, mas o refresh do painel falhou: RN-10) ou 1 (erro). A execução fica em `@orvalia/engine/execucao` (lê arquivo e grava no banco); o índice
   do motor continua puro, porque a aplicação web o importa.
+- `npm run painel`: refaz o refresh do painel como `orv_engine` e fecha as gravações em aberto (RN-10, #104). Sai com 0 ou 1.
+  `atualizarPainel` marca `audit.execucoes.painel_atualizado_em` na mesma transação; gravação concluída com a coluna
+  nula é painel atrasado, por falha do refresh ou por queda do processo depois do `COMMIT`.
 - `npm run avaliar:matching -- --sementes 200`: avalia o aviso de parceiro parecido (RN-11) contra o gerador e imprime,
   em Markdown, o resumo das medidas e a curva de precisão × revocação (~6 min com 200 sementes). A medida e o limiar do
   motor ficam em `packages/engine/src/parecidos.ts`; mudou um dos dois, refaça a avaliação e atualize o ADR-0005.
