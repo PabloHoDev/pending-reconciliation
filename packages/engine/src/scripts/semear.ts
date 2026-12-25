@@ -35,7 +35,7 @@ try {
   console.log(
     [
       "",
-      `Período: ${r.primeiroDia} a ${r.ultimoDia}. ${r.gravados} dias gravados e ${r.recusados.length} recusados pelas travas (${r.recusados.map((x) => x.dia).join(", ") || "nenhum"}).`,
+      `Período: ${r.primeiroDia} a ${r.ultimoDia}. ${r.gravados} dias gravados e ${r.recusados.length} recusados pelas travas (${r.recusados.map((x) => x.dia).join(", ") || "nenhum"}). Volume fora do normal, gravado com a confirmação: ${r.confirmados.join(", ") || "nenhum"}.`,
       `Devoluções no período (RN-07): ${r.devolucoes}. ${minutos} min.`,
       "",
       `Tamanho do banco: ${mb(r.total)} (${((r.total / ORCAMENTO_BYTES) * 100).toFixed(0)} % de 0,5 GB), depois do VACUUM FULL; antes, ${mb(r.totalAntesDoVacuum)}.`,

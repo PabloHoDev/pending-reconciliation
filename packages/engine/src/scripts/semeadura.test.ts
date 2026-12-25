@@ -22,6 +22,8 @@ describe("semear (seed do demo, semente 42, 21 a 23/01/2026)", () => {
     expect(resumo.gravados).toBe(2);
     expect(resumo.recusados.map((r) => r.dia)).toEqual(["2026-01-22"]);
     expect(resumo.recusados[0]?.mensagem).toMatch(/abaixo do mínimo/);
+    // Com menos de 10 gravações de histórico, nada é anômalo: o seed não precisou confirmar nenhum dia (#109).
+    expect(resumo.confirmados).toEqual([]);
     const execucoes = await consultar<{ dia: string; situacao: string }>(
       "select dia_negocio::text as dia, situacao from audit.execucoes order by dia_negocio",
     );

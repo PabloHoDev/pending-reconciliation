@@ -11,7 +11,7 @@ import {
   type Gabarito,
 } from "@orvalia/synth";
 import { sql } from "drizzle-orm";
-import { gravar, type ResultadoDaExecucao } from "../execucao.ts";
+import { CODIGOS_DE_SAIDA, gravar, type ResultadoDaExecucao } from "../execucao.ts";
 
 type Banco = BancoDaCrp;
 
@@ -34,6 +34,8 @@ export interface ResumoDaSemeadura {
   gravados: number;
   /** Dias que as travas da seção 4 recusaram, como recusariam no ar. */
   recusados: { dia: string; mensagem: string }[];
+  /** Dias com volume fora do normal: recusados sem confirmação e gravados com a do operador simulado (#109). */
+  confirmados: string[];
   /** Protocolos que a gravação mandou para devoluções no período (RN-07). */
   devolucoes: number;
   /** Bytes do banco antes do `VACUUM FULL`: o espaço que as linhas apagadas pela limpeza ainda ocupam. */
@@ -53,6 +55,10 @@ async function contar(db: Banco, tabela: string): Promise<number> {
   const r = await db.execute<{ n: number }>(sql.raw(`select count(*)::int as n from ${tabela}`));
   return r.rows[0]?.n ?? 0;
 }
+
+/** Quem confirma, no seed, o dia com volume fora do normal (#109): o operador simulado do demo. */
+export const CONFIRMACAO_DO_SEED =
+  "Operador simulado do seed do demo: volume conferido na conferência do dia";
 
 /**
  * O seed do demo (#91): monta num banco vazio o mundo da semente com `dias` dias úteis já gravados, como o ar vai
@@ -93,16 +99,20 @@ export async function semear(
 
   const gabaritos: Gabarito[] = [];
   const recusados: ResumoDaSemeadura["recusados"] = [];
+  const confirmados: string[] = [];
   let gravados = 0;
   let devolucoes = 0;
   for (let i = 0; i < opcoes.dias; i++) {
     const dia = sim.avancar();
     gabaritos.push(dia.gabarito);
-    const r: ResultadoDaExecucao = await gravar(db, {
-      dia: dia.dia,
-      arquivo: dia.arquivo,
-      texto: dia.csv,
-    });
+    const entrada = { dia: dia.dia, arquivo: dia.arquivo, texto: dia.csv };
+    let r: ResultadoDaExecucao = await gravar(db, entrada);
+    // A trava de anomalia (#109) recusa o dia e o operador confere e confirma, como faria no ar. As duas execuções
+    // ficam no histórico.
+    if (r.codigoSaida === CODIGOS_DE_SAIDA.recusada_por_anomalia) {
+      r = await gravar(db, { ...entrada, confirmacaoDeAnomalia: CONFIRMACAO_DO_SEED });
+      confirmados.push(dia.dia);
+    }
     if (r.situacao === "recusada") {
       recusados.push({ dia: dia.dia, mensagem: r.mensagem ?? "" });
     } else {
@@ -135,6 +145,7 @@ export async function semear(
     ultimoDia: sim.erp.dia,
     gravados,
     recusados,
+    confirmados,
     devolucoes,
     ...tamanhos,
   };
