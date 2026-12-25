@@ -71,6 +71,11 @@ export const CODIGOS_DE_SAIDA = {
   erro: 1,
   recusada: 2,
   gravada_com_pendencia_painel: 3,
+  /**
+   * Seção 4 (#109): recusada porque o volume saiu do normal. Tem código próprio porque o agendamento não para por
+   * ela: avisa o operador, que grava o dia com a confirmação ou deixa o dia seguinte trazer o movimento (ADR-0007).
+   */
+  recusada_por_anomalia: 4,
 } as const;
 
 /** As views materializadas do painel, na ordem do refresh (RN-10). */
@@ -105,6 +110,11 @@ export interface EntradaDaExecucao {
    * edição das equipes que outra conexão confirmou nesse momento (o PGlite tem uma conexão só, ADR-0009).
    */
   aoLerCrp?: (tx: Transacao, momento: "antes" | "depois", tentativa: number) => Promise<void>;
+  /**
+   * Seção 4 (#109): quem confirma gravar o dia mesmo com o volume fora do normal, e por quê. Sem ela, a gravação de
+   * um dia anômalo é recusada (código 4); num dia normal, não é registrada. A simulação não a usa.
+   */
+  confirmacaoDeAnomalia?: string;
 }
 
 export interface ResultadoDaExecucao {
@@ -125,6 +135,8 @@ export interface ResultadoDaExecucao {
   temposMs: Record<string, number>;
   /** Quantas vezes o dia foi calculado (ADR-0009); 1 quando ninguém editou a CRP no meio da execução. */
   tentativas: number;
+  /** O código que a linha de comando devolve ao agendador (`CODIGOS_DE_SAIDA`). */
+  codigoSaida: number;
 }
 
 async function emLotes<T>(linhas: readonly T[], inserir: (lote: T[]) => Promise<unknown>) {
@@ -346,6 +358,7 @@ async function depoisDeGravar(
           situacao: "gravada_com_pendencia_painel",
           mensagem: `O dia está gravado, mas o painel não foi atualizado: ${falha}`,
           temposMs,
+          codigoSaida: CODIGOS_DE_SAIDA.gravada_com_pendencia_painel,
         };
   await db.transaction(async (tx) => {
     await tx.execute(sql.raw(`set local role ${PAPEL_DO_MOTOR}`));
@@ -384,7 +397,9 @@ async function executar(
     mensagem: string | null,
     resultadoDoFunil: Funil | null,
     estados: ResultadoDosEstados | null = null,
+    extras: { codigoSaida?: number; anomaliaConfirmadaPor?: string | undefined } = {},
   ): Promise<ResultadoDaExecucao> => {
+    const codigoSaida = extras.codigoSaida ?? CODIGOS_DE_SAIDA[situacao];
     await limparJanela(tx, execucaoId, entrada.dia);
     await limparLimitesDoDemo(tx);
     relogio.etapa("limpeza");
@@ -392,7 +407,7 @@ async function executar(
       .update(execucoes)
       .set({
         situacao,
-        codigoSaida: CODIGOS_DE_SAIDA[situacao],
+        codigoSaida,
         terminadaEm: new Date(),
         extratoSha256: sha256,
         linhasExtrato: contagens["linhas"] ?? null,
@@ -402,6 +417,7 @@ async function executar(
         temposMs: relogio.tempos,
         mensagem,
         tentativas: tentativa,
+        anomaliaConfirmadaPor: extras.anomaliaConfirmadaPor ?? null,
       })
       .where(eq(execucoes.id, execucaoId));
     return {
@@ -416,6 +432,7 @@ async function executar(
       backlog,
       temposMs: relogio.tempos,
       tentativas: tentativa,
+      codigoSaida,
     };
   };
   const recusar = (mensagem: string) => terminar("recusada", mensagem, null);
@@ -680,6 +697,21 @@ async function executar(
 
   if (modo === "simulacao") return terminar("simulada", null, resultado, estados);
 
+  // Seção 4 (#109): o dia com volume fora do normal só é gravado com a confirmação de alguém. Sem ela, nada vai para a
+  // CRP; o funil e os estados ficam na execução, para a conferência mostrar o que o dia faria.
+  const confirmacao = entrada.confirmacaoDeAnomalia?.trim() || undefined;
+  if (anomalia.anomala && confirmacao === undefined) {
+    return terminar(
+      "recusada",
+      `Volume fora do normal (${descreverAnomalia(anomalia)}): o dia só é gravado com a confirmação` +
+        " (`--confirmar-anomalia`). Nada foi gravado.",
+      resultado,
+      estados,
+      { codigoSaida: CODIGOS_DE_SAIDA.recusada_por_anomalia },
+    );
+  }
+  const anomaliaConfirmadaPor = anomalia.anomala ? confirmacao : undefined;
+
   const versoes = new Map(naCrp.map((p) => [p.protocolo, p.versao]));
   await gravarNaCrp(tx, execucaoId, entrada.dia, resultado.novos, estados.mudancas, versoes);
   contagens["gravados_novos"] = resultado.novos.length;
@@ -689,7 +721,30 @@ async function executar(
   relogio.etapa("conferencia");
   backlog = await preverBacklog(tx, entrada.dia);
   relogio.etapa("previsao");
-  return terminar("gravada", null, resultado, estados);
+  return terminar(
+    "gravada",
+    anomaliaConfirmadaPor === undefined
+      ? null
+      : `Volume fora do normal (${descreverAnomalia(anomalia)}), gravado com a confirmação de: ${anomaliaConfirmadaPor}`,
+    resultado,
+    estados,
+    { anomaliaConfirmadaPor },
+  );
+}
+
+/** Os volumes fora da faixa normal, em uma frase: "novos: 1.234 por dia útil, faixa de 300 a 700". */
+export function descreverAnomalia(anomalia: AvaliacaoDeVolume): string {
+  const numero = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+  return Object.entries(anomalia.metricas)
+    .filter(([, v]) => v.anomalo)
+    .map(([metrica, v]) => {
+      const faixa =
+        v.limiteInferior === null || v.limiteSuperior === null
+          ? ""
+          : `, faixa normal de ${numero(Math.max(0, v.limiteInferior))} a ${numero(v.limiteSuperior)}`;
+      return `${metrica}: ${numero(v.porDiaUtil)} por dia útil${faixa}`;
+    })
+    .join("; ");
 }
 
 /**

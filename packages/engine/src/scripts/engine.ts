@@ -3,8 +3,11 @@
  *
  * Roda o motor sobre o extrato do dia (`EXR_AAAAMMDD.csv`, por padrão em `data/raw/synth/extratos/`) no banco do
  * ambiente, aberto por `abrirBanco()` (ADR-0002). `--mode gravacao` grava o dia na CRP; o padrão é a simulação
- * (seção 4). Sai com 0 (simulada ou gravada), 1 (erro), 2 (recusada pelas travas) ou 3 (gravada, mas o painel não
- * foi atualizado, RN-10: `npm run painel` refaz o refresh).
+ * (seção 4). Sai com 0 (simulada ou gravada), 1 (erro), 2 (recusada pelas travas), 3 (gravada, mas o painel não
+ * foi atualizado, RN-10: `npm run painel` refaz o refresh) ou 4 (recusada porque o volume saiu do normal, #109).
+ *
+ * `--confirmar-anomalia "<quem confirma e por quê>"` grava o dia mesmo com o volume fora do normal e registra a
+ * confirmação em `audit.execucoes.anomalia_confirmada_por` (ADR-0007). Só vale com `--mode gravacao`.
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -21,6 +24,7 @@ const { values } = parseArgs({
     date: { type: "string" },
     mode: { type: "string", default: "simulacao" },
     in: { type: "string", default: PASTA_PADRAO },
+    "confirmar-anomalia": { type: "string" },
   },
   strict: true,
 });
@@ -36,6 +40,13 @@ if (values.mode !== "simulacao" && values.mode !== "gravacao") {
   sair(`--mode precisa ser simulacao ou gravacao, veio "${values.mode}"`, 1);
 }
 
+const confirmacao = values["confirmar-anomalia"];
+if (confirmacao !== undefined) {
+  if (values.mode !== "gravacao") sair("--confirmar-anomalia só vale com --mode gravacao", 1);
+  if (confirmacao.trim() === "")
+    sair("--confirmar-anomalia precisa dizer quem confirma e por quê", 1);
+}
+
 const arquivo = `EXR_${dia.replaceAll("-", "")}.csv`;
 let texto: string;
 try {
@@ -46,8 +57,16 @@ try {
 
 const conexao = await abrirBanco();
 try {
-  const executar = values.mode === "gravacao" ? gravar : simular;
-  const r = await executar(conexao.db, { dia, arquivo, texto });
+  const entrada = {
+    dia,
+    arquivo,
+    texto,
+    ...(confirmacao === undefined ? {} : { confirmacaoDeAnomalia: confirmacao }),
+  };
+  const r =
+    values.mode === "gravacao"
+      ? await gravar(conexao.db, entrada)
+      : await simular(conexao.db, entrada);
   const total = Object.values(r.temposMs).reduce((s, t) => s + t, 0);
   console.log(
     `Execução ${r.execucaoId} (${dia}, ${r.modo === "gravacao" ? "gravação" : "simulação"}): ${r.situacao}.`,
@@ -93,7 +112,12 @@ try {
     console.log("Para pôr o painel em dia e fechar a pendência, rode `npm run painel` (RN-10).");
   }
   console.log(`${(total / 1000).toFixed(1)} s (${JSON.stringify(r.temposMs)}).`);
-  process.exitCode = CODIGOS_DE_SAIDA[r.situacao];
+  if (r.codigoSaida === CODIGOS_DE_SAIDA.recusada_por_anomalia) {
+    console.log(
+      'Confira o volume na conferência da execução. Para gravar mesmo assim: --confirmar-anomalia "<quem e por quê>".',
+    );
+  }
+  process.exitCode = r.codigoSaida;
 } catch (e) {
   // A causa, sem os parâmetros da consulta (#101): é isso que vai para o log do agendamento.
   console.error(`A execução terminou com erro: ${mensagemDoErro(e)}`);

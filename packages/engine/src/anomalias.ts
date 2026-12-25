@@ -22,7 +22,7 @@ export const PARAMETROS_ANOMALIA = {
   /** Com menos gravações anteriores que isto, não há base para dizer o que é normal: nada é marcado. */
   historicoMinimo: 10,
   /** |z| acima disto é anomalia (Iglewicz e Hoaglin). */
-  limite: 3.5,
+  limite: 4,
 } as const;
 
 /** 0,6745 é o quantil 75 % da normal: com ele, o MAD fica na escala do desvio padrão. */
