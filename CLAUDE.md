@@ -49,6 +49,10 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
   migration SQL escrita à mão (`npx drizzle-kit generate --custom --name …` em `packages/db`). View materializada
   nova entra em `VIEWS_DO_PAINEL` (`packages/engine/src/execucao.ts`), com índice único (o refresh é `CONCURRENTLY`)
   e `GRANT MAINTAIN` para o `orv_engine` na mesma migration.
+- A limpeza da janela de 7 dias (`limparJanela`) apaga linhas de `raw`, `staging` e `audit.funil_linhas`, e depois de
+  cada gravação o motor roda `VACUUM` nelas (`devolverEspacoDaJanela`, #96), conferindo antes o `MAINTAIN`: sem ele, o
+  Postgres pularia a tabela sem erro. Tabela nova que a limpeza esvazia entra em `TABELAS_DA_JANELA` e ganha
+  `GRANT MAINTAIN` para o `orv_engine` na mesma migration (o `papeis.test.ts` confere `raw` e `staging` inteiros).
 - Gravação de dia na CRP pega a trava `travarGravacao` (`packages/engine/src/execucao.ts`) antes de ler o último dia
   gravado (ADR-0008), na transação de fora. Cada tentativa roda num savepoint e um `ConflitoDeVersao` repete a
   tentativa, até `MAXIMO_DE_TENTATIVAS` (ADR-0009). O PGlite tem uma conexão só e não reproduz a corrida: o

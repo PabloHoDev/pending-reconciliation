@@ -74,7 +74,9 @@ O banco é o centro do projeto: substitui as planilhas compartilhadas e guarda a
   outra execução de cada dia (#99). O histórico vive nas tabelas do
   domínio, no histórico de fases e nas contagens por execução (`modelo-de-dados.md`, seção 6). Medido com o seed do
   demo (#91): 60 dias ocupam 250 MB compactados, ~92 % disso na janela de 7 dias. Sem `VACUUM`, apagar a janela não
-  devolve espaço, e o banco chegou a 2,16 GB (#96).
+  devolve espaço, e o banco chegou a 2,3 GB. O motor roda `VACUUM` nas tabelas da janela depois de cada gravação
+  (#96): com a janela cheia, o banco para de crescer e fica em 339 MB (66 % do plano gratuito), e a janela de 7 dias
+  cabe no orçamento.
 - O PGlite roda num processo só, e servido continua com uma sessão: as conexões esperam umas pelas outras. É
   suficiente para desenvolvimento e testes, mas não para carga concorrente, o que não é necessário fora do ar.
 - No ar, cada processo tem um pool pequeno do `pg` (3 conexões). Consultas pesadas do painel leem views
