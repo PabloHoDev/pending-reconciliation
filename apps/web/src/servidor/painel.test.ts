@@ -269,6 +269,22 @@ describe("painel conferido contra as tabelas de origem (#127)", () => {
     expect(painel.pendenciaDoPainel).toBe(true);
   });
 
+  it("RN-10: avisa também quando a gravação terminou sem o refresh, e para de avisar depois dele (#104)", async () => {
+    const mudar = (situacao: string, em: string | null) =>
+      conexao.client.query(
+        "update audit.execucoes set situacao = $2, painel_atualizado_em = $3 where id = $1",
+        [ids.terca, situacao, em],
+      );
+    try {
+      await mudar("gravada", null);
+      expect((await consultarPainel(conexao.db)).pendenciaDoPainel).toBe(true);
+      await mudar("gravada", "2026-03-03T12:00:00Z");
+      expect((await consultarPainel(conexao.db)).pendenciaDoPainel).toBe(false);
+    } finally {
+      await mudar("gravada_com_pendencia_painel", null);
+    }
+  });
+
   it("previsão: só o total, da última gravação, em ordem de horizonte", () => {
     expect(painel.previsao).toEqual({
       modelo: "ingênuo",

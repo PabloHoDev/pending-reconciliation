@@ -4,7 +4,7 @@
  * Roda o motor sobre o extrato do dia (`EXR_AAAAMMDD.csv`, por padrão em `data/raw/synth/extratos/`) no banco do
  * ambiente, aberto por `abrirBanco()` (ADR-0002). `--mode gravacao` grava o dia na CRP; o padrão é a simulação
  * (seção 4). Sai com 0 (simulada ou gravada), 1 (erro), 2 (recusada pelas travas) ou 3 (gravada, mas o painel não
- * foi atualizado, RN-10).
+ * foi atualizado, RN-10: `npm run painel` refaz o refresh).
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -88,6 +88,9 @@ try {
       `Gravado na CRP: ${r.contagens["gravados_novos"]} protocolos novos e ` +
         `${r.contagens["gravadas_mudancas"]} com mudança, conferidos no banco.`,
     );
+  }
+  if (r.situacao === "gravada_com_pendencia_painel") {
+    console.log("Para pôr o painel em dia e fechar a pendência, rode `npm run painel` (RN-10).");
   }
   console.log(`${(total / 1000).toFixed(1)} s (${JSON.stringify(r.temposMs)}).`);
   process.exitCode = CODIGOS_DE_SAIDA[r.situacao];

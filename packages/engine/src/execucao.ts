@@ -270,19 +270,60 @@ async function rodar(
  * Atualiza as views materializadas do painel (RN-10), numa transação própria, como `orv_engine` (que tem `MAINTAIN`
  * nelas, sem ser dono). `CONCURRENTLY` deixa o painel lendo a versão anterior enquanto a nova é calculada. Cada
  * refresh recalcula tudo: rodar de novo depois de uma falha põe o painel em dia.
+ *
+ * Na mesma transação, marca `painel_atualizado_em` nas gravações que o refresh passou a incluir e as devolve (#104).
+ * Elas são lidas **antes** do refresh: uma gravação confirmada no meio dele pode ter ficado fora de alguma view, e
+ * continua em aberto para o refresh dela. A que estava com pendência volta a `gravada`; o `codigo_saida` 3 e a
+ * mensagem da falha ficam, porque contam o que aconteceu.
  */
-export async function atualizarPainel(db: Banco): Promise<void> {
-  await db.transaction(async (tx) => {
+export async function atualizarPainel(db: Banco): Promise<GravacaoNoPainel[]> {
+  return db.transaction(async (tx) => {
     await tx.execute(sql.raw(`set local role ${PAPEL_DO_MOTOR}`));
+    const { rows } = await tx.execute<{ id: string; dia: string; pendente: boolean }>(sql`
+      select id::text as id, dia_negocio::text as dia, situacao = 'gravada_com_pendencia_painel' as pendente
+      from audit.execucoes
+      where modo = 'gravacao' and situacao in ('gravada', 'gravada_com_pendencia_painel')
+        and painel_atualizado_em is null
+      order by dia_negocio`);
     for (const view of VIEWS_DO_PAINEL) {
       await tx.execute(sql.raw(`refresh materialized view concurrently ${view}`));
     }
+    if (rows.length > 0) {
+      const { execucoes } = schema;
+      await tx
+        .update(execucoes)
+        .set({
+          situacao: "gravada",
+          painelAtualizadoEm: sql`clock_timestamp()`,
+          mensagem: sql`case when ${execucoes.situacao} = 'gravada_com_pendencia_painel'
+            then concat_ws(' ', rtrim(${execucoes.mensagem}, '.') || '.', ${PENDENCIA_RESOLVIDA}::text) else ${execucoes.mensagem} end`,
+        })
+        .where(
+          inArray(
+            execucoes.id,
+            rows.map((r) => r.id),
+          ),
+        );
+    }
+    return rows.map((r) => ({ execucaoId: r.id, dia: r.dia, pendente: r.pendente }));
   });
+}
+
+/** O que a mensagem da execução ganha quando um refresh posterior fecha a pendência; a hora fica na coluna. */
+const PENDENCIA_RESOLVIDA = "Pendência resolvida: um refresh posterior atualizou o painel.";
+
+/** Uma gravação que o painel passou a incluir. */
+export interface GravacaoNoPainel {
+  execucaoId: string;
+  dia: string;
+  /** Se ela estava como `gravada_com_pendencia_painel`; senão, só faltava o refresh. */
+  pendente: boolean;
 }
 
 /**
  * RN-10: o painel é atualizado **depois** do `COMMIT` da gravação. Se o refresh falhar, o dia continua gravado e a
- * execução termina como `gravada_com_pendencia_painel`, com o motivo; a próxima gravação atualiza tudo de novo.
+ * execução termina como `gravada_com_pendencia_painel`, com o motivo; a próxima gravação, ou o `npm run painel`,
+ * atualiza tudo de novo e fecha a pendência.
  */
 async function depoisDeGravar(
   db: Banco,
@@ -316,6 +357,8 @@ async function depoisDeGravar(
         terminadaEm: new Date(),
         temposMs,
         mensagem: resultado.mensagem,
+        // Outro refresh pode ter marcado esta gravação enquanto o dela falhava: com a pendência, volta a nula.
+        ...(falha === null ? {} : { painelAtualizadoEm: null }),
       })
       .where(eq(execucoes.id, resultado.execucaoId));
   });

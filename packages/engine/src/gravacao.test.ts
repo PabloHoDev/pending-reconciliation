@@ -446,8 +446,32 @@ describe("RN-10: painel atualizado depois de cada gravação", () => {
       const abertos = await contar("crp.protocolos where destino = 'acompanhamento'");
       expect(await somaAging()).not.toBe(abertos);
 
-      await atualizarPainel(conexao.db);
+      // #104: refazer o refresh fecha a pendência e deixa o rastro da falha.
+      const registro = async () =>
+        (
+          await consultar<{
+            situacao: string;
+            codigo_saida: number;
+            mensagem: string;
+            em_dia: boolean;
+          }>(
+            `select situacao::text, codigo_saida, mensagem, painel_atualizado_em is not null as em_dia
+             from audit.execucoes where id = $1`,
+            [r.execucaoId],
+          )
+        )[0]!;
+      expect((await registro()).em_dia).toBe(false);
+      expect(await atualizarPainel(conexao.db)).toEqual([
+        { execucaoId: r.execucaoId, dia: dia.dia, pendente: true },
+      ]);
       expect(await somaAging()).toBe(abertos);
+      const resolvida = await registro();
+      expect(resolvida).toMatchObject({ situacao: "gravada", codigo_saida: 3, em_dia: true });
+      expect(resolvida.mensagem).toContain(r.mensagem!);
+      expect(resolvida.mensagem).toMatch(/Pendência resolvida/);
+      // Sem nada em aberto, refaz o refresh e não mexe em execução nenhuma.
+      expect(await atualizarPainel(conexao.db)).toEqual([]);
+      expect(await registro()).toEqual(resolvida);
 
       const deNovo = await gravar(conexao.db, {
         dia: dia.dia,
@@ -459,6 +483,53 @@ describe("RN-10: painel atualizado depois de cada gravação", () => {
     },
     TIMEOUT_MS,
   );
+});
+
+describe("RN-10: gravação sem o refresh do painel (#104)", () => {
+  it("cada gravação concluída fica marcada com a hora do refresh", async () => {
+    expect(
+      await contar(
+        "audit.execucoes where modo = 'gravacao' and situacao = 'gravada' and painel_atualizado_em is null",
+      ),
+    ).toBe(0);
+  });
+
+  it("se o processo morre entre o COMMIT e o refresh, a gravação aparece em aberto e o comando a fecha", async () => {
+    // O estado que a queda deixa: a transação da gravação confirmou `gravada` e nada rodou depois dela.
+    const { execucaoId } = execucoes.at(-1)!;
+    await conexao.client.query(
+      "update audit.execucoes set painel_atualizado_em = null where id = $1",
+      [execucaoId],
+    );
+    expect(await atualizarPainel(conexao.db)).toEqual([
+      { execucaoId, dia: dias.at(-1)!.dia, pendente: false },
+    ]);
+    expect(
+      await consultar(
+        `select situacao::text, mensagem, painel_atualizado_em is not null as em_dia
+         from audit.execucoes where id = $1`,
+        [execucaoId],
+      ),
+    ).toEqual([{ situacao: "gravada", mensagem: null, em_dia: true }]);
+  });
+
+  it("o refresh que falha não marca nada: a gravação continua em aberto", async () => {
+    const { execucaoId } = execucoes.at(-1)!;
+    await conexao.client.query(
+      "update audit.execucoes set painel_atualizado_em = null where id = $1",
+      [execucaoId],
+    );
+    await conexao.client.query("revoke maintain on analytics.mv_previsao_backlog from orv_engine");
+    try {
+      await expect(atualizarPainel(conexao.db)).rejects.toThrow();
+    } finally {
+      await conexao.client.query("grant maintain on analytics.mv_previsao_backlog to orv_engine");
+    }
+    expect(
+      await contar("audit.execucoes where id = $1 and painel_atualizado_em is null", [execucaoId]),
+    ).toBe(1);
+    await atualizarPainel(conexao.db);
+  });
 });
 
 describe("seção 4: anomalia de volume (ADR-0007)", () => {

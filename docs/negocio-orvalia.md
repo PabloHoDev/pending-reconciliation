@@ -176,7 +176,8 @@ banco (ver `modelo-de-dados.md`, seção 5). A tela só esconde o que o servidor
 
 Depois de gravar, o motor atualiza a camada consolidada (acompanhamento, backlog, arquivo e devoluções) que
 alimenta o Painel CRP. Uma falha nessa etapa **não desfaz** o que já foi gravado: a execução termina como
-"gravada com pendência no painel" e a atualização pode ser refeita sozinha.
+"gravada com pendência no painel" e a atualização pode ser refeita sozinha, com `npm run painel`. Quando ela dá certo,
+a execução volta a "gravada" e guarda a hora da atualização e a mensagem da falha.
 
 ### RN-11 · Parceiro parecido
 

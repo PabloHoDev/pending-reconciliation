@@ -176,6 +176,13 @@
       "when": 1798062962923,
       "tag": "0024_papel_do_operador",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798175666332,
+      "tag": "0025_painel_atualizado_em",
+      "breakpoints": true
     }
   ]
 }

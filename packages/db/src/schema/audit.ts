@@ -70,6 +70,11 @@ export const execucoes = audit.table(
      * desfazer a tentativa e ler a CRP de novo, na mesma transação. A simulação faz sempre uma.
      */
     tentativas: integer("tentativas").notNull().default(1),
+    /**
+     * RN-10: quando terminou o refresh do painel que já inclui esta gravação. Nula numa gravação concluída quer dizer
+     * painel atrasado: o refresh falhou, ou o processo morreu depois do `COMMIT` e antes dele (#104).
+     */
+    painelAtualizadoEm: timestamp("painel_atualizado_em", { withTimezone: true }),
   },
   (t) => [
     index("execucoes_dia_idx").on(t.diaNegocio),
@@ -84,6 +89,11 @@ export const execucoes = audit.table(
       sql`${t.extratoSha256} is null or ${t.extratoSha256} ~ '^[0-9a-f]{64}$'`,
     ),
     check("execucoes_tentativas_positivas", sql`${t.tentativas} >= 1`),
+    /** Só gravação entra no painel, e a que ainda está pendente não tem data de atualização. */
+    check(
+      "execucoes_painel_so_de_gravacao",
+      sql`${t.painelAtualizadoEm} is null or (${t.modo} = 'gravacao' and ${t.situacao} = 'gravada')`,
+    ),
     check(
       "execucoes_termino_apos_inicio",
       sql`${t.terminadaEm} is null or ${t.terminadaEm} >= ${t.iniciadaEm}`,

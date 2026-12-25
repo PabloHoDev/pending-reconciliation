@@ -211,7 +211,7 @@ export default async function PaginaDoPainel() {
         >
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />A última
           gravação ficou com o painel pendente (RN-10): os gráficos ainda mostram o dia anterior,
-          até a próxima gravação recalcular tudo.
+          até o painel ser refeito ou a próxima gravação recalcular tudo.
         </p>
       ) : null}
 
