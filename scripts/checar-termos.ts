@@ -2,7 +2,8 @@
  * Procura os termos da lista local `.sensitive-terms.txt` (fora do Git) no repositório.
  *
  *   node scripts/checar-termos.ts              arquivos versionados e novos, como estão no disco
- *   node scripts/checar-termos.ts --historico  também todo o histórico: conteúdo e mensagens de commit
+ *   node scripts/checar-termos.ts --historico  também todo o histórico: conteúdo e mensagens de commit, e a
+ *                                              assinatura de ferramenta nos commits que ainda não estão na main
  *
  * Saída: 0 sem achados, 1 com achados, 2 sem lista ou com lista vazia. A saída nunca mostra o termo, só o
  * número dele na lista.
@@ -10,6 +11,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { linhasComAssinatura } from "./assinatura.ts";
 import { criarBuscador, lerTermos, pareceBinario, type Achado } from "./termos.ts";
 
 const LISTA = ".sensitive-terms.txt";
@@ -81,11 +83,31 @@ if (process.argv.includes("--historico")) {
   }
   relatar(`Mensagens de commit (${Math.floor(commits.length / 2)})`, saida);
   encontrou ||= saida.length > 0;
+
+  // 4. Assinatura de ferramenta nos commits que o push vai levar (#178). Os da main já entraram e não se reescrevem.
+  saida = [];
+  const temMain = git(["branch", "-r", "--list", "origin/main"]).toString().trim() !== "";
+  const novos = git([
+    "log",
+    "--format=%H%x00%B%x00",
+    "HEAD",
+    ...(temMain ? ["--not", "origin/main"] : []),
+  ])
+    .toString()
+    .split("\0");
+  for (let i = 0; i + 1 < novos.length; i += 2) {
+    const sha = (novos[i] ?? "").trim();
+    for (const linha of linhasComAssinatura(novos[i + 1] ?? "")) {
+      saida.push(`  commit ${sha.slice(0, 7)}  assinatura de ferramenta: "${linha}"`);
+    }
+  }
+  relatar(`Assinatura nos commits fora da main (${Math.floor(novos.length / 2)})`, saida);
+  encontrou ||= saida.length > 0;
 }
 
 console.log(
   encontrou
-    ? "\nTermo sensível encontrado. Corrija antes do push (no histórico, reescreva só a sua branch)."
+    ? "\nTermo sensível ou assinatura encontrados. Corrija antes do push (no histórico, reescreva só a sua branch)."
     : `\nNenhum dos ${termos.length} termos foi encontrado.`,
 );
 process.exit(encontrou ? 1 : 0);
