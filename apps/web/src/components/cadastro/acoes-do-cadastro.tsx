@@ -1,7 +1,14 @@
 "use client";
 
 import type { Equipe } from "@orvalia/db";
-import { useState, useTransition, type FormEvent } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useTransition,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { Button } from "@/components/ui/button";
 import {
   NOMES_DAS_DECISOES,
@@ -17,15 +24,34 @@ type Aviso = { tipo: "ok" | "erro"; texto: string };
  * Manda um pedido ao servidor e guarda a resposta para a tela. A página se refaz pelo `revalidatePath` da ação; aqui
  * fica só a mensagem, para a pessoa saber o que mudou ou por que foi recusado.
  */
-function usePedido(acao: Acao) {
+function usePedido(acao: Acao, avisarFora?: (aviso: Aviso) => void) {
   const [aviso, setAviso] = useState<Aviso>();
   const [enviando, iniciar] = useTransition();
   const enviar = (pedido: PedidoDoCadastro) =>
     iniciar(async () => {
       const r = await acao(pedido);
-      setAviso({ tipo: r.ok ? "ok" : "erro", texto: r.mensagem });
+      (avisarFora ?? setAviso)({ tipo: r.ok ? "ok" : "erro", texto: r.mensagem });
     });
   return { aviso, enviando, enviar };
+}
+
+/** Onde a decisão de um aviso escreve a resposta: fora da linha, que sai da fila quando a decisão dá certo. */
+const AvisoDaFila = createContext<((aviso: Aviso) => void) | undefined>(undefined);
+
+/**
+ * A fila de avisos de parecido, com uma mensagem só, acima da tabela. Na linha, a mensagem sumiria junto com ela,
+ * porque o `revalidatePath` refaz a página sem o aviso decidido.
+ */
+export function FilaDeDecisoes({ children }: { children: ReactNode }) {
+  const [aviso, setAviso] = useState<Aviso>();
+  return (
+    <AvisoDaFila.Provider value={setAviso}>
+      <div className="mb-2">
+        <Mensagem aviso={aviso} />
+      </div>
+      {children}
+    </AvisoDaFila.Provider>
+  );
 }
 
 function Mensagem({ aviso }: { aviso: Aviso | undefined }) {
@@ -54,30 +80,30 @@ export function DecisaoDoAvisoDeParecido({
   podeSerDele: boolean;
   acao: Acao;
 }) {
-  const { aviso, enviando, enviar } = usePedido(acao);
+  const avisar = useContext(AvisoDaFila);
+  if (avisar === undefined) throw new Error("A decisão do aviso fica dentro da FilaDeDecisoes.");
+  const { enviando, enviar } = usePedido(acao, avisar);
   const decidir = (decisao: DecisaoDoAviso) => enviar({ acao: "decidir_aviso", nome, decisao });
+  // O nome acessível começa pelo texto do botão (WCAG 2.5.3) e diz de qual aviso ele é.
   return (
-    <div className="space-y-1">
-      <div className="flex flex-wrap gap-1.5">
-        <Button
-          size="sm"
-          disabled={enviando || !podeSerDele}
-          onClick={() => decidir("e_dele")}
-          aria-label={`${nome} é de ${parceiro}`}
-        >
-          {NOMES_DAS_DECISOES.e_dele}
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={enviando}
-          onClick={() => decidir("nao_e")}
-          aria-label={`${nome} não é de ${parceiro}`}
-        >
-          {NOMES_DAS_DECISOES.nao_e}
-        </Button>
-      </div>
-      <Mensagem aviso={aviso} />
+    <div className="flex flex-wrap gap-1.5">
+      <Button
+        size="sm"
+        disabled={enviando || !podeSerDele}
+        onClick={() => decidir("e_dele")}
+        aria-label={`${NOMES_DAS_DECISOES.e_dele}: ${nome} é de ${parceiro}`}
+      >
+        {NOMES_DAS_DECISOES.e_dele}
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={enviando}
+        onClick={() => decidir("nao_e")}
+        aria-label={`${NOMES_DAS_DECISOES.nao_e}: ${nome} não é de ${parceiro}`}
+      >
+        {NOMES_DAS_DECISOES.nao_e}
+      </Button>
     </div>
   );
 }

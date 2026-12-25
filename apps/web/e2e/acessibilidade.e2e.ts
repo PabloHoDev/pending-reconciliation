@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { entrarComo, expect, test } from "./apoio.ts";
+import { entrarComo, entrarComoOperador, expect, test } from "./apoio.ts";
 
 /**
  * Acessibilidade das telas do roteiro (#136, `docs/telas.md`, seção 5): o axe com as regras WCAG 2.0 e 2.1, níveis
@@ -44,6 +44,8 @@ async function telasDoRoteiro(page: Page): Promise<string[]> {
     "/acompanhamento?regiao=R03",
     `${protocolo}`,
     "/auditoria",
+    "/cadastro",
+    "/operador",
     "/entrar",
     "/erp",
     "/sobre",
@@ -69,6 +71,28 @@ test("a tela do hub, editável, também passa no axe", async ({ page }) => {
   await page.goto("/acompanhamento");
   await semViolacoes(page, "/acompanhamento como hub R03");
 });
+
+for (const tema of ["light", "dark"] as const) {
+  const nome = tema === "light" ? "claro" : "escuro";
+
+  test(`o cadastro da gestão, com a fila de decisões, passa no axe, tema ${nome}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: tema });
+    await entrarComo(page, "gestao");
+    await page.goto("/cadastro");
+    await expect(page.getByRole("columnheader", { name: "Decisão" })).toBeVisible();
+    await semViolacoes(page, `/cadastro como gestão (${tema})`);
+  });
+
+  test(`a tela do operador, com o formulário dos defeitos, passa no axe, tema ${nome}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: tema });
+    await entrarComoOperador(page);
+    await semViolacoes(page, `/operador como operador (${tema})`);
+  });
+}
 
 test("pelo teclado: o hub escolhe o estágio, salva e ouve o resultado", async ({ page }) => {
   await entrarComo(page, "hub", "R05");

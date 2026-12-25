@@ -6,6 +6,7 @@ import { CabecalhoDaTela } from "@/components/cabecalho-da-tela";
 import {
   AlternarAtivo,
   DecisaoDoAvisoDeParecido,
+  FilaDeDecisoes,
   TrocaDeAnalista,
 } from "@/components/cadastro/acoes-do-cadastro";
 import { CelulaDoProtocolo, Guias } from "@/components/consultas/partes";
@@ -62,7 +63,7 @@ function AvisoDaPersona({ sessao }: { sessao: Sessao | undefined }) {
   return (
     <p className="mb-4 text-sm text-muted-foreground" role="note">
       O cadastro é da gestão da CRP: aqui, só leitura.{" "}
-      <Link href="/entrar" className="text-primary underline-offset-4 hover:underline">
+      <Link href="/entrar" className="text-primary underline underline-offset-4">
         Entrar como Gestão da CRP
       </Link>
     </p>
@@ -125,50 +126,52 @@ async function Avisos({ gestao }: { gestao: boolean }) {
           ? "Ainda não há gravação: a fila nasce dos avisos da primeira."
           : `Os avisos de parceiro parecido da gravação de ${formatarData(fila.gravacao.dia)}, um por nome, ainda sem decisão. "É dele" registra a grafia como alias do parceiro, e as linhas dela nascem na próxima gravação; "não é" inclui o nome nos parceiros conhecidos de fora, e o aviso não volta (RN-11).`}
       </p>
-      <Lista
-        legenda="Avisos de parceiro parecido para revisar"
-        titulos={[
-          "Nome no extrato",
-          "Parecido com",
-          "Similaridade",
-          "Linhas",
-          "Protocolos",
-          ...(gestao ? ["Decisão"] : []),
-        ]}
-        vazio="Nenhum aviso para revisar."
-        linhas={fila.avisos.length}
-      >
-        {fila.avisos.map((a) => (
-          <TableRow key={a.nomeNormalizado}>
-            <TableCell className="font-medium">{a.nome}</TableCell>
-            <TableCell>
-              {a.parceiro}
-              {a.parceiroAtivo ? null : (
-                <span className="ml-1 text-xs text-muted-foreground">(fora da carteira)</span>
-              )}
-            </TableCell>
-            <TableCell className="tabular-nums">{formatarNumero(a.similaridade, 3)}</TableCell>
-            <TableCell className="tabular-nums">{formatarNumero(a.linhas)}</TableCell>
-            <TableCell>
-              <div className="flex flex-col gap-0.5">
-                {a.protocolos.map((p) => (
-                  <CelulaDoProtocolo key={p} protocolo={p} />
-                ))}
-              </div>
-            </TableCell>
-            {gestao ? (
+      <FilaDeDecisoes>
+        <Lista
+          legenda="Avisos de parceiro parecido para revisar"
+          titulos={[
+            "Nome no extrato",
+            "Parecido com",
+            "Similaridade",
+            "Linhas",
+            "Protocolos",
+            ...(gestao ? ["Decisão"] : []),
+          ]}
+          vazio="Nenhum aviso para revisar."
+          linhas={fila.avisos.length}
+        >
+          {fila.avisos.map((a) => (
+            <TableRow key={a.nomeNormalizado}>
+              <TableCell className="font-medium">{a.nome}</TableCell>
               <TableCell>
-                <DecisaoDoAvisoDeParecido
-                  nome={a.nome}
-                  parceiro={a.parceiro}
-                  podeSerDele={a.parceiroAtivo}
-                  acao={alterarCadastro}
-                />
+                {a.parceiro}
+                {a.parceiroAtivo ? null : (
+                  <span className="ml-1 text-xs text-muted-foreground">(fora da carteira)</span>
+                )}
               </TableCell>
-            ) : null}
-          </TableRow>
-        ))}
-      </Lista>
+              <TableCell className="tabular-nums">{formatarNumero(a.similaridade, 3)}</TableCell>
+              <TableCell className="tabular-nums">{formatarNumero(a.linhas)}</TableCell>
+              <TableCell>
+                <div className="flex flex-col gap-0.5">
+                  {a.protocolos.map((p) => (
+                    <CelulaDoProtocolo key={p} protocolo={p} />
+                  ))}
+                </div>
+              </TableCell>
+              {gestao ? (
+                <TableCell>
+                  <DecisaoDoAvisoDeParecido
+                    nome={a.nome}
+                    parceiro={a.parceiro}
+                    podeSerDele={a.parceiroAtivo}
+                    acao={alterarCadastro}
+                  />
+                </TableCell>
+              ) : null}
+            </TableRow>
+          ))}
+        </Lista>
+      </FilaDeDecisoes>
     </>
   );
 }

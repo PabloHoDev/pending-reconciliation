@@ -6,8 +6,10 @@ import { lerDefeitos, programarDefeito, removerDefeito } from "./defeitos.ts";
 import { executarAcaoDoOperador, WORKFLOWS } from "./despacho.ts";
 import {
   concluirLogin,
+  ENDERECOS_DO_GITHUB,
   iniciarLogin,
   lerConfiguracaoDoGithub,
+  lerEnderecosDoGithub,
   LOGIN_DO_GITHUB,
   type ConfiguracaoDoGithub,
 } from "./github.ts";
@@ -46,6 +48,7 @@ const config: ConfiguracaoDoGithub = {
   clientId: "Iv1.cliente",
   clientSecret: "s".repeat(40),
   operadorId: OPERADOR_ID,
+  enderecos: ENDERECOS_DO_GITHUB,
 };
 
 describe("configuração do GitHub (#133)", () => {
@@ -55,10 +58,45 @@ describe("configuração do GitHub (#133)", () => {
       clientId: "id",
       clientSecret: "segredo",
       operadorId: "1001",
+      enderecos: ENDERECOS_DO_GITHUB,
     });
     expect(lerConfiguracaoDoGithub({ ...env, OPERATOR_GITHUB_ID: "operador" })).toBeUndefined();
     expect(lerConfiguracaoDoGithub({ ...env, OPERATOR_GITHUB_ID: "" })).toBeUndefined();
     expect(lerConfiguracaoDoGithub({ ...env, AUTH_GITHUB_SECRET: undefined })).toBeUndefined();
+  });
+});
+
+describe("dublê do GitHub nos testes de ponta a ponta (#179)", () => {
+  it("sem a variável, o login vai ao GitHub de verdade", () => {
+    expect(lerEnderecosDoGithub({})).toEqual(ENDERECOS_DO_GITHUB);
+    expect(ENDERECOS_DO_GITHUB.autorizar).toBe("https://github.com/login/oauth/authorize");
+  });
+
+  it("só na máquina e num endereço de loopback: o dublê responde pelos três endereços", () => {
+    expect(
+      lerEnderecosDoGithub({ ORV_AMBIENTE: "local", ORV_GITHUB_DUBLE: "http://127.0.0.1:5435" }),
+    ).toEqual({
+      autorizar: "http://127.0.0.1:5435/login/oauth/authorize",
+      trocarOCodigo: "http://127.0.0.1:5435/login/oauth/access_token",
+      usuario: "http://127.0.0.1:5435/user",
+    });
+    expect(
+      lerEnderecosDoGithub({ ORV_AMBIENTE: "local", ORV_GITHUB_DUBLE: "http://[::1]:5435/" }),
+    ).toMatchObject({ usuario: "http://[::1]:5435/user" });
+  });
+
+  it.each([
+    ["em preview", { ORV_AMBIENTE: "preview", ORV_GITHUB_DUBLE: "http://127.0.0.1:5435" }],
+    ["em produção", { ORV_AMBIENTE: "producao", ORV_GITHUB_DUBLE: "http://127.0.0.1:5435" }],
+    ["sem dizer o ambiente", { ORV_GITHUB_DUBLE: "http://127.0.0.1:5435" }],
+    ["fora da máquina", { ORV_AMBIENTE: "local", ORV_GITHUB_DUBLE: "http://dubles.exemplo" }],
+    ["com https", { ORV_AMBIENTE: "local", ORV_GITHUB_DUBLE: "https://127.0.0.1:5435" }],
+    ["com caminho", { ORV_AMBIENTE: "local", ORV_GITHUB_DUBLE: "http://127.0.0.1:5435/x" }],
+    ["inválido", { ORV_AMBIENTE: "local", ORV_GITHUB_DUBLE: "127.0.0.1:5435" }],
+  ])("%s, a variável desliga o login em vez de mandar o operador a outro endereço", (_, env) => {
+    expect(lerEnderecosDoGithub(env)).toBeUndefined();
+    const oauth = { AUTH_GITHUB_ID: "id", AUTH_GITHUB_SECRET: "segredo", OPERATOR_GITHUB_ID: "1" };
+    expect(lerConfiguracaoDoGithub({ ...oauth, ...env })).toBeUndefined();
   });
 });
 

@@ -294,7 +294,9 @@ A Etapa 6 também está pronta:
   ([ADR-0014](docs/adr/0014-acoes-do-operador.md), #133);
 - os cabeçalhos de segurança e a CSP com nonce, sem `'unsafe-eval'` (#135);
 - os testes de ponta a ponta no Playwright: um por passo do roteiro de 3 minutos, o axe (WCAG AA) nas telas dele, nos
-  dois temas, e nenhuma violação da CSP nem erro no console em página nenhuma (#136).
+  dois temas, e nenhuma violação da CSP nem erro no console em página nenhuma (#136). O cadastro da gestão e as
+  ações do operador também têm o seu: a decisão de um aviso até o alias na carteira e na trilha, e o login do
+  operador por um dublê do GitHub que só a máquina local aceita, com a outra conta recusada (#179).
 
 A Etapa 6 fecha a release
 [`v0.5.0`](https://github.com/PabloHoDev/pending-reconciliation/releases/tag/v0.5.0).
@@ -370,7 +372,7 @@ npm run e2e         # build e roteiro de 3 minutos no Playwright, com axe, sobre
 ```
 
 Na primeira vez, `npx playwright install chromium` (em `apps/web`) baixa o navegador. Com um Chromium já instalado
-de outra versão, aponte `ORV_E2E_CHROMIUM` para o executável.
+de outra versão (ou o Edge, que também é Chromium), aponte `ORV_E2E_CHROMIUM` para o executável.
 
 ## Documentação
 
