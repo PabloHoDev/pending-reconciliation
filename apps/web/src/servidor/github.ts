@@ -39,10 +39,53 @@ export const LOGIN_DO_GITHUB: Finalidade<LoginEmAndamento> = {
   validadeMs: VALIDADE_DO_LOGIN_MS,
 };
 
+/** Os três endereços do GitHub que o login usa. */
+export interface EnderecosDoGithub {
+  autorizar: string;
+  trocarOCodigo: string;
+  usuario: string;
+}
+
+export const ENDERECOS_DO_GITHUB: EnderecosDoGithub = {
+  autorizar: AUTORIZAR,
+  trocarOCodigo: TROCAR_O_CODIGO,
+  usuario: USUARIO,
+};
+
 export interface ConfiguracaoDoGithub {
   clientId: string;
   clientSecret: string;
   operadorId: string;
+  enderecos: EnderecosDoGithub;
+}
+
+const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+/**
+ * Os endereços do GitHub, ou os de um dublê na própria máquina (`ORV_GITHUB_DUBLE`, só para os testes de ponta a ponta,
+ * #179). O dublê só vale com `ORV_AMBIENTE=local` e num endereço de loopback: em qualquer outro caso a variável
+ * desliga o login (`undefined`), em vez de mandar o operador a um endereço que não é o do GitHub.
+ */
+export function lerEnderecosDoGithub(
+  env: Record<string, string | undefined>,
+): EnderecosDoGithub | undefined {
+  const duble = env.ORV_GITHUB_DUBLE?.trim();
+  if (!duble) return ENDERECOS_DO_GITHUB;
+  if (env.ORV_AMBIENTE !== "local") return undefined;
+  let base: URL;
+  try {
+    base = new URL(duble);
+  } catch {
+    return undefined;
+  }
+  if (base.protocol !== "http:" || !LOOPBACK.has(base.hostname) || base.pathname !== "/") {
+    return undefined;
+  }
+  return {
+    autorizar: new URL("/login/oauth/authorize", base).toString(),
+    trocarOCodigo: new URL("/login/oauth/access_token", base).toString(),
+    usuario: new URL("/user", base).toString(),
+  };
 }
 
 /** O OAuth App e o ID do operador, do ambiente; `undefined` se faltar algum (o login fica fora do ar). */
@@ -52,10 +95,17 @@ export function lerConfiguracaoDoGithub(
   const clientId = env.AUTH_GITHUB_ID?.trim();
   const clientSecret = env.AUTH_GITHUB_SECRET?.trim();
   const operadorId = env.OPERATOR_GITHUB_ID?.trim();
-  if (!clientId || !clientSecret || !operadorId || !/^[1-9]\d{0,19}$/.test(operadorId)) {
+  const enderecos = lerEnderecosDoGithub(env);
+  if (
+    !clientId ||
+    !clientSecret ||
+    !operadorId ||
+    !/^[1-9]\d{0,19}$/.test(operadorId) ||
+    enderecos === undefined
+  ) {
     return undefined;
   }
-  return { clientId, clientSecret, operadorId };
+  return { clientId, clientSecret, operadorId, enderecos };
 }
 
 const aleatorio = () => randomBytes(32).toString("base64url");
@@ -68,7 +118,7 @@ export function iniciarLogin(
   agora: number,
 ): { url: string; login: LoginEmAndamento } {
   const login = { estado: aleatorio(), verificador: aleatorio(), emitidaEm: agora };
-  const url = new URL(AUTORIZAR);
+  const url = new URL(config.enderecos.autorizar);
   url.search = new URLSearchParams({
     client_id: config.clientId,
     redirect_uri: `${origem}${CAMINHO_DE_RETORNO}`,
@@ -138,7 +188,7 @@ export async function concluirLogin(
   }
 
   try {
-    const resposta = await buscar(TROCAR_O_CODIGO, {
+    const resposta = await buscar(config.enderecos.trocarOCodigo, {
       method: "POST",
       headers: {
         accept: "application/json",
@@ -156,7 +206,7 @@ export async function concluirLogin(
     const token = esquemaDoToken.safeParse(await resposta.json());
     if (!resposta.ok || !token.success) return { ok: false, motivo: "github" };
 
-    const usuario = await buscar(USUARIO, {
+    const usuario = await buscar(config.enderecos.usuario, {
       headers: {
         accept: "application/vnd.github+json",
         authorization: `Bearer ${token.data.access_token}`,
