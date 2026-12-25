@@ -16,7 +16,8 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
 - Confira a branch antes de alterar arquivos. Se não for a certa, avise e passe os comandos: quem troca de branch,
   sincroniza a `main` e faz `git add`/`commit`/`push` é o dono do repositório. O Claude prepara as mudanças, roda os
   checks e entrega os commits agrupados por assunto, com a mensagem pronta.
-- Sem assinatura de ferramenta em commits, PRs ou documentos.
+- Sem assinatura de ferramenta em commits, PRs ou documentos. O check do PR recusa a assinatura no corpo, que vira o
+  commit da `main` no squash, e o `check:termos:historico`, nas mensagens dos commits da branch (`scripts/assinatura.ts`).
 - O título do PR vira o commit da `main`: Conventional Commits, com tipo e escopo de `scripts/pr.ts`. O corpo segue o
   template, com as seções preenchidas e `Closes #N`. O check "Título e corpo do PR" confere os dois.
 - Teste de regra de negócio cita o ID no nome: `it("RN-07: devolve só com DEVOLVIDO nos dois estágios")`.

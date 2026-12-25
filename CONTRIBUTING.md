@@ -22,8 +22,9 @@ O projeto segue o fluxo de uma equipe de produto: tudo começa numa issue e entr
 
 4. **Pull Request** com o template preenchido, `Closes #N` e o CI verde. A entrada é por _Squash and merge_, e a
    branch é apagada depois. O título do PR vira a mensagem do commit na `main`, por isso segue as mesmas regras dos
-   commits. O check "Título e corpo do PR" recusa título fora de Conventional Commits, seção do template sem texto e
-   `Closes #` sem número; ao editar o PR, ele roda de novo.
+   commits, e o corpo vira o corpo dele. O check "Título e corpo do PR" recusa título fora de Conventional Commits,
+   seção do template sem texto, `Closes #` sem número e assinatura de ferramenta no corpo (#178); ao editar o PR, ele
+   roda de novo.
 5. **Releases:** ao fechar um marco do [roteiro](docs/roadmap.md), sai uma tag SemVer (`v0.1.0`) com release notes.
 
 ## Regras que não se negociam
@@ -43,7 +44,8 @@ O repositório é público. Antes de enviar uma branch:
 
 - [ ] `npm run check` verde.
 - [ ] `npm run check:termos:historico` limpo: busca os termos da lista local (`.sensitive-terms.txt`, fora do Git)
-      nos arquivos, em todo o histórico e nas mensagens de commit, sem mostrar o termo na saída.
+      nos arquivos, em todo o histórico e nas mensagens de commit, sem mostrar o termo na saída, e recusa assinatura
+      de ferramenta nas mensagens dos commits que ainda não estão na `main`.
 - [ ] Nenhum `.xlsx`, `.csv` ou log que não tenha saído do `packages/synth`.
 - [ ] Notebooks com as saídas limpas ou geradas só a partir do sintético.
 - [ ] Prints e GIFs só da aplicação rodando com dados sintéticos.
