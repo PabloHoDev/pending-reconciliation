@@ -268,9 +268,11 @@ O papel do banco da gestão e por que a aplicação entra nele só por `SET ROLE
   cálculo, até 3 vezes. A edição da equipe fica como ela fez ([ADR-0009](adr/0009-gravacao-tolerante-a-edicoes.md)).
 - **Volume fora do normal** (novos, mudanças, concluídos, devoluções) é detectado por anomalia sobre o histórico
   das execuções, e não por limite fixo: z-score robusto (mediana e MAD) do volume por dia útil contra as últimas 20
-  gravações, com |z| acima de 3,5 marcado, a partir de 10 gravações de histórico
-  ([ADR-0007](adr/0007-anomalias-de-volume.md)). Uma execução anômala é gravada só com confirmação (a trava vem no
-  #109; hoje o motor só detecta e registra).
+  gravações, com |z| acima de 4 marcado, a partir de 10 gravações de histórico
+  ([ADR-0007](adr/0007-anomalias-de-volume.md)). Uma execução anômala é gravada **só com confirmação**: sem ela, a
+  gravação é recusada (código de saída 4) e nada vai para a CRP; com ela, o dia é gravado e a execução guarda quem
+  confirmou e por quê. O agendamento não para por isso: avisa o operador, e, se ninguém confirmar, o extrato do dia
+  seguinte traz o movimento, como depois de qualquer dia recusado.
 - Tudo o que uma execução grava acontece numa **transação**: ou entra tudo, ou nada.
 
 ## 5. Saídas

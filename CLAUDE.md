@@ -129,7 +129,9 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
   `crp.parceiros_fora`, então a implantação e o motor usam a mesma função.
 - `npm run engine -- --date AAAA-MM-DD [--mode simulacao|gravacao] [--in pasta]`: roda o motor sobre
   `EXR_AAAAMMDD.csv` (padrão `data/raw/synth/extratos/`). Simula por padrão; `gravacao` grava o dia na CRP, um dia por
-  vez e em ordem. Sai com 0 (simulada ou gravada), 2 (recusada pelas travas), 3 (gravada, mas o refresh do painel falhou: RN-10) ou 1 (erro). A execução fica em `@orvalia/engine/execucao` (lê arquivo e grava no banco); o índice
+  vez e em ordem. Sai com 0 (simulada ou gravada), 2 (recusada pelas travas), 3 (gravada, mas o refresh do painel falhou: RN-10),
+  4 (recusada porque o volume saiu do normal: `--confirmar-anomalia "quem e por quê"` grava mesmo assim e registra em
+  `audit.execucoes.anomalia_confirmada_por`, #109) ou 1 (erro). O código vem de `ResultadoDaExecucao.codigoSaida`. A execução fica em `@orvalia/engine/execucao` (lê arquivo e grava no banco); o índice
   do motor continua puro, porque a aplicação web o importa.
 - `npm run painel`: refaz o refresh do painel como `orv_engine` e fecha as gravações em aberto (RN-10, #104). Sai com 0 ou 1.
   `atualizarPainel` marca `audit.execucoes.painel_atualizado_em` na mesma transação; gravação concluída com a coluna

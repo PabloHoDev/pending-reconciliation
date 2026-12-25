@@ -137,10 +137,12 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
 - **Volume fora do normal, detectado pelo histórico e medido.** Cada execução compara os novos, as mudanças, os
   concluídos e as devoluções do dia com as 20 gravações anteriores, por z-score robusto (mediana e MAD) do volume por
   dia útil, para o dia seguinte a uma recusa não virar alarme. O gerador injeta um pico de novos por mês; contra ele,
-  em 20 sementes, a detecção acha 98 % dos picos com alarme falso em ~1 % dos dias comuns
+  em 20 sementes, a detecção acha 98 % dos picos com alarme falso em 0,6 % dos dias comuns
   (`npm run avaliar:anomalias`, [ADR-0007](docs/adr/0007-anomalias-de-volume.md)). O motor grava o resultado em
   `audit.execucoes` e a `analytics.mv_volume_execucoes` o abre para o gráfico de controle
-  ([anomalias.ts](packages/engine/src/anomalias.ts)).
+  ([anomalias.ts](packages/engine/src/anomalias.ts)). O dia anômalo só é gravado com confirmação: sem ela, a gravação
+  é recusada com o código de saída 4 e a mensagem diz qual volume saiu da faixa; com `--confirmar-anomalia`, o dia
+  entra e a execução guarda quem confirmou, num campo que o banco só aceita em gravação de dia anômalo (#109).
 - **Previsão de backlog com o erro medido, e um baseline que não perdeu.** Cada gravação guarda o backlog por região
   e prevê os próximos 10 dias úteis com o erro que o modelo teve em cada horizonte na própria série. Em 20 sementes,
   41 modelos (ingênuo, sazonal, suavização simples e uma grade do Holt amortecido) foram medidos por backtest com
@@ -246,7 +248,7 @@ antes do `COMMIT`. Cada dia é gravado uma vez só e em ordem. `npm run equipes`
 A Etapa 5 também está pronta. Cada gravação atualiza, depois do `COMMIT`, a camada que o painel vai ler: a
 `analytics.consolidada` e as views de idade do acompanhamento, de entradas e conclusões por semana, de tempo em cada
 fase, de volume e de backlog. O motor avalia o volume de cada execução contra as gravações anteriores e marca o que
-está fora do normal (a trava que exige confirmação para gravar um dia anômalo vem no #109), e prevê o backlog dos
+está fora do normal, e prevê o backlog dos
 próximos dias úteis com o erro medido. A Etapa 5 fecha a release
 [`v0.4.0`](https://github.com/PabloHoDev/pending-reconciliation/releases/tag/v0.4.0).
 
@@ -316,7 +318,7 @@ A Etapa 6 fecha a release
 | [0004](docs/adr/0004-seguranca-do-demo-publico.md)          | Segurança do demo aberto: limite de taxa no Postgres, sessão selada e operador pelo ID do GitHub                  |
 | [0005](docs/adr/0005-matching-de-parceiro-parecido.md)      | Aviso de parceiro parecido por Damerau-Levenshtein normalizada, limiar 0,94, escolhido por avaliação              |
 | [0006](docs/adr/0006-carga-em-massa-por-json.md)            | Carga em massa do extrato por um parâmetro JSON, sem `COPY`: a gravação do dia de 12,9 s para 5,7 s               |
-| [0007](docs/adr/0007-anomalias-de-volume.md)                | Anomalias de volume por z-score robusto calculadas pelo motor: 98 % dos picos com ~1 % de alarmes falsos          |
+| [0007](docs/adr/0007-anomalias-de-volume.md)                | Anomalias de volume por z-score robusto calculadas pelo motor; o dia anômalo só é gravado com confirmação         |
 | [0008](docs/adr/0008-uma-gravacao-por-vez.md)               | Uma gravação por vez, por trava consultiva na transação, para os dias nunca saírem de ordem                       |
 | [0009](docs/adr/0009-gravacao-tolerante-a-edicoes.md)       | Edição das equipes no meio da gravação: a tentativa é refeita num savepoint, sobre a CRP relida                   |
 | [0010](docs/adr/0010-previsao-de-backlog.md)                | Previsão de backlog: o ingênuo, com o erro medido; nenhum dos 41 modelos comparados o bateu                       |
@@ -351,6 +353,7 @@ npm run synth -- --advance  # avança o ERP gravado um dia útil (o passo do age
 npm run implantar   # implantação da CRP: cadastro, parceiros de fora conhecidos e carga inicial, uma vez só
 npm run engine -- --date 2026-01-05  # motor em simulação sobre o extrato do dia
 npm run engine -- --date 2026-01-05 --mode gravacao  # grava o dia na CRP (um por vez, em ordem)
+npm run engine -- --date 2026-01-05 --mode gravacao --confirmar-anomalia "quem e por quê"  # grava o dia anômalo
 npm run painel      # refaz o refresh do painel e fecha a pendência, se a gravação saiu com 3 (RN-10)
 npm run equipes -- --date 2026-01-05  # as equipes editam o acompanhamento (DEVOLVIDO da RN-07)
 npm run seed -- --start 2026-01-05 --days 60 --seed 42  # num banco vazio: tudo acima, 60 dias gravados (~12 min)
