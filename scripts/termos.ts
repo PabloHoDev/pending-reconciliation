@@ -75,3 +75,17 @@ export function criarBuscador(termos: readonly Termo[]): (texto: string) => Acha
 export function pareceBinario(conteudo: Uint8Array): boolean {
   return conteudo.subarray(0, 8000).includes(0);
 }
+
+/**
+ * O caminho de um arquivo também pode ter um termo (#173). Nesse caso o caminho é um achado e não vai para a saída,
+ * que no CI fica no log de um repositório público: no lugar dele, só "(caminho omitido)".
+ */
+export function caminhoSeguro(
+  caminho: string,
+  buscar: (texto: string) => Achado[],
+): { onde: string; termosNoCaminho: number[] } {
+  const termosNoCaminho = [...new Set(buscar(caminho).map((a) => a.termo))];
+  return termosNoCaminho.length === 0
+    ? { onde: caminho, termosNoCaminho }
+    : { onde: "(caminho omitido)", termosNoCaminho };
+}

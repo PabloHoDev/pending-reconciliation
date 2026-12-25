@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { criarBuscador, dobrar, lerTermos, pareceBinario } from "./termos.ts";
+import { caminhoSeguro, criarBuscador, dobrar, lerTermos, pareceBinario } from "./termos.ts";
 
 describe("lerTermos", () => {
   it("ignora linhas vazias e comentários e numera só os termos", () => {
@@ -54,5 +54,23 @@ describe("dobrar e pareceBinario", () => {
   it("pareceBinario só para conteúdo com byte nulo", () => {
     expect(pareceBinario(new TextEncoder().encode("texto comum"))).toBe(false);
     expect(pareceBinario(new Uint8Array([0x50, 0x4b, 0x00, 0x01]))).toBe(true);
+  });
+});
+
+describe("caminhoSeguro", () => {
+  const buscar = criarBuscador(lerTermos("orvalia\n=crp"));
+
+  it("devolve o caminho como está quando ele não tem termo", () => {
+    expect(caminhoSeguro("scripts/termos.ts", buscar)).toEqual({
+      onde: "scripts/termos.ts",
+      termosNoCaminho: [],
+    });
+  });
+
+  it("omite o caminho que tem termo e diz quais, uma vez cada", () => {
+    expect(caminhoSeguro("docs/Orvalia-crp/orvalia.md", buscar)).toEqual({
+      onde: "(caminho omitido)",
+      termosNoCaminho: [1, 2],
+    });
   });
 });

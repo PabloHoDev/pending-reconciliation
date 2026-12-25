@@ -5,14 +5,15 @@
  *   node scripts/checar-termos.ts --historico  também todo o histórico: conteúdo e mensagens de commit, e a
  *                                              assinatura de ferramenta nos commits que ainda não estão na main
  *
- * Saída: 0 sem achados, 1 com achados, 2 sem lista ou com lista vazia. A saída nunca mostra o termo, só o
- * número dele na lista.
+ * `TERMOS_SENSIVEIS` troca o caminho da lista (o CI a escreve do segredo `SENSITIVE_TERMS` num arquivo temporário,
+ * #173), e `PR_TITULO` e `PR_CORPO`, quando vêm, entram na busca. Saída: 0 sem achados, 1 com achados, 2 sem lista ou
+ * com lista vazia. A saída nunca mostra o termo, só o número dele na lista, nem o caminho de arquivo que tenha um.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { linhasComAssinatura } from "./assinatura.ts";
-import { criarBuscador, lerTermos, pareceBinario, type Achado } from "./termos.ts";
+import { caminhoSeguro, criarBuscador, lerTermos, pareceBinario, type Achado } from "./termos.ts";
 
 const LISTA = ".sensitive-terms.txt";
 const MAX_BUFFER = 512 * 1024 * 1024;
@@ -41,6 +42,16 @@ if (termos.length === 0) {
 const buscar = criarBuscador(termos);
 const formatar = (onde: string, achados: Achado[]) =>
   achados.map((a) => `  ${onde}:${a.linha}  termo nº ${a.termo}`);
+/** O caminho entra na saída só sem termo; com termo, vira achado e sai omitido (`caminhoSeguro`). */
+const caminhosAcusados = new Set<string>();
+function acusarCaminho(caminho: string): string {
+  const { onde, termosNoCaminho } = caminhoSeguro(caminho, buscar);
+  if (!caminhosAcusados.has(caminho)) {
+    caminhosAcusados.add(caminho);
+    saida.push(...termosNoCaminho.map((t) => `  ${onde}  termo nº ${t} no caminho do arquivo`));
+  }
+  return onde;
+}
 let saida: string[] = [];
 
 // 1. Árvore de trabalho: versionados e novos ainda não ignorados, com o conteúdo atual do disco.
@@ -49,9 +60,10 @@ const arquivos = git(["ls-files", "-z", "--cached", "--others", "--exclude-stand
   .split("\0")
   .filter((f) => f !== "" && existsSync(join(raiz, f)));
 for (const arquivo of arquivos) {
+  const onde = acusarCaminho(arquivo);
   const conteudo = readFileSync(join(raiz, arquivo));
   if (pareceBinario(conteudo)) continue;
-  saida.push(...formatar(arquivo, buscar(conteudo.toString("utf8"))));
+  saida.push(...formatar(onde, buscar(conteudo.toString("utf8"))));
 }
 relatar(`Arquivos atuais (${arquivos.length})`, saida);
 let encontrou = saida.length > 0;
@@ -59,6 +71,7 @@ let encontrou = saida.length > 0;
 if (process.argv.includes("--historico")) {
   // 2. Todo conteúdo que já passou por algum commit, de qualquer branch.
   saida = [];
+  caminhosAcusados.clear();
   const objetos = git(["rev-list", "--all", "--objects"]).toString().trim().split("\n");
   const caminhoDe = new Map<string, string>();
   for (const linha of objetos) {
@@ -67,8 +80,8 @@ if (process.argv.includes("--historico")) {
   }
   const blobs = [...caminhoDe.keys()];
   for (const { sha, conteudo } of lerBlobs(blobs)) {
+    const onde = `${acusarCaminho(caminhoDe.get(sha) ?? "")} (blob ${sha.slice(0, 7)})`;
     if (pareceBinario(conteudo)) continue;
-    const onde = `${caminhoDe.get(sha)} (blob ${sha.slice(0, 7)})`;
     saida.push(...formatar(onde, buscar(conteudo.toString("utf8"))));
   }
   relatar(`Conteúdo no histórico (${blobs.length} versões de arquivo)`, saida);
@@ -102,6 +115,18 @@ if (process.argv.includes("--historico")) {
     }
   }
   relatar(`Assinatura nos commits fora da main (${Math.floor(novos.length / 2)})`, saida);
+  encontrou ||= saida.length > 0;
+}
+
+// 5. No CI, o título e o corpo do PR, que viram a mensagem do commit da main no squash (#173).
+const textosDoPr = [
+  ["título do PR", process.env["PR_TITULO"]],
+  ["corpo do PR", process.env["PR_CORPO"]],
+].filter((par): par is [string, string] => Boolean(par[1]));
+if (textosDoPr.length > 0) {
+  saida = [];
+  for (const [onde, texto] of textosDoPr) saida.push(...formatar(onde, buscar(texto)));
+  relatar("Título e corpo do PR", saida);
   encontrou ||= saida.length > 0;
 }
 
