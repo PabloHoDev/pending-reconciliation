@@ -1,4 +1,5 @@
 import { expect, test as base, type Page } from "@playwright/test";
+import { DUBLE_DO_GITHUB, OPERADOR_DOS_TESTES } from "./dubles.ts";
 
 /**
  * O que todo teste de ponta a ponta confere em toda página (#136): nenhuma violação da CSP (ADR-0004, item 6), nenhum
@@ -50,4 +51,19 @@ export async function entrarComo(
   if (persona === "hub") await page.getByLabel("Região do hub").selectOption(regiao);
   await page.getByRole("main").getByRole("button", { name: "Entrar", exact: true }).click();
   await page.waitForURL("/");
+}
+
+/** A conta que o dublê do GitHub devolve no próximo login (#179). */
+export async function escolherContaDoGithub(page: Page, conta: { id: number; login: string }) {
+  const resposta = await page.request.post(`${DUBLE_DO_GITHUB}/dubles/conta`, { data: conta });
+  expect(resposta.ok()).toBe(true);
+}
+
+/** Entra como operador pelo botão da tela, com o login do GitHub servido pelo dublê. */
+export async function entrarComoOperador(page: Page) {
+  await escolherContaDoGithub(page, OPERADOR_DOS_TESTES);
+  await page.goto("/operador");
+  await page.getByRole("link", { name: "Entrar com GitHub" }).click();
+  await page.waitForURL("/operador");
+  await expect(page.getByRole("heading", { name: "Defeitos programados do ERP" })).toBeVisible();
 }

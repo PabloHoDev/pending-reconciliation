@@ -1,4 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
+import {
+  CLIENTE_DO_OAUTH,
+  DUBLE_DO_GITHUB,
+  OPERADOR_DOS_TESTES,
+  PORTA_DO_GITHUB,
+  SEGREDO_DO_OAUTH,
+} from "./e2e/dubles.ts";
 
 /**
  * Testes de ponta a ponta (#136): o roteiro de 3 minutos (`docs/telas.md`, seção 4) e a acessibilidade das telas
@@ -43,6 +50,13 @@ export default defineConfig({
       stdout: "pipe",
     },
     {
+      // O dublê do GitHub (#179): o login do operador nunca sai da máquina.
+      command: `node e2e/github-duble.ts --porta ${PORTA_DO_GITHUB}`,
+      url: `${DUBLE_DO_GITHUB}/saude`,
+      timeout: 30_000,
+      reuseExistingServer: false,
+    },
+    {
       command: `npx next start -p ${PORTA}`,
       url: URL_BASE,
       timeout: 120_000,
@@ -53,6 +67,11 @@ export default defineConfig({
         // Segredos só de teste, que valem só para esta rodada.
         SESSION_SECRET: "segredo-da-sessao-dos-testes-de-ponta-a-ponta",
         RATE_LIMIT_SECRET: "segredo-do-limite-dos-testes-de-ponta-a-ponta",
+        // O OAuth App do dublê, que só vale com ORV_AMBIENTE=local.
+        AUTH_GITHUB_ID: CLIENTE_DO_OAUTH,
+        AUTH_GITHUB_SECRET: SEGREDO_DO_OAUTH,
+        OPERATOR_GITHUB_ID: String(OPERADOR_DOS_TESTES.id),
+        ORV_GITHUB_DUBLE: DUBLE_DO_GITHUB,
       },
     },
   ],
