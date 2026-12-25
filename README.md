@@ -177,8 +177,9 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   carteira não gera protocolo novo, e os dele seguem atualizados
   ([ADR-0012](docs/adr/0012-papel-da-gestao-do-cadastro.md), [papeis.test.ts](packages/db/src/papeis.test.ts)).
 - **Histórico da `main` conferido no PR.** O título do PR vira o commit do _Squash and merge_, então um check
-  recusa título fora de Conventional Commits, template sem preencher e `Closes #` sem número
-  ([pr.ts](scripts/pr.ts)).
+  recusa título fora de Conventional Commits, template sem preencher, `Closes #` sem número e assinatura de
+  ferramenta no corpo. A busca de termos sensíveis, rodada antes de cada push, procura a mesma assinatura nas
+  mensagens dos commits da branch ([pr.ts](scripts/pr.ts), [assinatura.ts](scripts/assinatura.ts)).
 - **Testes com o ID da regra no nome** (`RN-04: o banco deriva a fase de área + status`), rodando num Postgres de
   verdade (PGlite), sem Docker.
 - **Dois drivers, o mesmo banco.** Os scripts usam o PGlite; a aplicação usa sempre o `pg`, também na máquina, onde
