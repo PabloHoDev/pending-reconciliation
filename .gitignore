@@ -32,3 +32,5 @@ Thumbs.db
 
 # Next.js (gerado por next dev/build/typegen)
 next-env.d.ts
+# Instruções de upgrade do next dev, desligadas no next.config.ts (#181); fica aqui se uma versão nova religar
+apps/web/AGENTS.md
