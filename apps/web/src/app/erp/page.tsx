@@ -34,7 +34,7 @@ function LinhaDoDia({ d, atual }: { d: DiaDoCalendario; atual: boolean }) {
       <td className="border border-[#808080] px-2 py-0.5">{formatarDataHora(d.iniciadaEm)}</td>
       <td className="border border-[#808080] px-2 py-0.5">
         {d.arquivo === null ? (
-          <span className="text-[#808080]">EXPURGADO</span>
+          <span className="text-[#404040] dark:text-[#a0a0a0]">EXPURGADO</span>
         ) : (
           <a
             href={`/erp/extrato?dia=${d.dia}`}

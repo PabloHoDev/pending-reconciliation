@@ -66,10 +66,16 @@ O operador entra pela tela `/operador` (fora da navegação), com login do GitHu
 4. Clique em **Simular agora**: o protocolo aparece em "Para devolução".
 5. Abra o **Protocolo** e veja a linha do tempo e a trilha de auditoria com as suas duas alterações.
 
+Cada passo é um teste de ponta a ponta (`apps/web/e2e/roteiro.e2e.ts`, `npm run e2e`), no CI, sobre a semente 42 com
+11 dias gravados: o 11º, 19/01, é o pico de novos que o painel marca. Toda página do teste falha com violação da CSP,
+erro no console ou resposta 4xx/5xx.
+
 ## 5. Diretrizes de interface
 
 - Desktop primeiro (é ferramenta de operação), mas utilizável no celular para o painel e a leitura.
 - Tabelas grandes com paginação e filtros no servidor. Nada de carregar 40 mil linhas no navegador.
 - Números e datas no formato brasileiro. Valores em R$.
 - Toda tela de dados diz **de qual dia de negócio** e de **qual execução** os números vêm.
-- Tema claro e escuro, contraste AA e navegação por teclado nas tabelas editáveis.
+- Tema claro e escuro, contraste AA e navegação por teclado nas tabelas editáveis. O
+  `apps/web/e2e/acessibilidade.e2e.ts` passa o axe (WCAG 2.0 e 2.1, A e AA) nas telas do roteiro, nos dois temas, e
+  edita um protocolo só pelo teclado.

@@ -293,7 +293,7 @@ A Etapa 6 está em andamento. Já estão prontos:
 | Linguagem  | TypeScript estrito, Node.js 24, npm workspaces                                             |                                  |
 | Banco      | Postgres via PGlite (local e testes) e driver `pg`, Drizzle ORM e migrations               | Neon no ar, com um branch por PR |
 | Aplicação  | Next.js (App Router), React, Tailwind CSS, shadcn/ui e ECharts; Zod nos contratos do motor |                                  |
-| Testes     | Vitest                                                                                     | Playwright                       |
+| Testes     | Vitest; Playwright e axe-core no roteiro de ponta a ponta                                  |                                  |
 | Qualidade  | ESLint, Prettier, GitHub Actions, Gitleaks, CodeQL, Dependabot                             |                                  |
 | Hospedagem |                                                                                            | Vercel e GitHub Actions agendado |
 
@@ -351,7 +351,11 @@ npm run medir:execucao -- --repeticoes 7    # tempo de cada etapa da gravação 
 npm run db:servir   # serve o .pglite/ pelo protocolo do Postgres em 127.0.0.1:5433, para a aplicação
 npm run dev         # aplicação web em http://localhost:3000 (com o db:servir e o apps/web/.env.local)
 npm run build       # build de produção da aplicação, igual ao CI
+npm run e2e         # build e roteiro de 3 minutos no Playwright, com axe, sobre 11 dias semeados (#136)
 ```
+
+Na primeira vez, `npx playwright install chromium` (em `apps/web`) baixa o navegador. Com um Chromium já instalado
+de outra versão, aponte `ORV_E2E_CHROMIUM` para o executável.
 
 ## Documentação
 
