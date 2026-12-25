@@ -333,6 +333,39 @@ export interface GravacaoNoPainel {
 }
 
 /**
+ * As tabelas que a limpeza da janela esvazia a cada execução (#96): o extrato bruto, o tipado, os problemas de
+ * qualidade e o resultado de cada linha do funil. Mudou a limpeza, mude a lista e o `GRANT MAINTAIN` da migration.
+ */
+export const TABELAS_DA_JANELA = [
+  "raw.extratos",
+  "raw.extrato_linhas",
+  "staging.extrato",
+  "staging.problemas",
+  "audit.funil_linhas",
+] as const;
+
+/**
+ * #96: `VACUUM` nas tabelas da janela, para o espaço das linhas que a limpeza apagou ser reaproveitado no dia
+ * seguinte. Sem isso o PGlite, que não tem autovacuum, cresce ~25 MB por dia gravado; o `VACUUM` simples não devolve
+ * o arquivo ao sistema, mas o tamanho para de crescer com a janela cheia. Não roda dentro de transação, então usa o
+ * papel do login, que no agendamento herda o `orv_engine` (com `MAINTAIN` nas tabelas, migration `0027`).
+ */
+export async function devolverEspacoDaJanela(db: Banco): Promise<void> {
+  // Sem permissão, o VACUUM só avisa e pula a tabela: sem conferir antes, o espaço deixaria de voltar em silêncio.
+  const { rows } = await db.execute<{ tabela: string }>(sql`
+    select t as tabela from unnest(${`{${TABELAS_DA_JANELA.join(",")}}`}::text[]) t
+    where not has_table_privilege(current_user, t, 'MAINTAIN')`);
+  if (rows.length > 0) {
+    throw new Error(
+      `O papel da conexão não tem MAINTAIN em ${rows.map((r) => r.tabela).join(", ")}: o VACUUM pularia essas tabelas`,
+    );
+  }
+  for (const tabela of TABELAS_DA_JANELA) {
+    await db.execute(sql.raw(`vacuum (analyze) ${tabela}`));
+  }
+}
+
+/**
  * RN-10: o painel é atualizado **depois** do `COMMIT` da gravação. Se o refresh falhar, o dia continua gravado e a
  * execução termina como `gravada_com_pendencia_painel`, com o motivo; a próxima gravação, ou o `npm run painel`,
  * atualiza tudo de novo e fecha a pendência.
@@ -349,14 +382,36 @@ async function depoisDeGravar(
   } catch (e) {
     falha = mensagemDoErro(e);
   }
-  const temposMs = { ...gravado.temposMs, painel: Math.round(performance.now() - inicio) };
+  const painel = Math.round(performance.now() - inicio);
+  // #96: o espaço que a limpeza da janela liberou volta para reúso. Uma falha aqui não muda a situação do dia: fica
+  // na mensagem, e a gravação seguinte tenta de novo.
+  const inicioDoVacuum = performance.now();
+  let falhaDoVacuum: string | null = null;
+  try {
+    await devolverEspacoDaJanela(db);
+  } catch (e) {
+    falhaDoVacuum = mensagemDoErro(e);
+  }
+  const temposMs = {
+    ...gravado.temposMs,
+    painel,
+    vacuum: Math.round(performance.now() - inicioDoVacuum),
+  };
+  const mensagem =
+    [
+      gravado.mensagem,
+      falha === null ? null : `O dia está gravado, mas o painel não foi atualizado: ${falha}`,
+      falhaDoVacuum === null ? null : `O espaço da janela não foi devolvido: ${falhaDoVacuum}`,
+    ]
+      .filter((m) => m !== null)
+      .join(" ") || null;
   const resultado: ResultadoDaExecucao =
     falha === null
-      ? { ...gravado, temposMs }
+      ? { ...gravado, temposMs, mensagem }
       : {
           ...gravado,
           situacao: "gravada_com_pendencia_painel",
-          mensagem: `O dia está gravado, mas o painel não foi atualizado: ${falha}`,
+          mensagem,
           temposMs,
           codigoSaida: CODIGOS_DE_SAIDA.gravada_com_pendencia_painel,
         };
