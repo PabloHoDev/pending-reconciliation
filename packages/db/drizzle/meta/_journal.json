@@ -183,6 +183,13 @@
       "when": 1798175666332,
       "tag": "0025_painel_atualizado_em",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798178171174,
+      "tag": "0026_confirmacao_da_anomalia",
+      "breakpoints": true
     }
   ]
 }

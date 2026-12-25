@@ -75,6 +75,11 @@ export const execucoes = audit.table(
      * painel atrasado: o refresh falhou, ou o processo morreu depois do `COMMIT` e antes dele (#104).
      */
     painelAtualizadoEm: timestamp("painel_atualizado_em", { withTimezone: true }),
+    /**
+     * Seção 4 (#109, ADR-0007): quem confirmou gravar o dia com volume fora do normal, e por quê. Sem a confirmação, a
+     * gravação anômala é recusada; nula em toda execução que não gravou um dia anômalo.
+     */
+    anomaliaConfirmadaPor: text("anomalia_confirmada_por"),
   },
   (t) => [
     index("execucoes_dia_idx").on(t.diaNegocio),
@@ -93,6 +98,13 @@ export const execucoes = audit.table(
     check(
       "execucoes_painel_so_de_gravacao",
       sql`${t.painelAtualizadoEm} is null or (${t.modo} = 'gravacao' and ${t.situacao} = 'gravada')`,
+    ),
+    /** A confirmação só existe numa gravação concluída de um dia anômalo, e diz quem confirmou. */
+    check(
+      "execucoes_confirmacao_so_de_anomalia",
+      sql`${t.anomaliaConfirmadaPor} is null or (${t.modo} = 'gravacao'
+        and ${t.situacao} in ('gravada', 'gravada_com_pendencia_painel')
+        and (${t.anomalia} ->> 'anomala')::boolean and length(trim(${t.anomaliaConfirmadaPor})) > 0)`,
     ),
     check(
       "execucoes_termino_apos_inicio",
