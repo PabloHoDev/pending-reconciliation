@@ -16,11 +16,11 @@ semente.
 > por trás deste repositório. Qualquer pessoa reproduz o mundo inteiro na própria máquina, sem conta nem segredo:
 > `npm ci`, `npm run seed -- --start 2026-01-05 --days 60 --seed 42`.
 
-> **Situação:** em construção. As Etapas 0 a 5 de um roteiro que vai da 0 à 8 estão prontas (release `v0.4.0`): a
+> **Situação:** em construção. As Etapas 0 a 6 de um roteiro que vai da 0 à 8 estão prontas (release `v0.5.0`): a
 > fundação, o gerador do mundo sintético, o funil de regras, a resolução de entidades, a gravação dos estados,
-> destinos, histórico e auditoria dos protocolos e a camada analítica, com anomalias de volume e previsão de backlog.
-> Em andamento: a interface web com as personas (Etapa 6). O demo no ar chega na Etapa 7; até lá, tudo roda na
-> máquina de quem clona. Veja o [status por etapa](#status) e o [roteiro](docs/roadmap.md).
+> destinos, histórico e auditoria dos protocolos, a camada analítica e a interface web com as personas, testada de
+> ponta a ponta. O demo no ar chega na Etapa 7; até lá, tudo roda na máquina de quem clona. Veja o
+> [status por etapa](#status) e o [roteiro](docs/roadmap.md).
 
 ## O problema
 
@@ -213,7 +213,7 @@ flowchart LR
 | 3     | Resolução de entidades avaliada (`v0.2.0`)             | ✅ pronta    |
 | 4     | Estados, destinos, SCD2, auditoria e travas (`v0.3.0`) | ✅ pronta    |
 | 5     | Camada analítica, anomalias e previsão (`v0.4.0`)      | ✅ pronta    |
-| 6     | Interface web com personas (`v0.5.0`)                  | 🔨 andamento |
+| 6     | Interface web com personas (`v0.5.0`)                  | ✅ pronta    |
 | 7     | Deploy, cron diário e restauração do demo (`v0.9.0`)   | ⏳ planejada |
 | 8     | README final, resultados e release (`v1.0.0`)          | ⏳ planejada |
 
@@ -254,7 +254,7 @@ backlog total costuma estar a ~2 % do atual, e o de uma região a ~7 %. Um dia f
 gráfico de controle: ou entrou um pico de novos, que a detecção de anomalias marca, ou as conclusões pararam. Os
 números vêm do gerador; com dados reais, a mesma avaliação diria se algum modelo passa a bater o baseline.
 
-A Etapa 6 está em andamento. Já estão prontos:
+A Etapa 6 também está pronta:
 
 - a base da interface: Tailwind, shadcn/ui, tema, formatos brasileiros e tabela paginada no servidor;
 - a entrada por persona, com sessão selada e autorização no servidor;
@@ -284,7 +284,13 @@ A Etapa 6 está em andamento. Já estão prontos:
   decisões do projeto (#134);
 - o operador: login pelo GitHub, conferido pelo ID numérico em cada ação. Gravar o dia, avançar o ERP e restaurar o
   demo disparam os workflows do agendamento, e os defeitos do ERP são programados num papel próprio do banco
-  ([ADR-0014](docs/adr/0014-acoes-do-operador.md), #133).
+  ([ADR-0014](docs/adr/0014-acoes-do-operador.md), #133);
+- os cabeçalhos de segurança e a CSP com nonce, sem `'unsafe-eval'` (#135);
+- os testes de ponta a ponta no Playwright: um por passo do roteiro de 3 minutos, o axe (WCAG AA) nas telas dele, nos
+  dois temas, e nenhuma violação da CSP nem erro no console em página nenhuma (#136).
+
+A Etapa 6 fecha a release
+[`v0.5.0`](https://github.com/PabloHoDev/pending-reconciliation/releases/tag/v0.5.0).
 
 ## Stack
 
