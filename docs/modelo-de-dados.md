@@ -237,6 +237,10 @@ garante a segunda camada: mesmo com um bug na aplicação, o papel `orv_web` nã
   servidor, entra nele com `SET LOCAL ROLE orv_cadastro` e diz quem fez em `orv.usuario` (migration `0017`). Do
   mesmo jeito recebe o `orv_simulacao`, em que só a simulação pela aplicação entra (migration `0021`, ADR-0013), e o
   `orv_operador`, em que só a ação do operador entra, depois de conferir o ID do GitHub (migration `0024`, ADR-0014).
+- Quem migra no ar é o dono do banco, sem superusuário (Neon, #159). Ele cria os papéis e fica membro de cada um só
+  com `ADMIN`; a migration `0028` lhe dá `SET` em cada papel, **sem herdar**, para o `SET LOCAL ROLE` do motor, do
+  gerador e do seed. Os gatilhos que reconhecem a aplicação usam `pg_has_role(…, 'USAGE')`: é da aplicação quem
+  escreve com os privilégios do `orv_web`, e o dono, só membro com `ADMIN`, passa direto, como o superusuário.
 - Não há `ALTER DEFAULT PRIVILEGES`: **cada migration que cria tabela ou schema concede, ali mesmo**, o que cada
   papel pode fazer nela. Por isso a tabela acima mostra o destino; hoje valem as permissões sobre `crp`,
   `audit`, `raw` e `staging` (migrations `0001`, `0003`, `0004`, `0005` e `0006`), as do `orv_synth` sobre `erp` (lê, escreve e apaga)
