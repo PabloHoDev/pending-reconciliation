@@ -89,7 +89,15 @@ describe("calendário do ERP (#134)", () => {
 describe("download do extrato do dia (#134)", () => {
   it("dia malformado é recusado antes do limite: não gasta a cota", async () => {
     const antes = await downloadsContados();
-    for (const dia of [null, "", "2026-1-6", "2026-13-40", "'; drop table x; --"]) {
+    for (const dia of [
+      null,
+      "",
+      "2026-1-6",
+      "2026-13-40",
+      "2026-02-31",
+      "2025-02-29",
+      "'; drop table x; --",
+    ]) {
       expect((await baixarExtrato(conexao.db, { dia }, contexto("198.51.100.1"))).status).toBe(400);
     }
     expect(await downloadsContados()).toBe(antes);
