@@ -1,3 +1,4 @@
+import { z } from "../lib/zod.ts";
 import { autorizarOperador, type SessaoDoOperador } from "./operador.ts";
 
 /**
@@ -52,6 +53,7 @@ export async function despacharWorkflow(
   acao: AcaoDoOperador,
   token: string | undefined,
   buscar: typeof fetch = fetch,
+  extras: Record<string, string> = {},
 ): Promise<ResultadoDoDespacho> {
   const workflow = WORKFLOWS[acao];
   if (!token?.trim()) {
@@ -73,7 +75,7 @@ export async function despacharWorkflow(
           "user-agent": "orvalia-crp",
           "x-github-api-version": "2022-11-28",
         },
-        body: JSON.stringify({ ref: "main", inputs: workflow.entradas }),
+        body: JSON.stringify({ ref: "main", inputs: { ...workflow.entradas, ...extras } }),
         redirect: "error",
       },
     );
@@ -108,9 +110,26 @@ export async function despacharWorkflow(
   return { ok: false, mensagem: `O GitHub recusou o disparo (HTTP ${status}).` };
 }
 
+/** O motivo que o operador escreve para gravar um dia com o volume fora do normal (#109): texto de uma linha. */
+const MOTIVO_DA_CONFIRMACAO = z
+  .string()
+  .trim()
+  .min(10, "Diga por que o volume está certo, em pelo menos 10 caracteres.")
+  .max(120, "O motivo tem até 120 caracteres.")
+  .refine((m) => !/\p{Cc}/u.test(m), "O motivo é uma linha só, sem caractere de controle.");
+
+/**
+ * A confirmação que vai ao workflow (`confirmar_anomalia`, até 200 caracteres) e dali ao
+ * `audit.execucoes.anomalia_confirmada_por`. Quem confirma vem da sessão conferida, nunca do formulário.
+ */
+export function confirmacaoDoOperador(operador: SessaoDoOperador, motivo: string): string {
+  return `${operador.login} (GitHub ${operador.githubId}): ${motivo}`;
+}
+
 /**
  * A ação pedida pela tela: confere o operador aqui, na própria ação, e só então dispara. Ação fora da lista é recusada
- * sem chegar ao GitHub.
+ * sem chegar ao GitHub. Gravar aceita o motivo da confirmação de anomalia (#109, #139): o workflow repassa ao motor
+ * `--confirmar-anomalia` com a conta do operador e o motivo.
  */
 export async function executarAcaoDoOperador(
   sessao: SessaoDoOperador | undefined,
@@ -118,10 +137,22 @@ export async function executarAcaoDoOperador(
   entrada: unknown,
   token: string | undefined,
   buscar: typeof fetch = fetch,
+  motivo: unknown = undefined,
 ): Promise<ResultadoDoDespacho> {
   const autorizacao = autorizarOperador(sessao, operadorId);
   if (!autorizacao.ok) return autorizacao;
   const acao = ACOES_DO_OPERADOR.find((a) => a === entrada);
   if (acao === undefined) return { ok: false, mensagem: "Ação desconhecida." };
-  return despacharWorkflow(acao, token, buscar);
+  const texto = typeof motivo === "string" ? motivo.trim() : "";
+  if (texto === "") return despacharWorkflow(acao, token, buscar);
+  if (acao !== "gravar") {
+    return { ok: false, mensagem: "A confirmação de anomalia só vale para gravar o dia." };
+  }
+  const lido = MOTIVO_DA_CONFIRMACAO.safeParse(texto);
+  if (!lido.success) {
+    return { ok: false, mensagem: lido.error.issues[0]?.message ?? "Motivo inválido." };
+  }
+  return despacharWorkflow(acao, token, buscar, {
+    confirmar_anomalia: confirmacaoDoOperador(autorizacao.operador, lido.data),
+  });
 }

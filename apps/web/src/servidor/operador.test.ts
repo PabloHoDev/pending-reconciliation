@@ -273,6 +273,62 @@ describe("ações pelos workflows (ADR-0014)", () => {
     }
   });
 
+  it("#109: gravar com o motivo manda a confirmação com a conta conferida, e não a do formulário", async () => {
+    const buscar = disparo();
+    const r = await executarAcaoDoOperador(
+      operador,
+      OPERADOR_ID,
+      "gravar",
+      "token",
+      buscar,
+      "  Pico de novos esperado: fechamento do mês  ",
+    );
+    expect(r.ok).toBe(true);
+    const [, init] = buscar.mock.calls[0]!;
+    expect(JSON.parse(init!.body as string)).toEqual({
+      ref: "main",
+      inputs: {
+        etapa: "gravar",
+        confirmar_anomalia: "operador (GitHub 1001): Pico de novos esperado: fechamento do mês",
+      },
+    });
+  });
+
+  it("#109: motivo vazio grava sem confirmação; fora de gravar, curto ou com quebra de linha é recusado", async () => {
+    const buscar = disparo();
+    await executarAcaoDoOperador(operador, OPERADOR_ID, "gravar", "token", buscar, "   ");
+    expect(JSON.parse(buscar.mock.calls[0]![1]!.body as string)).toEqual({
+      ref: "main",
+      inputs: { etapa: "gravar" },
+    });
+
+    const recusado = disparo();
+    for (const [acao, motivo, mensagem] of [
+      ["avancar", "Pico de novos esperado", /só vale para gravar/],
+      ["gravar", "curto", /pelo menos 10 caracteres/],
+      ["gravar", "Pico de novos\nesperado no mês", /uma linha só/],
+      ["gravar", "x".repeat(121), /até 120 caracteres/],
+    ] as const) {
+      expect(
+        await executarAcaoDoOperador(operador, OPERADOR_ID, acao, "token", recusado, motivo),
+        `${acao}: ${motivo.slice(0, 20)}`,
+      ).toMatchObject({ ok: false, mensagem: expect.stringMatching(mensagem) });
+    }
+    expect(recusado).not.toHaveBeenCalled();
+    // A outra conta continua recusada antes de olhar o motivo.
+    expect(
+      await executarAcaoDoOperador(
+        outraConta,
+        OPERADOR_ID,
+        "gravar",
+        "token",
+        recusado,
+        "Pico de novos esperado",
+      ),
+    ).toMatchObject({ ok: false });
+    expect(recusado).not.toHaveBeenCalled();
+  });
+
   it("o workflow que já existe aceita o disparo manual com as entradas do contrato (#139)", () => {
     const pasta = new URL("../../../../.github/workflows/", import.meta.url);
     expect(existsSync(new URL("agendamento.yml", pasta))).toBe(true);

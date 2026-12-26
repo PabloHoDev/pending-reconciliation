@@ -103,6 +103,7 @@ export default async function Operador({
                   acao={acao}
                   titulo={WORKFLOWS[acao].titulo}
                   destrutiva={acao === "restaurar"}
+                  comMotivo={acao === "gravar"}
                   {...(acao === "restaurar"
                     ? {
                         confirmacao:
