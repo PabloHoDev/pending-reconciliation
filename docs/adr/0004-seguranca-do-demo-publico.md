@@ -105,6 +105,9 @@ CONFLICT DO UPDATE` atômico), não em memória: numa função serverless cada r
 - Cada processo usa o papel do banco que precisa: o motor com `orv_engine`, a aplicação com `orv_web`, o gerador
   com `orv_synth`. Nenhum usa o dono do banco.
 - A fábrica de conexão recusa a URL de produção fora de produção (ADR-0002, #32).
+- O agendamento (`agendamento.yml`, #139) usa um login próprio, `orv_agendamento`: membro do `orv_engine` herdando,
+  porque o `VACUUM` da janela roda com o papel do login (#96), e do `orv_synth` só por `SET ROLE`. Não é o dono do
+  banco nem o login da aplicação.
 
 ## Alternativas consideradas
 
