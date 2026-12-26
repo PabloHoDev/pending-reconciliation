@@ -306,6 +306,15 @@ A Etapa 6 também está pronta:
 A Etapa 6 fecha a release
 [`v0.5.0`](https://github.com/PabloHoDev/pending-reconciliation/releases/tag/v0.5.0).
 
+A Etapa 7 (deploy, #10) está em andamento. O que dá para preparar antes das contas no ar já está no código:
+
+- as migrations com o dono do banco sem superusuário, como na Neon, provadas no PGlite e no Postgres do CI (#159);
+- o workflow manual do seed no branch `seed` da Neon, com a medida do tamanho no resumo (#159);
+- o último extrato entregue no banco, para o avanço e a gravação rodarem em rodadas separadas
+  ([ADR-0015](docs/adr/0015-extrato-entregue-no-banco.md));
+- o agendamento diário, com as etapas que a tela do operador dispara, os avisos de trava, de volume e de painel, e o
+  runbook no CONTRIBUTING (#139).
+
 ## Stack
 
 | Camada     | Em uso                                                                                     | Planejado                        |

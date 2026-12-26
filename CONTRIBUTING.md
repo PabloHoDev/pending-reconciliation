@@ -98,3 +98,36 @@ dono do repositório cria:
 
 O seed só roda num banco vazio. Para refazer, restaure o branch `seed` no console da Neon antes. O `main` (produção)
 nasce do `seed` pelo "Reset from parent" do console, nunca por este workflow.
+
+### Agendamento diário (runbook)
+
+O workflow "Agendamento diário" (`.github/workflows/agendamento.yml`, #139) roda de segunda a sexta às 06:15 de
+Brasília, na `main`: o gerador avança o ERP um dia (`synth --advance`), e o motor grava o dia na CRP e atualiza o
+painel. O extrato passa de uma etapa à outra pelo banco (ADR-0015). A tela do operador dispara as mesmas etapas,
+`avancar` e `gravar`, uma de cada vez.
+
+**Preparar, uma vez (dono do repositório).** No SQL Editor da Neon, no branch `main`, com uma senha gerada na hora:
+
+```sql
+CREATE ROLE orv_agendamento LOGIN PASSWORD '<gerada>';
+GRANT orv_engine TO orv_agendamento;                               -- herdando: o VACUUM da janela usa o login (#96)
+GRANT orv_synth TO orv_agendamento WITH INHERIT FALSE, SET TRUE;   -- só por SET ROLE, no avanço
+```
+
+No GitHub, o environment `production` restrito à `main` (Deployment branches), com os segredos
+`NEON_AGENDAMENTO_URL` (a conexão direta desse login) e `NEON_HOST_PRODUCAO` (o host do branch `main`). Por fim, a
+variável do repositório `ORV_AGENDAMENTO_ATIVO=true`: sem ela, o horário agendado não roda nada (antes do deploy, cada
+dia útil seria uma falha), e só o disparo manual funciona. Para pausar o agendamento, apague a variável.
+
+**Ler o resultado.** O resumo da rodada diz o que houve com o dia:
+
+| Resultado                                     | O que fazer                                                                                                                             |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Gravado                                       | Nada.                                                                                                                                   |
+| Aviso: recusado pelas travas (código 2)       | Nada: é o extrato velho ou filtrado do demo. O avanço seguinte roda normalmente.                                                        |
+| Aviso: painel pendente (código 3)             | Nada: o próprio job roda `npm run painel` em seguida. Se ele também falhar, o job falha.                                                |
+| Aviso: volume fora do normal (código 4, #109) | Conferir o dia no painel e gravar com a confirmação: "Run workflow", etapa `gravar` e `confirmar_anomalia` com quem confirma e por quê. |
+| Falha (erro do motor ou avanço recusado)      | O GitHub avisa por e-mail. Ler o log e corrigir; depois, disparar só a etapa que faltou.                                                |
+
+**Nunca use "Re-run" numa rodada do dia completo** que já passou do avanço: ela avançaria o ERP mais um dia. Se o
+avanço passou e a gravação falhou, dispare só `gravar`; se o próprio avanço falhou, dispare `dia` de novo.

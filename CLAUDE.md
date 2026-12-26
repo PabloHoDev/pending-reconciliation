@@ -145,6 +145,11 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
 - O workflow manual "Seed do demo na Neon" (`.github/workflows/seed-neon.yml`, #159) migra e roda o seed no branch
   `seed` da Neon como `ORV_AMBIENTE=preview`, com a URL só do segredo `NEON_SEED_URL` (conexão direta do dono) e o
   host da produção em `NEON_HOST_PRODUCAO`, os dois mascarados no log. Nunca aponte esse workflow para a produção.
+- O "Agendamento diário" (`.github/workflows/agendamento.yml`, #139) avança o ERP e grava o dia na produção, no
+  environment `production`, com o login `orv_agendamento` (orv_engine herdando, orv_synth só por SET). As entradas do
+  `workflow_dispatch` são o contrato com `WORKFLOWS` (`apps/web/src/servidor/despacho.ts`): o `operador.test.ts`
+  confere que o workflow aceita o que a tela manda. Códigos 2 e 4 do motor são aviso, não falha; o 3 roda `npm run
+painel`. Runbook no CONTRIBUTING.
 - `normalizarNome` fica no `@orvalia/db`: define o `nome_normalizado` de `crp.parceiros_carteira` e
   `crp.parceiros_fora`, então a implantação e o motor usam a mesma função.
 - `npm run engine -- --date AAAA-MM-DD [--mode simulacao|gravacao] [--in pasta]`: roda o motor sobre

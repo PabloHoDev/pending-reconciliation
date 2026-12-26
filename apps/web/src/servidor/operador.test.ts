@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import { schema } from "@orvalia/db";
 import type { ConexaoPGlite } from "@orvalia/db/client";
 import { criarBancoDeTeste, TIMEOUT_BANCO_MS } from "@orvalia/db/testing";
@@ -269,6 +270,27 @@ describe("ações pelos workflows (ADR-0014)", () => {
       );
       expect(JSON.parse(init!.body as string)).toEqual({ ref: "main", inputs: workflow.entradas });
       expect(new Headers(init!.headers).get("authorization")).toBe("Bearer token");
+    }
+  });
+
+  it("o workflow que já existe aceita o disparo manual com as entradas do contrato (#139)", () => {
+    const pasta = new URL("../../../../.github/workflows/", import.meta.url);
+    expect(existsSync(new URL("agendamento.yml", pasta))).toBe(true);
+    for (const [acao, workflow] of Object.entries(WORKFLOWS)) {
+      const arquivo = new URL(workflow.arquivo, pasta);
+      // O restauracao.yml chega com o #140; até lá a tela responde que o workflow ainda não existe.
+      if (!existsSync(arquivo)) continue;
+      const texto = readFileSync(arquivo, "utf8");
+      expect(texto, acao).toMatch(/^ {2}workflow_dispatch:/m);
+      for (const [entrada, valor] of Object.entries(workflow.entradas)) {
+        const bloco = new RegExp(`^ {6}${entrada}:\\n((?: {8}.*\\n)+)`, "m").exec(texto)?.[1];
+        expect(bloco, `${acao}: entrada ${entrada}`).toBeDefined();
+        const opcoes = /options: \[([^\]]*)\]/
+          .exec(bloco ?? "")?.[1]
+          ?.split(",")
+          .map((o) => o.trim());
+        expect(opcoes, `${acao}: ${entrada} = ${valor}`).toContain(valor);
+      }
     }
   });
 
