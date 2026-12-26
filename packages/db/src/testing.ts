@@ -17,6 +17,12 @@ export function criarBancoDeTeste(): Promise<ConexaoPGlite> {
  */
 export const TIMEOUT_BANCO_MS = 120_000;
 
+/**
+ * O dono dos bancos de teste no Postgres de fora: login sem superusuário, com CREATEROLE e CREATEDB, como o dono do
+ * banco na Neon (#159). A senha é a do próprio nome: o servidor é o do job do CI, que nasce e morre com ele.
+ */
+export const DONO_DE_TESTE = "orv_dono_de_teste";
+
 export interface PostgresDeTeste {
   /** O ambiente para `abrirBanco`/`migrarBanco`: a URL do banco e `ORV_AMBIENTE=local`. */
   env: Ambiente;
@@ -37,13 +43,22 @@ export async function criarPostgresDeTeste(): Promise<PostgresDeTeste> {
   const deFora = process.env["ORV_TESTE_POSTGRES_URL"]?.trim();
   if (deFora) {
     // Um banco novo por chamada, para os arquivos de teste não dividirem a CRP; os papéis são do servidor inteiro.
+    // O dono do banco não é superusuário, como na Neon (#159): é ele quem migra e quem os testes usam.
     const nome = `orv_teste_${randomBytes(6).toString("hex")}`;
     const admin = new pg.Client({ connectionString: deFora });
     await admin.connect();
-    await admin.query(`create database ${nome}`);
+    await admin.query(`
+      do $$ begin
+        if not exists (select 1 from pg_roles where rolname = '${DONO_DE_TESTE}') then
+          create role ${DONO_DE_TESTE} login password '${DONO_DE_TESTE}' createrole createdb bypassrls;
+        end if;
+      end $$`);
+    await admin.query(`create database ${nome} owner ${DONO_DE_TESTE}`);
     await admin.end();
     const url = new URL(deFora);
     url.pathname = `/${nome}`;
+    url.username = DONO_DE_TESTE;
+    url.password = DONO_DE_TESTE;
     return {
       env: { DATABASE_URL: url.toString(), ORV_AMBIENTE: "local" },
       deFora: true,
