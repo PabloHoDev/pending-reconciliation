@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { ConexaoRecusada, decidirConexao, type Ambiente } from "./ambiente.ts";
 
 const SENHA = "s3nh4-secreta";
-const URL_PREVIEW = `postgresql://orv_web:${SENHA}@ep-preview-123.sa-east-1.aws.neon.tech/orvalia`;
-const URL_PRODUCAO = `postgresql://orv_web:${SENHA}@ep-main-999.sa-east-1.aws.neon.tech/orvalia`;
+const URL_PREVIEW = `postgresql://orv_web:${SENHA}@ep-preview-123.sa-east-1.aws.neon.tech/orvalia?sslmode=require`;
+const URL_PRODUCAO = `postgresql://orv_web:${SENHA}@ep-main-999.sa-east-1.aws.neon.tech/orvalia?sslmode=require`;
 const HOST_PRODUCAO = "ep-main-999.sa-east-1.aws.neon.tech";
 
 /** Falha com ConexaoRecusada e devolve a mensagem, para conferir que ela não vaza a senha. */
@@ -119,6 +119,28 @@ describe("decidirConexao: com DATABASE_URL", () => {
     expect(
       recusa({ DATABASE_URL: invalida, ORV_AMBIENTE: "preview", ORV_HOST_PRODUCAO: HOST_PRODUCAO }),
     ).toBe("DATABASE_URL não é uma URL válida.");
+  });
+
+  it.each([
+    ["sem sslmode", URL_PREVIEW.replace("?sslmode=require", "")],
+    ["com sslmode=prefer", URL_PREVIEW.replace("require", "prefer")],
+    ["com sslmode=disable", URL_PREVIEW.replace("require", "disable")],
+  ])("recusa a URL fora da máquina %s: a senha iria sem TLS (#142)", (_caso, url) => {
+    expect(
+      recusa({ DATABASE_URL: url, ORV_AMBIENTE: "preview", ORV_HOST_PRODUCAO: HOST_PRODUCAO }),
+    ).toMatch(/exige TLS/);
+  });
+
+  it.each(["verify-ca", "verify-full"])("aceita sslmode=%s", (modo) => {
+    const url = URL_PRODUCAO.replace("require", modo);
+    expect(
+      decidirConexao({
+        DATABASE_URL: url,
+        ORV_AMBIENTE: "producao",
+        ORV_HOST_PRODUCAO: HOST_PRODUCAO,
+        NODE_ENV: "production",
+      }),
+    ).toMatchObject({ tipo: "postgres", ambiente: "producao" });
   });
 });
 

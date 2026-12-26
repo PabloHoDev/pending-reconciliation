@@ -1,7 +1,8 @@
 # ADR-0002 · Banco: Postgres embutido no local (PGlite) e Neon no ar
 
 - **Status:** aceito
-- **Data:** 2026-11-16, atualizado em 2026-12-21 (#137: driver `pg` e o PGlite servido pelo protocolo do Postgres)
+- **Data:** 2026-11-16, atualizado em 2026-12-21 (#137: driver `pg` e o PGlite servido pelo protocolo do Postgres) e em 2026-12-26
+  (#142: TLS obrigatório fora da máquina)
 
 ## Contexto
 
@@ -46,6 +47,8 @@ O banco é o centro do projeto: substitui as planilhas compartilhadas e guarda a
   - uma URL cujo host é o de produção (`ORV_HOST_PRODUCAO`) rotulada como `preview`, ou `producao` com outro host;
   - qualquer `DATABASE_URL` durante os testes (`NODE_ENV=test`): testes rodam só no PGlite;
   - `ORV_AMBIENTE=producao` sem `DATABASE_URL`: produção nunca cai no banco local.
+  - em `preview` ou `producao`, uma URL sem `sslmode=require`, `verify-ca` ou `verify-full`: fora da máquina, a
+    senha nunca vai pela rede sem TLS (#142).
 
   As mensagens de recusa nunca mostram a URL, que carrega a senha. O erro de conexão do driver também não: ele sai
   com o ambiente e o host, e a URL e a senha são tiradas da causa (`FalhaDeConexao`).
