@@ -108,6 +108,13 @@ export const ADRS: readonly Adr[] = [
     resumo:
       "O operador é conferido pelo ID em cada ação; gravar, avançar e restaurar rodam nos workflows, não na aplicação.",
   },
+  {
+    numero: "0015",
+    titulo: "O último extrato entregue fica no banco, na caixa de saída do ERP",
+    arquivo: "0015-extrato-entregue-no-banco.md",
+    resumo:
+      "O extrato do dia fica no banco, e não no disco: o avanço e a gravação rodam em rodadas separadas no ar.",
+  },
 ];
 
 export interface Camada {
