@@ -1,0 +1,52 @@
+name: Restauração do demo
+
+# As edições dos visitantes valem de verdade, então o demo volta ao estado conhecido uma vez por semana e quando o
+# operador pede (#140, telas.md, seção 3): o branch `main` da Neon (produção) volta ao estado do `seed`, pela API da
+# Neon (ADR-0016). O calendário volta ao dia do seed, e o agendamento diário continua dali.
+on:
+  schedule:
+    # Domingo, 06:00 em Brasília: longe do agendamento dos dias úteis.
+    - cron: "0 9 * * 0"
+  # O "Restaurar agora" da tela do operador (ADR-0014): sem entradas, na main.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# O mesmo grupo do agendamento diário: a restauração nunca troca o banco no meio da gravação agendada do dia.
+concurrency:
+  group: agendamento-diario
+  cancel-in-progress: false
+
+jobs:
+  restaurar:
+    name: Main da Neon de volta ao seed
+    # Como o agendamento: o horário só roda com ORV_AGENDAMENTO_ATIVO=true, ligado no deploy (#138).
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || vars.ORV_AGENDAMENTO_ATIVO == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            .nvmrc
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Restaurar
+        # Sem dependência nenhuma: o script só usa o fetch do Node. A chave vem do segredo e nunca vai para a saída.
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+        run: |
+          if [ -z "$NEON_API_KEY" ] || [ -z "$NEON_PROJECT_ID" ]; then
+            echo "::error::Faltam o segredo NEON_API_KEY (environment production) e a variável NEON_PROJECT_ID (#140)."
+            exit 1
+          fi
+          node scripts/restaurar-demo.ts
+          echo "O main voltou ao estado do seed: o painel mostra o último dia do seed, e o agendamento segue dali." >> "$GITHUB_STEP_SUMMARY"
