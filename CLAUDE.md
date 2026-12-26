@@ -57,6 +57,8 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
   gravado (ADR-0008), na transação de fora. Cada tentativa roda num savepoint e um `ConflitoDeVersao` repete a
   tentativa, até `MAXIMO_DE_TENTATIVAS` (ADR-0009). O PGlite tem uma conexão só e não reproduz a corrida: o
   `trava.test.ts` confere a ordem, e o `tentativas.test.ts` simula a edição concorrente pelo gancho `aoLerCrp`.
+- ADR novo (`docs/adr/NNNN-titulo.md`) entra também na tabela de ADRs do README e na lista de `apps/web/src/lib/sobre.ts`
+  (tela Sobre): o `sobre.test.ts` falha se faltar.
 - Mudança de esquema = migration Drizzle nova. Nunca edite uma migration já aplicada na `main`.
 - Tabela ou schema novo concede as permissões dos papéis (`orv_*`) na mesma migration; o `papeis.test.ts` falha se
   faltar. Nada de `ALTER DEFAULT PRIVILEGES`.
