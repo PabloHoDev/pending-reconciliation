@@ -131,6 +131,25 @@ describe("decidirConexao: com DATABASE_URL", () => {
     ).toMatch(/exige TLS/);
   });
 
+  it("o host com o pooler da Neon é o mesmo banco: preview com a URL do pooler da produção é recusado", () => {
+    const comPooler = URL_PRODUCAO.replace("ep-main-999.", "ep-main-999-pooler.");
+    expect(
+      recusa({
+        DATABASE_URL: comPooler,
+        ORV_AMBIENTE: "preview",
+        ORV_HOST_PRODUCAO: HOST_PRODUCAO,
+      }),
+    ).toMatch(/aponta para o banco de produção/);
+    expect(
+      decidirConexao({
+        DATABASE_URL: URL_PRODUCAO,
+        ORV_AMBIENTE: "producao",
+        ORV_HOST_PRODUCAO: HOST_PRODUCAO.replace("ep-main-999.", "ep-main-999-pooler."),
+        NODE_ENV: "production",
+      }),
+    ).toMatchObject({ ambiente: "producao" });
+  });
+
   it.each(["verify-ca", "verify-full"])("aceita sslmode=%s", (modo) => {
     const url = URL_PRODUCAO.replace("require", modo);
     expect(

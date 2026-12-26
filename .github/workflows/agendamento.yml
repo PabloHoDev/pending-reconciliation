@@ -70,7 +70,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      # Sem os scripts de instalação das dependências: nada do npm roda perto dos segredos do banco (#142).
+      - run: npm ci --ignore-scripts
       - name: Segredos do banco
         env:
           NEON_AGENDAMENTO_URL: ${{ secrets.NEON_AGENDAMENTO_URL }}

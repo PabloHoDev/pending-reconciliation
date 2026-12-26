@@ -122,6 +122,13 @@ export const ADRS: readonly Adr[] = [
     resumo:
       "O demo volta ao seed pela API da Neon, sem branch de backup: o main não tem filhos, e os logins nascem no seed.",
   },
+  {
+    numero: "0017",
+    titulo: "Deploy na Vercel com o login da aplicação, e migrations pelo GitHub Actions",
+    arquivo: "0017-deploy-na-vercel-e-migrations-no-ar.md",
+    resumo:
+      "A Vercel só conhece o orv_app; as migrations rodam no Actions como o dono, no seed e depois no main, com a URL pedida à API.",
+  },
 ];
 
 export interface Camada {

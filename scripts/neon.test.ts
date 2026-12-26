@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { API_DA_NEON, restaurarDemo, RestauracaoRecusada, type Ramo } from "./neon.ts";
+import {
+  API_DA_NEON,
+  restaurarDemo,
+  RestauracaoRecusada,
+  UrlRecusada,
+  urlDoDono,
+  type Ramo,
+} from "./neon.ts";
 
 const SEED: Ramo = { id: "br-seed", name: "seed", parent_id: null };
 const MAIN: Ramo = { id: "br-main", name: "main", parent_id: "br-seed" };
@@ -123,5 +130,100 @@ describe("restauração do demo na Neon (#140, ADR-0016)", () => {
     await expect(
       restaurar(neonFalsa({ consultas: Array(10).fill("running") }), { limiteMs: 3_000 }),
     ).rejects.toThrow(/não terminaram em 3 s/);
+  });
+});
+
+describe("URL do dono de um branch, para as migrations no ar (ADR-0017)", () => {
+  const PREVIEW: Ramo = { id: "br-prev", name: "preview/feat/x", parent_id: "br-seed" };
+  const URL_DO_DONO =
+    "postgresql://neondb_owner:senha@ep-prev.sa-east-1.aws.neon.tech/neondb?sslmode=require";
+
+  /** `aparece`: em que consulta da lista o branch do preview passa a existir (1 = já na primeira). */
+  function neonComUrl({ aparece = 1, uriStatus = 200 } = {}) {
+    let consultas = 0;
+    return vi.fn<typeof fetch>(async (url) => {
+      const u = new URL(String(url));
+      const caminho = u.pathname.replace("/api/v2/projects/prj-demo", "");
+      if (caminho === "/branches") {
+        consultas++;
+        const ramos = [SEED, MAIN, ...(consultas >= aparece ? [PREVIEW] : [])];
+        // A busca da Neon é parcial: devolve também os nomes que só contêm o texto.
+        const busca = u.searchParams.get("search") ?? "";
+        return Response.json({
+          branches: [
+            ...ramos,
+            { id: "br-outro", name: `${busca}-velho`, parent_id: "br-seed" },
+          ].filter((r) => r.name.includes(busca)),
+        });
+      }
+      if (caminho === "/connection_uri") {
+        return Response.json(
+          uriStatus === 200 ? { uri: URL_DO_DONO } : { message: "sem permissão" },
+          {
+            status: uriStatus,
+          },
+        );
+      }
+      return new Response(null, { status: 404 });
+    });
+  }
+
+  const pedir = (buscar: typeof fetch, extra: Partial<Parameters<typeof urlDoDono>[0]> = {}) =>
+    urlDoDono({
+      projeto: "prj-demo",
+      chave: "chave-de-teste",
+      branch: "preview/feat/x",
+      buscar,
+      esperar: async () => {},
+      ...extra,
+    });
+
+  it("acha o branch pelo nome exato e pede a URL direta do dono", async () => {
+    const buscar = neonComUrl();
+    const r = await pedir(buscar);
+    expect(r).toEqual({ ramo: PREVIEW, url: URL_DO_DONO });
+    const uri = new URL(String(buscar.mock.calls.at(-1)?.[0]));
+    expect(Object.fromEntries(uri.searchParams)).toEqual({
+      branch_id: "br-prev",
+      database_name: "neondb",
+      role_name: "neondb_owner",
+      pooled: "false",
+    });
+  });
+
+  it("espera o branch do preview, que a integração da Vercel cria no deploy", async () => {
+    const buscar = neonComUrl({ aparece: 3 });
+    await expect(pedir(buscar, { limiteMs: 60_000, intervaloMs: 10_000 })).resolves.toMatchObject({
+      ramo: PREVIEW,
+    });
+  });
+
+  it("desiste quando o branch não aparece no limite, sem pedir URL nenhuma", async () => {
+    const buscar = neonComUrl({ aparece: 99 });
+    await expect(pedir(buscar, { limiteMs: 20_000, intervaloMs: 10_000 })).rejects.toThrow(
+      /não apareceu em 20 s/,
+    );
+    expect(buscar.mock.calls.some(([u]) => String(u).includes("connection_uri"))).toBe(false);
+  });
+
+  it("sem espera, o branch que não existe é recusado na hora", async () => {
+    await expect(pedir(neonComUrl({ aparece: 99 }))).rejects.toThrow(/não existe no projeto/);
+  });
+
+  it("a recusa da Neon não repete a chave e diz o HTTP", async () => {
+    const erro = await pedir(neonComUrl({ uriStatus: 403 })).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(UrlRecusada);
+    expect((erro as Error).message).toMatch(/HTTP 403/);
+    expect((erro as Error).message).not.toContain("chave-de-teste");
+  });
+
+  it.each([
+    ["branch com espaço", { branch: "preview/x; drop" }],
+    ["papel fora do formato", { papel: "dono'--" }],
+    ["projeto fora do formato", { projeto: "../outro" }],
+  ])("recusa %s antes de chamar a API", async (_caso, extra) => {
+    const buscar = neonComUrl();
+    await expect(pedir(buscar, extra)).rejects.toBeInstanceOf(UrlRecusada);
+    expect(buscar).not.toHaveBeenCalled();
   });
 });
