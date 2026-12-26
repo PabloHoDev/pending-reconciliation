@@ -1,0 +1,124 @@
+name: Agendamento diário
+
+# O mundo da Orvalia anda sozinho no ar (#139, telas.md, seção 3): todo dia útil, o gerador avança o ERP um dia e o
+# motor grava o extrato desse dia na CRP, com o refresh do painel. A tela do operador dispara as mesmas etapas, uma de
+# cada vez (ADR-0014): `avancar` e `gravar`. O extrato passa de uma etapa à outra pelo banco (ADR-0015).
+#
+# Roda no environment `production`, só na main (ADR-0004, item 7), com o login próprio do agendamento: membro do
+# orv_engine herdando (o VACUUM da janela roda com o papel do login, #96) e do orv_synth só por SET ROLE.
+on:
+  schedule:
+    # 06:15 em Brasília, de segunda a sexta. O calendário do mundo é fictício: um dia real, um dia útil do ERP.
+    - cron: "15 9 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      etapa:
+        description: dia (avançar e gravar), avancar ou gravar
+        type: choice
+        options: [dia, avancar, gravar]
+        default: dia
+      confirmar_anomalia:
+        description: Só para gravar um dia com volume fora do normal (#109) — quem confirma e por quê
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# O agendamento nunca se sobrepõe a ele mesmo. O operador fica de fora desse grupo: entre os dois, quem garante a
+# ordem dos dias é a trava da gravação no banco (ADR-0008), e o avanço trava o calendário (for update).
+concurrency:
+  group: agendamento-${{ github.event_name == 'schedule' && 'diario' || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  dia:
+    name: Dia do ERP e gravação na CRP
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    env:
+      NODE_ENV: production
+      ORV_AMBIENTE: producao
+      # O agendamento não manda entrada: vale o dia completo.
+      ETAPA: ${{ inputs.etapa || 'dia' }}
+      # Vem de quem disparou: entra só por variável de ambiente, nunca no texto do comando.
+      CONFIRMACAO: ${{ inputs.confirmar_anomalia }}
+    steps:
+      - name: Entradas
+        run: |
+          case "$ETAPA" in dia | avancar | gravar) ;; *) echo "::error::etapa desconhecida."; exit 1 ;; esac
+          if [ -n "$CONFIRMACAO" ]; then
+            if [ "$ETAPA" != gravar ]; then
+              echo "::error::A confirmação de anomalia só vale na etapa gravar."
+              exit 1
+            fi
+            if [ "${#CONFIRMACAO}" -gt 200 ] || printf '%s' "$CONFIRMACAO" | grep -q '[[:cntrl:]]'; then
+              echo "::error::A confirmação tem até 200 caracteres, sem quebra de linha."
+              exit 1
+            fi
+          fi
+      - name: Segredos do banco
+        env:
+          NEON_AGENDAMENTO_URL: ${{ secrets.NEON_AGENDAMENTO_URL }}
+          NEON_HOST_PRODUCAO: ${{ secrets.NEON_HOST_PRODUCAO }}
+        # A URL já é mascarada como segredo; o host, que as mensagens de conexão citam, também vira máscara. Em
+        # produção, o `decidirConexao` só aceita a URL cujo host é o da produção (ADR-0002).
+        run: |
+          if [ -z "$NEON_AGENDAMENTO_URL" ] || [ -z "$NEON_HOST_PRODUCAO" ]; then
+            echo "::error::Faltam os segredos NEON_AGENDAMENTO_URL e NEON_HOST_PRODUCAO no environment production (#139)."
+            exit 1
+          fi
+          echo "::add-mask::$NEON_HOST_PRODUCAO"
+          {
+            echo "DATABASE_URL=$NEON_AGENDAMENTO_URL"
+            echo "ORV_HOST_PRODUCAO=$NEON_HOST_PRODUCAO"
+          } >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      - name: Avançar o ERP um dia (orv_synth)
+        if: env.ETAPA != 'gravar'
+        run: npm run synth -- --advance --out "$RUNNER_TEMP/synth"
+
+      - name: Gravar o dia na CRP (orv_engine)
+        if: env.ETAPA != 'avancar'
+        # Códigos do motor (CLAUDE.md): 0 gravada; 2 recusada pelas travas e 4 recusada pelo volume, que são o demo
+        # funcionando, e não falha do job; 3 gravada com o painel pendente, que o `npm run painel` resolve; 1 erro.
+        run: |
+          # O extrato do dia sai da caixa de saída do ERP, também quando o avanço foi outra rodada (ADR-0015).
+          arquivo=$(node packages/synth/src/scripts/synth.ts --exportar --out "$RUNNER_TEMP/synth")
+          nome=$(basename "$arquivo")
+          [[ "$nome" =~ ^EXR_([0-9]{4})([0-9]{2})([0-9]{2})\.csv$ ]] || { echo "::error::Extrato com nome inesperado."; exit 1; }
+          dia="${BASH_REMATCH[1]}-${BASH_REMATCH[2]}-${BASH_REMATCH[3]}"
+          argumentos=(--date "$dia" --mode gravacao --in "$(dirname "$arquivo")")
+          if [ -n "$CONFIRMACAO" ]; then argumentos+=(--confirmar-anomalia "$CONFIRMACAO"); fi
+
+          set +e
+          npm run engine -- "${argumentos[@]}"
+          codigo=$?
+          set -e
+          case "$codigo" in
+            0) echo "Dia $dia gravado." >> "$GITHUB_STEP_SUMMARY" ;;
+            2)
+              echo "::warning::O dia $dia foi recusado pelas travas (extrato velho ou filtrado): o calendário segue."
+              echo "Dia $dia recusado pelas travas. O avanço seguinte roda normalmente." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            3)
+              echo "::warning::O dia $dia foi gravado, mas o refresh do painel falhou: rodando npm run painel."
+              npm run painel
+              echo "Dia $dia gravado; o painel, atualizado em seguida (npm run painel)." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            4)
+              echo "::warning::O dia $dia foi recusado porque o volume saiu do normal (#109). O operador confere e confirma pela tela."
+              echo "Dia $dia recusado pelo volume fora do normal: confira e grave com a confirmação pela tela do operador." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *) echo "::error::O motor saiu com $codigo ao gravar $dia."; exit "$codigo" ;;
+          esac
