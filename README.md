@@ -186,6 +186,11 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   recusa título fora de Conventional Commits, template sem preencher, `Closes #` sem número e assinatura de
   ferramenta no corpo. A busca de termos sensíveis, rodada antes de cada push, procura a mesma assinatura nas
   mensagens dos commits da branch ([pr.ts](scripts/pr.ts), [assinatura.ts](scripts/assinatura.ts)).
+- **Termos sensíveis buscados também no CI.** A lista fica fora do Git e entra no job por um segredo, num arquivo
+  temporário que o job apaga. A busca passa pelos arquivos, por todo o histórico, pelas mensagens de commit e pelo
+  título e corpo do PR. A saída diz só o número do termo, omite o caminho de arquivo que tenha um, e cada termo vira
+  máscara do log. Um autoteste com um termo de mentira prova, a cada rodada, que a busca falha e não mostra o termo
+  (#173, [checar-termos.ts](scripts/checar-termos.ts)).
 - **Testes com o ID da regra no nome** (`RN-04: o banco deriva a fase de área + status`), rodando num Postgres de
   verdade (PGlite), sem Docker.
 - **Dois drivers, o mesmo banco.** Os scripts usam o PGlite; a aplicação usa sempre o `pg`, também na máquina, onde

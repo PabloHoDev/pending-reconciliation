@@ -25,6 +25,9 @@ O projeto segue o fluxo de uma equipe de produto: tudo começa numa issue e entr
    commits, e o corpo vira o corpo dele. O check "Título e corpo do PR" recusa título fora de Conventional Commits,
    seção do template sem texto, `Closes #` sem número e assinatura de ferramenta no corpo (#178); ao editar o PR, ele
    roda de novo.
+   A proteção da `main` exige seis checks verdes: "Format, lint, typecheck, testes e build", "Postgres de verdade
+   (driver pg)", "Ponta a ponta (Playwright)", "Segredos (Gitleaks)", "Termos sensíveis" e "Título e corpo do PR"
+   (#88, #173). Job novo que deva barrar o merge entra no ruleset "Proteção da main", com o nome exato do job.
 5. **Releases:** ao fechar um marco do [roteiro](docs/roadmap.md), sai uma tag SemVer (`v0.1.0`) com release notes.
 
 ## Regras que não se negociam
@@ -54,6 +57,15 @@ O repositório é público. Antes de enviar uma branch:
 
 Um termo por linha; linhas vazias e começadas por `#` são ignoradas. Acento e caixa não importam. Para siglas
 curtas, `=SIGLA` casa só com a palavra inteira. Sem a lista, ou com ela vazia, a busca falha em vez de passar.
+
+O CI roda a mesma busca no job "Termos sensíveis", com a lista vinda do segredo `SENSITIVE_TERMS` do repositório (o
+mesmo formato do arquivo), e soma o título e o corpo do PR. Ele é a rede, não o lugar da busca: quando o CI roda, o
+push já publicou a branch. PR de fork ou do Dependabot não recebe o segredo, pula a busca e a deixa para a `main`.
+Mudou a lista local, atualize o segredo do arquivo, sem colar o conteúdo em lugar nenhum:
+
+```bash
+gh secret set SENSITIVE_TERMS < .sensitive-terms.txt
+```
 
 Para rodar a busca automaticamente antes de cada push, ative o hook uma vez por clone:
 

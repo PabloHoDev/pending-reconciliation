@@ -113,3 +113,76 @@ jobs:
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  termos:
+    name: Termos sensíveis
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # O repositório é público (#173): a busca da lista de termos roda aqui também, com a lista vinda do segredo
+    # SENSITIVE_TERMS, além da máquina de quem dá push. Fork e Dependabot não recebem os segredos do Actions: pulam a
+    # busca, avisam no resumo, e ela roda de novo na main depois do merge. Fora desses dois, segredo ausente é falha.
+    env:
+      SEM_SEGREDO: ${{ github.event_name == 'pull_request' && (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]') }}
+    steps:
+      - name: PR sem acesso ao segredo
+        if: env.SEM_SEGREDO == 'true'
+        run: |
+          echo "PR de fork ou do Dependabot: sem o segredo SENSITIVE_TERMS, a busca de termos fica para a main, depois do merge." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.SEM_SEGREDO != 'true'
+        with:
+          # Todo o histórico, para buscar no conteúdo e nas mensagens de cada commit.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: env.SEM_SEGREDO != 'true'
+        with:
+          node-version-file: .nvmrc
+      - name: A busca falha com um termo que está no repositório e não mostra o termo
+        if: env.SEM_SEGREDO != 'true'
+        # Autoteste com um termo de mentira, que não é segredo: prova o caminho da falha sem a lista de verdade.
+        run: |
+          canario="$RUNNER_TEMP/canario.txt"
+          printf 'Orvalia\n' > "$canario"
+          set +e
+          TERMOS_SENSIVEIS="$canario" PR_CORPO="Orvalia" node scripts/checar-termos.ts > "$RUNNER_TEMP/canario.log" 2>&1
+          codigo=$?
+          set -e
+          if [ "$codigo" != 1 ]; then
+            echo "::error::A busca com o termo de teste saiu com $codigo, e não com 1."
+            exit 1
+          fi
+          if grep -qi orvalia "$RUNNER_TEMP/canario.log"; then
+            echo "::error::A saída da busca mostrou o termo de teste."
+            exit 1
+          fi
+          echo "Autoteste: a busca acusou o termo de teste ($(grep -c 'termo nº' "$RUNNER_TEMP/canario.log") achados) sem mostrá-lo."
+      - name: Lista de termos do segredo
+        if: env.SEM_SEGREDO != 'true'
+        env:
+          SENSITIVE_TERMS: ${{ secrets.SENSITIVE_TERMS }}
+        # A lista vai para um arquivo fora do checkout, só do dono, e cada termo vira máscara do log, se algum escapar.
+        run: |
+          if [ -z "$SENSITIVE_TERMS" ]; then
+            echo "::error::O segredo SENSITIVE_TERMS não existe ou está vazio: sem a lista, a busca não prova nada."
+            exit 2
+          fi
+          lista="$RUNNER_TEMP/termos-sensiveis.txt"
+          (umask 077 && printf '%s\n' "$SENSITIVE_TERMS" > "$lista")
+          while IFS= read -r linha || [ -n "$linha" ]; do
+            termo=$(printf '%s' "$linha" | sed -e 's/\r$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+            case "$termo" in "" | "#"*) continue ;; esac
+            termo=$(printf '%s' "${termo#=}" | sed -e 's/^[[:space:]]*//')
+            [ -n "$termo" ] && echo "::add-mask::$termo"
+          done < "$lista"
+          echo "TERMOS_SENSIVEIS=$lista" >> "$GITHUB_ENV"
+      - name: Busca no repositório, no histórico e no PR
+        if: env.SEM_SEGREDO != 'true'
+        # Título e corpo vêm de quem abriu o PR: entram só por variável de ambiente, nunca no texto do comando.
+        run: node scripts/checar-termos.ts --historico
+        env:
+          PR_TITULO: ${{ github.event.pull_request.title }}
+          PR_CORPO: ${{ github.event.pull_request.body }}
+      - name: Apaga a lista
+        if: always()
+        run: rm -f "$RUNNER_TEMP/termos-sensiveis.txt" "$RUNNER_TEMP/canario.txt" "$RUNNER_TEMP/canario.log"

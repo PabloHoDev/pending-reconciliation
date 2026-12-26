@@ -80,7 +80,9 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
 
 - `npm run check`: tudo o que o CI roda (format, lint, typecheck, testes). Rode antes de cada push.
 - `npm run check:termos` (arquivos atuais) e `npm run check:termos:historico` (mais histórico e mensagens): saem com
-  2 se a lista não existir ou estiver vazia. O CI não roda essa busca, porque a lista não está no repositório.
+  2 se a lista não existir ou estiver vazia. O CI roda a mesma busca no job "Termos sensíveis", com a lista do segredo
+  `SENSITIVE_TERMS` (`TERMOS_SENSIVEIS` aponta o arquivo) e o título e o corpo do PR (#173). Ele não substitui a
+  busca local, que vem antes do push. A saída nunca mostra o termo nem caminho que tenha um (`caminhoSeguro`).
 - `npm test` / `npm run test:watch`, `npm run lint`, `npm run typecheck`, `npm run format`.
 - Pacotes TypeScript são consumidos direto do código-fonte (`exports` apontando para `src/*.ts`), sem build.
   Imports relativos usam a extensão `.ts`.
