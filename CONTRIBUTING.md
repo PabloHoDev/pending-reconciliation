@@ -99,18 +99,48 @@ environment `seed` (restrito à `main` em Deployment branches), que só o dono d
 O seed só roda num banco vazio, e o mundo sai sempre igual da semente: refazer o `seed` é raro (ADR-0016). O `main`
 (produção) recebe o mundo pela restauração, nunca por este workflow.
 
-### Branches da Neon e implantação (ADR-0016)
+### Branches da Neon e implantação (ADR-0016, ADR-0017)
 
 O `seed` é o pai e o `main` é filho dele, sem filhos próprios: os previews por PR nascem do `seed`. A ordem, uma vez:
 
 1. Criar o projeto no Postgres 17, em `sa-east-1`, e renomear o branch padrão para `seed`.
-2. Criar o branch `main` a partir do `seed`, ainda vazio, e marcá-lo como padrão.
+2. Criar o branch `main` a partir do `seed`, ainda vazio. O padrão continua sendo o `seed`: os previews nascem do
+   branch padrão.
 3. Criar o environment `seed`, restrito à `main`, guardar nele `NEON_SEED_URL` e `NEON_HOST_PRODUCAO` (o host do
    `main`) e rodar "Seed do demo na Neon".
-4. No SQL Editor, **no branch `seed`**, criar os logins (`orv_agendamento`, abaixo, e `orv_app`, #138): login criado
-   no `main` some na primeira restauração.
+4. No SQL Editor, **no branch `seed`**, criar os logins (`orv_agendamento`, no runbook do agendamento, e `orv_app`,
+   abaixo): login criado no `main` some na primeira restauração.
 5. Guardar a chave da API (`NEON_API_KEY`, de preferência só deste projeto) no environment `production` e o ID do
    projeto na variável `NEON_PROJECT_ID`, e disparar "Restauração do demo": o `main` recebe o mundo e os logins.
+6. Criar o environment `preview`, sem restrição de branch, com `NEON_API_KEY` e `NEON_HOST_PRODUCAO`, para o
+   workflow "Migrations do preview".
+7. Na Vercel, importar o repositório com o _Root Directory_ `apps/web` e conectar a integração gerenciada pela Neon:
+   papel `orv_app`, banco `neondb`, branch de produção `main` e "Automatically delete obsolete Neon branches" ligado.
+   A Vercel não recebe a URL do dono, e nenhum comando de build migra (ADR-0017).
+8. Preencher as variáveis da Vercel (tabela abaixo), fazer o deploy da `main` e conferir os cabeçalhos no ar (#142).
+
+O login da aplicação, no SQL Editor do branch `seed`, com uma senha gerada na hora:
+
+```sql
+CREATE ROLE orv_app LOGIN PASSWORD '<gerada>';
+GRANT orv_web TO orv_app;                                                       -- herdando: a leitura e as edições
+GRANT orv_cadastro, orv_simulacao, orv_operador TO orv_app WITH INHERIT FALSE, SET TRUE; -- só por SET LOCAL ROLE
+```
+
+| Variável da Vercel                      | Produção                                      | Preview                                    |
+| --------------------------------------- | --------------------------------------------- | ------------------------------------------ |
+| `DATABASE_URL`                          | da integração (`orv_app`, com pooler)         | da integração, por deploy                  |
+| `ORV_AMBIENTE`                          | `producao`                                    | `preview`                                  |
+| `ORV_HOST_PRODUCAO`                     | host do `main` (com ou sem `-pooler`)         | o mesmo                                    |
+| `SESSION_SECRET`, `RATE_LIMIT_SECRET`   | gerados com `openssl rand -base64 32`         | outros, gerados para o preview             |
+| `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`  | do OAuth App de produção                      | vazios: o login do operador fica desligado |
+| `OPERATOR_GITHUB_ID`, `ORV_ACOES_TOKEN` | o ID numérico do operador e o token das ações | vazios                                     |
+
+**Migrations no ar.** Ninguém migra à mão. O push na `main` que traz migration roda "Migrations no ar"
+(`migrations.yml`): primeiro o `seed`, depois o `main`, no grupo de concorrência do agendamento. O PR com migration roda
+"Migrations do preview" (`migrations-preview.yml`), que espera a integração criar o `preview/<branch>` e o migra. Toda
+migration funciona com o código anterior, porque o deploy e a migration rodam ao mesmo tempo: coluna, tabela e
+permissão novas entram antes do código que as usa; remover ou renomear vem num PR seguinte.
 
 ### Restauração do demo (runbook)
 

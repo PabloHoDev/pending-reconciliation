@@ -317,6 +317,8 @@ A Etapa 7 (deploy, #10) está em andamento. O que dá para preparar antes das co
   runbook no CONTRIBUTING (#139);
 - a restauração semanal do demo pela API da Neon, com o `seed` como pai do `main` e sem branch de backup
   ([ADR-0016](docs/adr/0016-branches-da-neon-e-restauracao.md), #140);
+- as migrations no ar pelo GitHub Actions, no `seed`, no `main` e no branch de cada preview, com a Vercel só com o
+  login da aplicação ([ADR-0017](docs/adr/0017-deploy-na-vercel-e-migrations-no-ar.md), #138);
 - a [auditoria de segurança](docs/auditoria-de-seguranca.md) do código e dos workflows, sem achado crítico ou alto, e
   o `npm audit` no CI (#142).
 
@@ -337,24 +339,25 @@ ar (#142).
 
 ## Decisões de arquitetura
 
-| ADR                                                         | Decisão                                                                                                           |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| [0001](docs/adr/0001-stack-nextjs-typescript-monorepo.md)   | Uma linguagem do gerador à tela: TypeScript, Next.js e monorepo                                                   |
-| [0002](docs/adr/0002-postgres-pglite-local-neon-no-ar.md)   | Postgres em todos os ambientes: PGlite no local e nos testes, Neon no ar; a aplicação sempre pelo driver `pg`     |
-| [0003](docs/adr/0003-destino-unico-por-protocolo.md)        | Um destino por protocolo, garantido pela chave primária em vez de por código                                      |
-| [0004](docs/adr/0004-seguranca-do-demo-publico.md)          | Segurança do demo aberto: limite de taxa no Postgres, sessão selada e operador pelo ID do GitHub                  |
-| [0005](docs/adr/0005-matching-de-parceiro-parecido.md)      | Aviso de parceiro parecido por Damerau-Levenshtein normalizada, limiar 0,94, escolhido por avaliação              |
-| [0006](docs/adr/0006-carga-em-massa-por-json.md)            | Carga em massa do extrato por um parâmetro JSON, sem `COPY`: a gravação do dia de 12,9 s para 5,7 s               |
-| [0007](docs/adr/0007-anomalias-de-volume.md)                | Anomalias de volume por z-score robusto calculadas pelo motor; o dia anômalo só é gravado com confirmação         |
-| [0008](docs/adr/0008-uma-gravacao-por-vez.md)               | Uma gravação por vez, por trava consultiva na transação, para os dias nunca saírem de ordem                       |
-| [0009](docs/adr/0009-gravacao-tolerante-a-edicoes.md)       | Edição das equipes no meio da gravação: a tentativa é refeita num savepoint, sobre a CRP relida                   |
-| [0010](docs/adr/0010-previsao-de-backlog.md)                | Previsão de backlog: o ingênuo, com o erro medido; nenhum dos 41 modelos comparados o bateu                       |
-| [0011](docs/adr/0011-observacao-e-trilha-das-tratativas.md) | Observação num campo só; a sequência de tratativas é a trilha de auditoria, mostrada na linha do tempo            |
-| [0012](docs/adr/0012-papel-da-gestao-do-cadastro.md)        | Gestão do cadastro num papel próprio, que o login da aplicação só alcança por `SET ROLE`, com trilha por gatilho  |
-| [0013](docs/adr/0013-simulacao-pela-aplicacao.md)           | Simulação pela aplicação num papel que não escreve na CRP, uma por vez e com cache invalidado por qualquer edição |
-| [0014](docs/adr/0014-acoes-do-operador.md)                  | Operador pelo GitHub com login próprio (state e PKCE); gravar, avançar e restaurar pelos workflows                |
-| [0015](docs/adr/0015-extrato-entregue-no-banco.md)          | O último extrato entregue fica no banco, para o avanço e o motor rodarem em rodadas separadas no ar               |
-| [0016](docs/adr/0016-branches-da-neon-e-restauracao.md)     | O `seed` é o pai do `main` na Neon, e a restauração volta o `main` ao pai, sem branch de backup                   |
+| ADR                                                          | Decisão                                                                                                           |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| [0001](docs/adr/0001-stack-nextjs-typescript-monorepo.md)    | Uma linguagem do gerador à tela: TypeScript, Next.js e monorepo                                                   |
+| [0002](docs/adr/0002-postgres-pglite-local-neon-no-ar.md)    | Postgres em todos os ambientes: PGlite no local e nos testes, Neon no ar; a aplicação sempre pelo driver `pg`     |
+| [0003](docs/adr/0003-destino-unico-por-protocolo.md)         | Um destino por protocolo, garantido pela chave primária em vez de por código                                      |
+| [0004](docs/adr/0004-seguranca-do-demo-publico.md)           | Segurança do demo aberto: limite de taxa no Postgres, sessão selada e operador pelo ID do GitHub                  |
+| [0005](docs/adr/0005-matching-de-parceiro-parecido.md)       | Aviso de parceiro parecido por Damerau-Levenshtein normalizada, limiar 0,94, escolhido por avaliação              |
+| [0006](docs/adr/0006-carga-em-massa-por-json.md)             | Carga em massa do extrato por um parâmetro JSON, sem `COPY`: a gravação do dia de 12,9 s para 5,7 s               |
+| [0007](docs/adr/0007-anomalias-de-volume.md)                 | Anomalias de volume por z-score robusto calculadas pelo motor; o dia anômalo só é gravado com confirmação         |
+| [0008](docs/adr/0008-uma-gravacao-por-vez.md)                | Uma gravação por vez, por trava consultiva na transação, para os dias nunca saírem de ordem                       |
+| [0009](docs/adr/0009-gravacao-tolerante-a-edicoes.md)        | Edição das equipes no meio da gravação: a tentativa é refeita num savepoint, sobre a CRP relida                   |
+| [0010](docs/adr/0010-previsao-de-backlog.md)                 | Previsão de backlog: o ingênuo, com o erro medido; nenhum dos 41 modelos comparados o bateu                       |
+| [0011](docs/adr/0011-observacao-e-trilha-das-tratativas.md)  | Observação num campo só; a sequência de tratativas é a trilha de auditoria, mostrada na linha do tempo            |
+| [0012](docs/adr/0012-papel-da-gestao-do-cadastro.md)         | Gestão do cadastro num papel próprio, que o login da aplicação só alcança por `SET ROLE`, com trilha por gatilho  |
+| [0013](docs/adr/0013-simulacao-pela-aplicacao.md)            | Simulação pela aplicação num papel que não escreve na CRP, uma por vez e com cache invalidado por qualquer edição |
+| [0014](docs/adr/0014-acoes-do-operador.md)                   | Operador pelo GitHub com login próprio (state e PKCE); gravar, avançar e restaurar pelos workflows                |
+| [0015](docs/adr/0015-extrato-entregue-no-banco.md)           | O último extrato entregue fica no banco, para o avanço e o motor rodarem em rodadas separadas no ar               |
+| [0016](docs/adr/0016-branches-da-neon-e-restauracao.md)      | O `seed` é o pai do `main` na Neon, e a restauração volta o `main` ao pai, sem branch de backup                   |
+| [0017](docs/adr/0017-deploy-na-vercel-e-migrations-no-ar.md) | A Vercel só conhece o login da aplicação, e as migrations rodam no GitHub Actions, no `seed` e depois no `main`   |
 
 ## Estrutura
 

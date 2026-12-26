@@ -153,9 +153,13 @@ painel`. Runbook no CONTRIBUTING.
 - A "Restauração do demo" (`.github/workflows/restauracao.yml`, #140) volta o `main` da Neon ao `seed` pela API
   (`scripts/neon.ts`, ADR-0016): o `seed` é o pai, o `main` não tem filhos (previews nascem do `seed`) e login novo do
   ar nasce no `seed`. O pedido não é idempotente: só o 423 é repetido.
-- Workflow com segredo de banco põe o segredo no `$GITHUB_ENV` só depois do `npm ci` (os scripts de instalação não
-  o veem) e roda só na `main`, num environment restrito a ela. Fora da máquina, a `DATABASE_URL` tem `sslmode=require`
-  (`decidirConexao` recusa sem TLS). Auditoria em `docs/auditoria-de-seguranca.md` (#142).
+- Workflow com segredo da Neon instala com `npm ci --ignore-scripts`, recebe o segredo só depois disso e roda num
+  environment, só na `main` (ou em PR do próprio repositório, no preview): o `scripts/workflows.test.ts` confere. Fora
+  da máquina, a `DATABASE_URL` tem `sslmode=require` (`decidirConexao` recusa sem TLS). Auditoria em
+  `docs/auditoria-de-seguranca.md` (#142).
+- No ar, a Vercel só conhece o `orv_app`, e ninguém migra à mão (ADR-0017): `migrations.yml` migra o `seed` e depois o
+  `main` no push na `main`, e `migrations-preview.yml` migra o `preview/<branch>` do PR, com a URL do dono pedida à API
+  da Neon (`scripts/url-do-dono.ts`). Toda migration funciona com o código anterior: expandir num PR, contrair noutro.
 - `normalizarNome` fica no `@orvalia/db`: define o `nome_normalizado` de `crp.parceiros_carteira` e
   `crp.parceiros_fora`, então a implantação e o motor usam a mesma função.
 - `npm run engine -- --date AAAA-MM-DD [--mode simulacao|gravacao] [--in pasta]`: roda o motor sobre
