@@ -67,4 +67,7 @@ workflows do agendamento. Programar defeito usa um papel novo e pequeno, `orv_op
   `ORV_GITHUB_DUBLE`, que a aplicação só aceita com `ORV_AMBIENTE=local` e um endereço `http` de loopback; fora
   disso, o login do operador fica desligado, em vez de cair no GitHub de verdade. Um preview ou a produção com a
   variável errada não abre o login a um servidor de fora.
+- Gravar pela tela aceita o motivo da confirmação de anomalia (#109). O servidor monta `confirmar_anomalia` com o login
+  e o ID do GitHub da sessão conferida, mais o motivo (uma linha, de 10 a 120 caracteres), e o workflow o repassa ao
+  motor. Quem confirma nunca vem do formulário.
 - `#139` e `#140` passam a ter o `workflow_dispatch` com estas entradas como parte do contrato.

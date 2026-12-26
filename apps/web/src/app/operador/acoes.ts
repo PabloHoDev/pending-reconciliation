@@ -22,6 +22,8 @@ export async function executarAcao(
     process.env.OPERATOR_GITHUB_ID,
     dados.get("acao"),
     process.env.ORV_ACOES_TOKEN,
+    undefined,
+    dados.get("motivo"),
   );
 }
 

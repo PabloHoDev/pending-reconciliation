@@ -121,13 +121,13 @@ dia útil seria uma falha), e só o disparo manual funciona. Para pausar o agend
 
 **Ler o resultado.** O resumo da rodada diz o que houve com o dia:
 
-| Resultado                                     | O que fazer                                                                                                                             |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Gravado                                       | Nada.                                                                                                                                   |
-| Aviso: recusado pelas travas (código 2)       | Nada: é o extrato velho ou filtrado do demo. O avanço seguinte roda normalmente.                                                        |
-| Aviso: painel pendente (código 3)             | Nada: o próprio job roda `npm run painel` em seguida. Se ele também falhar, o job falha.                                                |
-| Aviso: volume fora do normal (código 4, #109) | Conferir o dia no painel e gravar com a confirmação: "Run workflow", etapa `gravar` e `confirmar_anomalia` com quem confirma e por quê. |
-| Falha (erro do motor ou avanço recusado)      | O GitHub avisa por e-mail. Ler o log e corrigir; depois, disparar só a etapa que faltou.                                                |
+| Resultado                                     | O que fazer                                                                                                                                                                              |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gravado                                       | Nada.                                                                                                                                                                                    |
+| Aviso: recusado pelas travas (código 2)       | Nada: é o extrato velho ou filtrado do demo. O avanço seguinte roda normalmente.                                                                                                         |
+| Aviso: painel pendente (código 3)             | Nada: o próprio job roda `npm run painel` em seguida. Se ele também falhar, o job falha.                                                                                                 |
+| Aviso: volume fora do normal (código 4, #109) | Conferir o dia no painel e, se o volume estiver certo, gravar pela tela do operador com o motivo da confirmação, que vai com a sua conta para `audit.execucoes.anomalia_confirmada_por`. |
+| Falha (erro do motor ou avanço recusado)      | O GitHub avisa por e-mail. Ler o log e corrigir; depois, disparar só a etapa que faltou.                                                                                                 |
 
 **Nunca use "Re-run" numa rodada do dia completo** que já passou do avanço: ela avançaria o ERP mais um dia. Se o
 avanço passou e a gravação falhou, dispare só `gravar`; se o próprio avanço falhou, dispare `dia` de novo.

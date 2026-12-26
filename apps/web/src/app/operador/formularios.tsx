@@ -21,11 +21,14 @@ export function BotaoDaAcao({
   titulo,
   confirmacao,
   destrutiva = false,
+  comMotivo = false,
 }: {
   acao: string;
   titulo: string;
   confirmacao?: string;
   destrutiva?: boolean;
+  /** Gravar: o motivo opcional para gravar o dia com o volume fora do normal (#109). */
+  comMotivo?: boolean;
 }) {
   const [estado, enviar, enviando] = useActionState<EstadoDaAcao, FormData>(executarAcao, {});
   return (
@@ -37,6 +40,22 @@ export function BotaoDaAcao({
       className="space-y-2"
     >
       <input type="hidden" name="acao" value={acao} />
+      {comMotivo ? (
+        <label className="block space-y-1.5 text-sm">
+          <span className="block font-medium">Confirmação de anomalia (opcional)</span>
+          <span id={`motivo-${acao}`} className="block text-muted-foreground">
+            Só para o dia recusado pelo volume fora do normal: por que ele está certo. Vai para a
+            execução com a sua conta.
+          </span>
+          <input
+            type="text"
+            name="motivo"
+            maxLength={120}
+            aria-describedby={`motivo-${acao}`}
+            className="h-9 w-full rounded-md border border-input bg-background px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+        </label>
+      ) : null}
       <Button type="submit" variant={destrutiva ? "destructive" : "default"} disabled={enviando}>
         {enviando ? "Disparando…" : titulo}
       </Button>
