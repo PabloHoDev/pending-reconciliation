@@ -99,3 +99,19 @@ export const gabaritos = erp.table("gabaritos", {
   arquivo: text("arquivo").notNull(),
   gabarito: jsonb("gabarito").notNull(),
 });
+
+/**
+ * A caixa de saída do ERP: o último extrato entregue, como foi entregue (#139). No ar, o disco de uma rodada do
+ * workflow não chega à seguinte. Daqui o avanço relê o anterior no dia de extrato velho, e o `--exportar` do gerador
+ * devolve o arquivo para o motor, que continua lendo só o CSV. Uma linha só, trocada a cada dia.
+ */
+export const extratoEntregue = erp.table(
+  "extrato_entregue",
+  {
+    id: smallint("id").primaryKey().default(1),
+    dia: date("dia").notNull(),
+    arquivo: text("arquivo").notNull(),
+    csv: text("csv").notNull(),
+  },
+  (t) => [check("extrato_entregue_uma_linha", sql`${t.id} = 1`)],
+);
