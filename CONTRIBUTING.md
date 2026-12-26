@@ -85,3 +85,16 @@ Hoje só o ambiente local existe: não há banco nem aplicação no ar. Preview 
 [roteiro](docs/roadmap.md) (#138). Em todos eles os dados são sintéticos, gerados pela semente.
 
 Seed, testes e experimentos **nunca** rodam contra produção.
+
+O banco do demo nasce no branch `seed` da Neon, pelo workflow manual "Seed do demo na Neon"
+(`.github/workflows/seed-neon.yml`, #159). Ele migra como o dono do banco e roda o `npm run seed` como
+`ORV_AMBIENTE=preview`. O tamanho depois do `VACUUM FULL` sai no resumo da rodada. Dois segredos do Actions, que só o
+dono do repositório cria:
+
+- `NEON_SEED_URL`: a conexão **direta** (o host sem `-pooler`) do dono do branch `seed`. Nunca vai para a Vercel nem
+  para um `.env`.
+- `NEON_HOST_PRODUCAO`: o host do branch `main`. Com ele, o `decidirConexao` recusa uma URL de produção rotulada como
+  preview (ADR-0002).
+
+O seed só roda num banco vazio. Para refazer, restaure o branch `seed` no console da Neon antes. O `main` (produção)
+nasce do `seed` pelo "Reset from parent" do console, nunca por este workflow.

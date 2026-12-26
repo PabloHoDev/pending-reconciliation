@@ -139,6 +139,9 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
   equipes simuladas entre um e outro, tudo em memória (sem `data/raw/synth/`). Termina com `VACUUM FULL` e imprime o
   tamanho de cada schema e das maiores tabelas. Sai com 2 se o banco já tiver CRP ou ERP. Mexeu no que a execução
   grava, rode o seed de novo e atualize o orçamento no `modelo-de-dados.md`.
+- O workflow manual "Seed do demo na Neon" (`.github/workflows/seed-neon.yml`, #159) migra e roda o seed no branch
+  `seed` da Neon como `ORV_AMBIENTE=preview`, com a URL só do segredo `NEON_SEED_URL` (conexão direta do dono) e o
+  host da produção em `NEON_HOST_PRODUCAO`, os dois mascarados no log. Nunca aponte esse workflow para a produção.
 - `normalizarNome` fica no `@orvalia/db`: define o `nome_normalizado` de `crp.parceiros_carteira` e
   `crp.parceiros_fora`, então a implantação e o motor usam a mesma função.
 - `npm run engine -- --date AAAA-MM-DD [--mode simulacao|gravacao] [--in pasta]`: roda o motor sobre

@@ -90,3 +90,6 @@ O banco é o centro do projeto: substitui as planilhas compartilhadas e guarda a
   ao dono `SET` em cada papel, sem herdar, e os gatilhos passam a reconhecer a aplicação por `USAGE`. O
   `dono-sem-superusuario.test.ts` migra no PGlite como um dono assim, e o job do Postgres de verdade migra e testa
   como `orv_dono_de_teste`, com `CREATEROLE` e `CREATEDB` e sem superusuário.
+- O banco do demo nasce no branch `seed` da Neon, pelo workflow manual `seed-neon.yml` (#159), como
+  `ORV_AMBIENTE=preview` e com o host da produção em `ORV_HOST_PRODUCAO`: uma URL de produção posta por engano no
+  segredo é recusada antes de conectar. A produção (`main`) nasce do `seed` pelo console da Neon.
