@@ -42,6 +42,7 @@ O ERP é a outra ponta do processo, e simulá-lo é o que faz o sistema "rodar d
 | `erp.repasses`             | Estado atual de cada repasse no ERP: área, status, valor, datas, nome do parceiro **como digitado**, a semente do ruído do extrato e o que a simulação precisa para continuar (travado, reabertura sorteada, dias no fim do ciclo) |
 | `erp.defeitos_programados` | Os dias de extrato filtrado e de extrato velho, para demonstrar as travas. Os defeitos de linha (repetido, data ilegível, campo em branco…) são sorteados na exportação de cada dia                                                |
 | `erp.gabaritos`            | O gabarito de cada extrato (`jsonb`): resultado do funil, novos, avisos e a linha de cada defeito                                                                                                                                  |
+| `erp.extrato_entregue`     | A caixa de saída do ERP: uma linha só, com o último extrato entregue (dia, arquivo e CSV), de onde o avanço relê o extrato velho e o `--exportar` entrega o arquivo ao motor (ADR-0015)                                            |
 
 `npm run synth -- --start 2026-01-05 --days 60 --seed 42` gera o mundo, simula o período (cadeia de Markov de
 área e status por repasse, novos repasses com sazonalidade) e **exporta o EXR** de cada dia: um CSV com `;`, valores
@@ -60,8 +61,12 @@ sai do banco:
 - o contador de protocolo de cada ano é o maior número já usado naquele ano;
 - o que a CRP já conhece, para o gabarito do funil (RN-01, item 5): a carteira que entrou antes do `inicio` (a carga
   inicial) e os `novos` de `erp.gabaritos`;
-- no dia de extrato velho, o arquivo do dia anterior, lido de `data/raw/synth/extratos/`. Sem ele, o avanço é
-  recusado (sai com 2) e nada muda.
+- no dia de extrato velho, o extrato do dia anterior, lido de `erp.extrato_entregue`, e não da pasta: no ar, o disco
+  de uma rodada do workflow não chega à seguinte (ADR-0015). Sem ele, o avanço é recusado (sai com 2) e nada muda.
+
+O extrato do dia substitui o anterior em `erp.extrato_entregue`, na mesma transação. `npm run synth -- --exportar`
+escreve esse extrato em `pasta/extratos/` e imprime o caminho: é como o motor recebe o arquivo numa rodada que não foi
+a do avanço, sem ler `erp.*`.
 
 O avanço roda numa transação como `orv_synth`, com `erp.calendario` travado (`for update`): dois avanços ao mesmo
 tempo não simulam o mesmo dia.
@@ -300,17 +305,17 @@ As tabelas do domínio, o histórico SCD2 e as contagens por execução crescem 
 
 Medido com `npm run seed` (semente 42, 60 dias úteis, 54 gravados e 6 recusados pelas travas; 5 dos gravados com volume fora do normal, recusados antes sem a confirmação, #109), depois do `VACUUM FULL`,
 já com o gerador do ADR-0007 (um pico de novos por mês), o backlog com a previsão do ADR-0010 e as edições das
-equipes simuladas na trilha (`audit.alteracoes`, #126):
+equipes simuladas na trilha (`audit.alteracoes`, #126) e a caixa de saída do ERP (`erp.extrato_entregue`, ADR-0015):
 
 | Schema      |      Tamanho | Maior tabela                           |
 | ----------- | -----------: | -------------------------------------- |
 | `raw`       |     148,6 MB | `raw.extrato_linhas`, 148,5 MB         |
 | `staging`   |      46,6 MB | `staging.extrato`, 46,6 MB             |
 | `audit`     |      42,7 MB | `audit.funil_linhas`, 36,3 MB          |
-| `erp`       |       7,8 MB | `erp.repasses`, 7,4 MB                 |
+| `erp`       |      11,8 MB | `erp.repasses`, 7,4 MB                 |
 | `crp`       |       5,5 MB | `crp.protocolos_historico`, 3,5 MB     |
 | `analytics` |       0,3 MB | as seis views materializadas do painel |
-| **Total**   | **251,4 MB** | 49 % de 0,5 GB                         |
+| **Total**   | **255,4 MB** | 50 % de 0,5 GB                         |
 
 A janela de 7 dias é ~92 % do banco; 60 dias de domínio e de trilha (`crp`, `audit.alteracoes`, `audit.execucoes`)
 somam menos de 15 MB. Apagar a janela, porém, não devolve espaço: as linhas apagadas ficam no arquivo até um
@@ -322,10 +327,13 @@ crescer. Medido com `npm run seed` (semente 42), antes do `VACUUM FULL` do fim:
 | Seed                   | Sem o `VACUUM` diário | Com o `VACUUM` diário | Dado vivo (`VACUUM FULL`) |
 | ---------------------- | --------------------: | --------------------: | ------------------------: |
 | 15 dias úteis          |              568,5 MB |              361,6 MB |                  225,3 MB |
-| 60 dias úteis          |            2.346,4 MB |              339,0 MB |                  251,4 MB |
-| Tempo do seed, 60 dias |                 483 s |                 411 s |                           |
+| 60 dias úteis          |            2.346,4 MB |              343,0 MB |                  255,4 MB |
+| Tempo do seed, 60 dias |                 483 s |                 468 s |                           |
 
-O banco em operação fica perto do dado vivo, mais ~90 MB de espaço livre que o dia seguinte reaproveita: 339 MB, 66 % de
+A linha dos 60 dias com o `VACUUM` diário foi medida de novo com a caixa de saída do ERP (ADR-0015), que soma 3,9 MB:
+antes dela, eram 339,0 MB e 251,4 MB. O tempo varia com a máquina.
+
+O banco em operação fica perto do dado vivo, mais ~90 MB de espaço livre que o dia seguinte reaproveita: 343 MB, 67 % de
 0,5 GB, com a janela de 7 dias mantida. Na Neon o autovacuum faz o mesmo papel, e o `VACUUM` do motor garante que ele
 não fique para trás depois das ~120 mil linhas apagadas por dia. O seed continua terminando com `VACUUM FULL`, para o
 banco do demo nascer só com o que vale.

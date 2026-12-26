@@ -5,7 +5,13 @@
  * código que ele avalia.
  */
 export { criarAleatorio, type Aleatorio } from "./aleatorio.ts";
-export { AvancoRecusado, avancarSynth, type ResumoAvanco } from "./avanco.ts";
+export {
+  AvancoRecusado,
+  avancarSynth,
+  exportarExtratoEntregue,
+  type ExtratoExportado,
+  type ResumoAvanco,
+} from "./avanco.ts";
 export { proximoDiaUtil, ehDiaUtil } from "./calendario.ts";
 export { ehConcluido, type Estado } from "./ciclo.ts";
 export {
@@ -59,7 +65,12 @@ export {
   type ResumoImplantacao,
 } from "./implantacao.ts";
 export { LIMITE_DE_DIAS, validarOpcoes, type OpcoesSynth } from "./executar.ts";
-export { gravarErp, PAPEL_DO_SYNTH } from "./gravacao.ts";
+export {
+  gravarErp,
+  PAPEL_DO_SYNTH,
+  type EstadoParaGravar,
+  type ExtratoEntregue,
+} from "./gravacao.ts";
 export { chaveDeNome } from "./nomes.ts";
 export {
   criarSimulacao,

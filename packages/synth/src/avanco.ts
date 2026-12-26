@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { schema } from "@orvalia/db";
 import type { BancoDaCrp } from "@orvalia/db";
@@ -6,8 +6,8 @@ import { eq, sql } from "drizzle-orm";
 import { proximoDiaUtil } from "./calendario.ts";
 import { defeitoDoDia, type DefeitoDoDia } from "./defeitos.ts";
 import { retomarErp, type Repasse } from "./erp.ts";
-import { nomeDoArquivo } from "./extrato.ts";
 import {
+  guardarExtratoEntregue,
   inserirRepasses,
   numericParaCentavos,
   PAPEL_DO_SYNTH,
@@ -18,7 +18,7 @@ import { retomarSimulacao, type ExtratoAnterior } from "./simulacao.ts";
 
 type Banco = BancoDaCrp;
 
-/** O banco não tem de onde avançar: falta o `npm run synth`, ou falta o arquivo de que o dia precisa. */
+/** O banco não tem de onde avançar: falta o `npm run synth`, ou falta o extrato de que o dia precisa. */
 export class AvancoRecusado extends Error {
   constructor(mensagem: string) {
     super(mensagem);
@@ -46,7 +46,9 @@ export interface ResumoAvanco {
  *   para o extrato, então não importa ao funil);
  * - os protocolos novos são os `novos` de todos os gabaritos gravados.
  *
- * O extrato velho (seção 4) repete o arquivo do dia anterior, lido da pasta `saida`: só esse dia precisa dele.
+ * O extrato velho (seção 4) repete o extrato do dia anterior, lido da caixa de saída do ERP
+ * (`erp.extrato_entregue`, #139), e não da pasta `saida`: no ar, o disco de uma rodada não chega à seguinte. O extrato
+ * do dia substitui o anterior na caixa, na mesma transação.
  *
  * Tudo roda numa transação como `orv_synth`, com o calendário travado (`for update`): dois avanços ao mesmo tempo
  * não simulam o mesmo dia. Os arquivos são escritos antes do `commit`; se a gravação falhar, o próximo avanço
@@ -76,7 +78,7 @@ export async function avancarSynth(
     const programados = new Map(programado ? [[dia, programado.defeito]] : []);
 
     let anterior: ExtratoAnterior | null = null;
-    if (defeito === "extrato_velho") anterior = await lerExtratoAnterior(tx, saida, cal);
+    if (defeito === "extrato_velho") anterior = await lerExtratoAnterior(tx, cal);
 
     progresso(`Lendo o ERP de ${cal.diaNegocioAtual} (semente ${cal.semente})…`);
     const linhas = await tx.select().from(repasses);
@@ -132,6 +134,7 @@ export async function avancarSynth(
     await inserirRepasses(tx, erp);
     await tx.update(calendario).set({ diaNegocioAtual: dia }).where(eq(calendario.id, cal.id));
     if (defeito && !programado) await tx.insert(defeitosProgramados).values({ dia, defeito });
+    await guardarExtratoEntregue(tx, { dia, arquivo: simulado.arquivo, csv: simulado.csv });
     await tx
       .insert(gabaritos)
       .values({ dia, arquivo: simulado.arquivo, gabarito: simulado.gabarito });
@@ -147,28 +150,53 @@ export async function avancarSynth(
   });
 }
 
-/** O extrato do último dia simulado, como foi entregue, e quantas linhas o gabarito dele contou. */
+/** O extrato do último dia simulado, como foi entregue (`erp.extrato_entregue`), e quantas linhas o gabarito contou. */
 async function lerExtratoAnterior(
   tx: TransacaoDoSynth,
-  saida: string,
   cal: { diaNegocioAtual: string },
 ): Promise<ExtratoAnterior> {
-  const arquivo = nomeDoArquivo(cal.diaNegocioAtual);
   const [gabarito] = await tx
     .select({ linhas: sql<number>`(${schema.gabaritos.gabarito} ->> 'linhas')::int` })
     .from(schema.gabaritos)
     .where(eq(schema.gabaritos.dia, cal.diaNegocioAtual));
-  let csv: string;
-  try {
-    csv = await readFile(join(saida, "extratos", arquivo), "utf8");
-  } catch {
-    csv = "";
-  }
-  if (!gabarito || csv === "") {
+  const [entregue] = await tx
+    .select({ csv: schema.extratoEntregue.csv })
+    .from(schema.extratoEntregue)
+    .where(eq(schema.extratoEntregue.dia, cal.diaNegocioAtual));
+  if (!gabarito || !entregue || entregue.csv === "") {
     throw new AvancoRecusado(
-      `O próximo dia repete o extrato anterior (extrato velho), mas ${arquivo} não está em ${join(saida, "extratos")}` +
-        " ou não tem gabarito no banco. Rode `npm run synth` de novo para refazer o período.",
+      `O próximo dia repete o extrato anterior (extrato velho), mas o extrato de ${cal.diaNegocioAtual} não está ` +
+        "em erp.extrato_entregue ou não tem gabarito no banco. Rode `npm run synth` de novo para refazer o período.",
     );
   }
-  return { csv, linhas: gabarito.linhas };
+  return { csv: entregue.csv, linhas: gabarito.linhas };
+}
+
+/** O extrato da caixa de saída do ERP, escrito em arquivo para o motor (`npm run synth -- --exportar`, #139). */
+export interface ExtratoExportado {
+  dia: string;
+  arquivo: string;
+  caminho: string;
+}
+
+/**
+ * Escreve o último extrato entregue (`erp.extrato_entregue`) em `saida/extratos/`, com o nome que o ERP lhe deu. É
+ * como o motor o recebe numa rodada que não foi a do avanço: no ar, gravar o dia pela tela do operador é um disparo
+ * separado do avanço (#133, #139). Lê como `orv_synth`; o motor continua sem ler `erp.*`.
+ */
+export async function exportarExtratoEntregue(db: Banco, saida: string): Promise<ExtratoExportado> {
+  const entregue = await db.transaction(async (tx) => {
+    await tx.execute(sql.raw(`set local role ${PAPEL_DO_SYNTH}`));
+    return (await tx.select().from(schema.extratoEntregue))[0];
+  });
+  if (!entregue) {
+    throw new AvancoRecusado(
+      "O ERP ainda não entregou nenhum extrato: rode `npm run synth`, ou o seed, antes de exportar.",
+    );
+  }
+  const pasta = join(saida, "extratos");
+  await mkdir(pasta, { recursive: true });
+  const caminho = join(pasta, entregue.arquivo);
+  await writeFile(caminho, entregue.csv);
+  return { dia: entregue.dia, arquivo: entregue.arquivo, caminho };
 }

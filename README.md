@@ -111,10 +111,10 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   (mediana de 7 repetições, `npm run medir:execucao`). Um hash de todas as tabelas depois de 3 dias gravados prova que
   o resultado não mudou ([ADR-0006](docs/adr/0006-carga-em-massa-por-json.md)).
 - **Orçamento de armazenamento medido, não suposto.** `npm run seed` grava os 60 dias úteis da semente 42 com as
-  equipes simuladas, como o demo vai nascer, e mede cada tabela. O banco fica com 250 MB, 49 % do plano gratuito.
+  equipes simuladas, como o demo vai nascer, e mede cada tabela. O banco fica com 255 MB, 50 % do plano gratuito.
   A medida mostrou que apagar a janela de 7 dias não devolvia espaço: sem compactar, eram 2,3 GB. Com um `VACUUM`
-  nas tabelas da janela depois de cada gravação, o banco para de crescer quando a janela enche e fica em 339 MB nos
-  mesmos 60 dias, perto dos 251 MB de dado vivo (#96).
+  nas tabelas da janela depois de cada gravação, o banco para de crescer quando a janela enche e fica em 343 MB nos
+  mesmos 60 dias, perto dos 255 MB de dado vivo (#96).
 - **Estados e destinos calculados por regra, conferidos contra o ERP simulado.** Uma função pura aplica o extrato
   aos protocolos da CRP: área e status sem apagar com vazio, data de conclusão fixa, reaberto com aviso, devolução
   antes do arquivo e quebras de regra apontadas. O teste compara as conclusões e reaberturas do motor com os eventos
@@ -335,6 +335,7 @@ A Etapa 6 fecha a release
 | [0012](docs/adr/0012-papel-da-gestao-do-cadastro.md)        | Gestão do cadastro num papel próprio, que o login da aplicação só alcança por `SET ROLE`, com trilha por gatilho  |
 | [0013](docs/adr/0013-simulacao-pela-aplicacao.md)           | Simulação pela aplicação num papel que não escreve na CRP, uma por vez e com cache invalidado por qualquer edição |
 | [0014](docs/adr/0014-acoes-do-operador.md)                  | Operador pelo GitHub com login próprio (state e PKCE); gravar, avançar e restaurar pelos workflows                |
+| [0015](docs/adr/0015-extrato-entregue-no-banco.md)          | O último extrato entregue fica no banco, para o avanço e o motor rodarem em rodadas separadas no ar               |
 
 ## Estrutura
 

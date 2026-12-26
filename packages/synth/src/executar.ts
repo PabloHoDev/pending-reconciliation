@@ -4,7 +4,7 @@ import type { BancoDaCrp } from "@orvalia/db";
 import { ehDiaUtil } from "./calendario.ts";
 import { defeitoDoDia, type DefeitoDoDia } from "./defeitos.ts";
 import type { Gabarito } from "./gabarito.ts";
-import { gravarErp } from "./gravacao.ts";
+import { gravarErp, type ExtratoEntregue } from "./gravacao.ts";
 import { gerarMundo } from "./mundo.ts";
 import { criarSimulacao } from "./simulacao.ts";
 
@@ -78,9 +78,11 @@ export async function executarSynth(
   );
 
   const gabaritos: Gabarito[] = [];
+  let ultimoExtrato: ExtratoEntregue | null = null;
   let bytes = 0;
   for (let i = 0; i < opcoes.dias; i++) {
     const dia = simulacao.avancar();
+    ultimoExtrato = { dia: dia.dia, arquivo: dia.arquivo, csv: dia.csv };
     await writeFile(join(pastaExtratos, dia.arquivo), dia.csv);
     await writeFile(
       join(pastaGabaritos, dia.arquivo.replace(/^EXR_/, "GAB_").replace(/\.csv$/, ".json")),
@@ -104,6 +106,7 @@ export async function executarSynth(
     inicio: opcoes.inicio,
     defeitos: travas,
     gabaritos,
+    ultimoExtrato,
   });
 
   return {

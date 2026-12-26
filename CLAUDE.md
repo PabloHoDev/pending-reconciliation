@@ -57,6 +57,8 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
   gravado (ADR-0008), na transação de fora. Cada tentativa roda num savepoint e um `ConflitoDeVersao` repete a
   tentativa, até `MAXIMO_DE_TENTATIVAS` (ADR-0009). O PGlite tem uma conexão só e não reproduz a corrida: o
   `trava.test.ts` confere a ordem, e o `tentativas.test.ts` simula a edição concorrente pelo gancho `aoLerCrp`.
+- ADR novo (`docs/adr/NNNN-titulo.md`) entra também na tabela de ADRs do README e na lista de `apps/web/src/lib/sobre.ts`
+  (tela Sobre): o `sobre.test.ts` falha se faltar.
 - Mudança de esquema = migration Drizzle nova. Nunca edite uma migration já aplicada na `main`.
 - Tabela ou schema novo concede as permissões dos papéis (`orv_*`) na mesma migration; o `papeis.test.ts` falha se
   faltar. Nada de `ALTER DEFAULT PRIVILEGES`.
@@ -125,7 +127,8 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
 - Para adicionar dependência, se o `npm install` falhar com `edgesOut` (#53): escreva a versão exata no
   `package.json`, rode `npm install --package-lock-only` e depois `npm ci`.
 - `npm run synth -- --advance`: avança o ERP gravado um dia útil, retomado de `erp.*` (semente, início e dia vêm de
-  `erp.calendario`); no dia de extrato velho, lê o arquivo anterior em `data/raw/synth/extratos/`. Tem que sair igual à
+  `erp.calendario`); no dia de extrato velho, lê o extrato anterior de `erp.extrato_entregue` (ADR-0015), a caixa de
+  saída do ERP com o último extrato, e `npm run synth -- --exportar` escreve dali o arquivo para o motor. Tem que sair igual à
   simulação contínua, e o `avanco.test.ts` confere: estado novo que a simulação guarde entre um dia e outro precisa
   voltar do banco em `retomarErp`/`avancarSynth`.
 - `npm run synth -- --start 2026-01-05 --days 60 --seed 42`: gera o mundo e simula o ERP. Extratos e gabaritos vão para
