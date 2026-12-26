@@ -1,0 +1,90 @@
+name: Seed do demo na Neon
+
+# O mundo sintético do demo no branch `seed` da Neon (#159): migra como o dono do banco e roda o seed. O `main` da Neon,
+# que é a produção, nasce depois deste branch, pelo "Reset from parent" no console; daqui nada alcança a produção. O
+# seed só roda num banco vazio (sai com 2 se já houver CRP ou ERP): para refazer, restaure o branch `seed` antes.
+# A NEON_SEED_URL é a conexão direta (sem o pooler, "-pooler" no host) do dono do branch `seed`: o seed usa trava de
+# sessão e VACUUM, que o pooler em modo de transação não garante.
+on:
+  workflow_dispatch:
+    inputs:
+      inicio:
+        description: Primeiro dia útil do mundo (AAAA-MM-DD)
+        default: "2026-01-05"
+        required: true
+      dias:
+        description: Dias úteis gravados
+        default: "60"
+        required: true
+      semente:
+        description: Semente do gerador
+        default: "42"
+        required: true
+
+permissions:
+  contents: read
+
+# Um seed por vez: dois ao mesmo tempo no mesmo branch, o segundo seria recusado no meio da implantação do primeiro.
+concurrency:
+  group: seed-neon
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    name: Migrations e seed no branch seed
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ORV_AMBIENTE: preview
+      # As entradas vêm de quem disparou: entram só por variável de ambiente, nunca no texto do comando.
+      INICIO: ${{ inputs.inicio }}
+      DIAS: ${{ inputs.dias }}
+      SEMENTE: ${{ inputs.semente }}
+    steps:
+      - name: Entradas
+        run: |
+          [[ "$INICIO" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "::error::inicio fora do formato AAAA-MM-DD."; exit 1; }
+          [[ "$DIAS" =~ ^[0-9]{1,3}$ ]] || { echo "::error::dias tem de ser um número de 1 a 999."; exit 1; }
+          [[ "$SEMENTE" =~ ^[0-9]{1,9}$ ]] || { echo "::error::semente tem de ser um número."; exit 1; }
+      - name: Segredos do banco
+        env:
+          NEON_SEED_URL: ${{ secrets.NEON_SEED_URL }}
+          NEON_HOST_PRODUCAO: ${{ secrets.NEON_HOST_PRODUCAO }}
+        # A URL já é mascarada como segredo; o host dela, que as mensagens de conexão citam, também vira máscara.
+        # Com o host da produção, o `decidirConexao` recusa a URL rotulada como preview que aponte para ela (ADR-0002).
+        run: |
+          if [ -z "$NEON_SEED_URL" ] || [ -z "$NEON_HOST_PRODUCAO" ]; then
+            echo "::error::Faltam os segredos NEON_SEED_URL e NEON_HOST_PRODUCAO (#159)."
+            exit 1
+          fi
+          # Sem mostrar a URL inválida no erro: o `new URL` a citaria.
+          host=$(node -e 'try { console.log(new URL(process.argv[1]).hostname) } catch { process.exit(1) }' "$NEON_SEED_URL") \
+            || { echo "::error::NEON_SEED_URL não é uma URL válida."; exit 1; }
+          echo "::add-mask::$host"
+          echo "::add-mask::$NEON_HOST_PRODUCAO"
+          {
+            echo "DATABASE_URL=$NEON_SEED_URL"
+            echo "ORV_HOST_PRODUCAO=$NEON_HOST_PRODUCAO"
+          } >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Migrations
+        run: npm run db:migrate
+      - name: Seed
+        run: |
+          set -o pipefail
+          npm run seed -- --start "$INICIO" --days "$DIAS" --seed "$SEMENTE" | tee "$RUNNER_TEMP/seed.txt"
+      - name: Tamanho no resumo
+        if: success()
+        # O fim da saída do seed já é Markdown: o período, o tamanho depois do VACUUM FULL e as maiores tabelas.
+        run: |
+          {
+            echo "## Seed no branch seed (semente $SEMENTE, $DIAS dias desde $INICIO)"
+            sed -n '/^Período:/,$p' "$RUNNER_TEMP/seed.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
