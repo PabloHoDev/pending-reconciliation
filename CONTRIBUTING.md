@@ -25,6 +25,9 @@ O projeto segue o fluxo de uma equipe de produto: tudo começa numa issue e entr
    commits, e o corpo vira o corpo dele. O check "Título e corpo do PR" recusa título fora de Conventional Commits,
    seção do template sem texto, `Closes #` sem número e assinatura de ferramenta no corpo (#178); ao editar o PR, ele
    roda de novo.
+   A proteção da `main` exige seis checks verdes: "Format, lint, typecheck, testes e build", "Postgres de verdade
+   (driver pg)", "Ponta a ponta (Playwright)", "Segredos (Gitleaks)", "Termos sensíveis" e "Título e corpo do PR"
+   (#88, #173). Job novo que deva barrar o merge entra no ruleset "Proteção da main", com o nome exato do job.
 5. **Releases:** ao fechar um marco do [roteiro](docs/roadmap.md), sai uma tag SemVer (`v0.1.0`) com release notes.
 
 ## Regras que não se negociam
