@@ -1,0 +1,73 @@
+name: Migrations no ar
+
+# O esquema no ar acompanha a main (ADR-0017). A migration nova entra primeiro no `seed`, de onde nascem os previews e
+# ao qual a restauração volta o `main` (ADR-0016): migrar só o `main` seria desfeito na restauração seguinte. Depois
+# entra no `main`, a produção. Quem migra é o dono de cada branch, com a URL pedida à API da Neon na hora: nenhuma
+# senha do dono fica guardada, e a Vercel só conhece o login da aplicação (`orv_app`).
+#
+# A Vercel publica o código novo ao mesmo tempo: por isso toda migration funciona com o código anterior (expandir antes,
+# contrair num PR seguinte).
+on:
+  push:
+    branches: [main]
+    paths: ["packages/db/drizzle/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# O mesmo grupo do agendamento diário e da restauração: a migration nunca roda no meio da gravação do dia nem da troca
+# do banco.
+concurrency:
+  group: agendamento-diario
+  cancel-in-progress: false
+
+jobs:
+  migrar:
+    name: Migrations no seed e no main
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    env:
+      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # Sem os scripts de instalação das dependências: nada do npm roda perto da URL do dono (#142).
+      - run: npm ci --ignore-scripts
+      - name: Host da produção
+        env:
+          NEON_HOST_PRODUCAO: ${{ secrets.NEON_HOST_PRODUCAO }}
+        run: |
+          if [ -z "$NEON_HOST_PRODUCAO" ] || [ -z "$NEON_PROJECT_ID" ]; then
+            echo "::error::Faltam o segredo NEON_HOST_PRODUCAO (environment production) e a variável NEON_PROJECT_ID (ADR-0017)."
+            exit 1
+          fi
+          echo "::add-mask::$NEON_HOST_PRODUCAO"
+          echo "ORV_HOST_PRODUCAO=$NEON_HOST_PRODUCAO" >> "$GITHUB_ENV"
+      - name: URL do dono do seed
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_BRANCH: seed
+        run: node scripts/url-do-dono.ts
+      - name: Migrations no seed
+        env:
+          ORV_AMBIENTE: preview
+        run: npm run db:migrate
+      - name: URL do dono do main
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_BRANCH: main
+        run: node scripts/url-do-dono.ts
+      - name: Migrations no main (produção)
+        # Em produção, o `decidirConexao` só aceita o host da produção, com TLS (ADR-0002).
+        env:
+          ORV_AMBIENTE: producao
+          NODE_ENV: production
+        run: npm run db:migrate
