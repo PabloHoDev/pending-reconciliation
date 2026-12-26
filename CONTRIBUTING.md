@@ -96,8 +96,34 @@ dono do repositório cria:
 - `NEON_HOST_PRODUCAO`: o host do branch `main`. Com ele, o `decidirConexao` recusa uma URL de produção rotulada como
   preview (ADR-0002).
 
-O seed só roda num banco vazio. Para refazer, restaure o branch `seed` no console da Neon antes. O `main` (produção)
-nasce do `seed` pelo "Reset from parent" do console, nunca por este workflow.
+O seed só roda num banco vazio, e o mundo sai sempre igual da semente: refazer o `seed` é raro (ADR-0016). O `main`
+(produção) recebe o mundo pela restauração, nunca por este workflow.
+
+### Branches da Neon e implantação (ADR-0016)
+
+O `seed` é o pai e o `main` é filho dele, sem filhos próprios: os previews por PR nascem do `seed`. A ordem, uma vez:
+
+1. Criar o projeto no Postgres 17, em `sa-east-1`, e renomear o branch padrão para `seed`.
+2. Criar o branch `main` a partir do `seed`, ainda vazio, e marcá-lo como padrão.
+3. Guardar os segredos `NEON_SEED_URL` e `NEON_HOST_PRODUCAO` (o host do `main`) e rodar "Seed do demo na Neon".
+4. No SQL Editor, **no branch `seed`**, criar os logins (`orv_agendamento`, abaixo, e `orv_app`, #138): login criado
+   no `main` some na primeira restauração.
+5. Guardar a chave da API (`NEON_API_KEY`, de preferência só deste projeto) no environment `production` e o ID do
+   projeto na variável `NEON_PROJECT_ID`, e disparar "Restauração do demo": o `main` recebe o mundo e os logins.
+
+### Restauração do demo (runbook)
+
+O workflow "Restauração do demo" (`.github/workflows/restauracao.yml`, #140) roda aos domingos às 06:00 de Brasília
+e pelo "Restaurar agora" do operador. Ele volta o `main` ao estado atual do `seed` pela API da Neon e espera as
+operações terminarem. A URL de conexão não muda, e as conexões abertas caem e voltam em seguida. O calendário volta ao
+último dia do seed, e o agendamento diário continua dali.
+
+| Resultado                                   | O que fazer                                                                              |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Restaurado                                  | Nada. O painel mostra o último dia do seed.                                              |
+| Recusado: o `main` tem filhos               | Apagar os branches filhos do `main` (ou recriá-los do `seed`) e disparar de novo.        |
+| Recusado: HTTP 401/403 ou faltam segredos   | Conferir a `NEON_API_KEY` e a `NEON_PROJECT_ID`.                                         |
+| Recusado: a operação falhou ou não terminou | Ver a operação no console da Neon antes de disparar de novo: o pedido não é idempotente. |
 
 ### Agendamento diário (runbook)
 
@@ -106,7 +132,8 @@ Brasília, na `main`: o gerador avança o ERP um dia (`synth --advance`), e o mo
 painel. O extrato passa de uma etapa à outra pelo banco (ADR-0015). A tela do operador dispara as mesmas etapas,
 `avancar` e `gravar`, uma de cada vez.
 
-**Preparar, uma vez (dono do repositório).** No SQL Editor da Neon, no branch `main`, com uma senha gerada na hora:
+**Preparar, uma vez (dono do repositório).** No SQL Editor da Neon, no branch `seed` (ADR-0016), com uma senha
+gerada na hora:
 
 ```sql
 CREATE ROLE orv_agendamento LOGIN PASSWORD '<gerada>';

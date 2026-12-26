@@ -313,7 +313,9 @@ A Etapa 7 (deploy, #10) está em andamento. O que dá para preparar antes das co
 - o último extrato entregue no banco, para o avanço e a gravação rodarem em rodadas separadas
   ([ADR-0015](docs/adr/0015-extrato-entregue-no-banco.md));
 - o agendamento diário, com as etapas que a tela do operador dispara, os avisos de trava, de volume e de painel, e o
-  runbook no CONTRIBUTING (#139).
+  runbook no CONTRIBUTING (#139);
+- a restauração semanal do demo pela API da Neon, com o `seed` como pai do `main` e sem branch de backup
+  ([ADR-0016](docs/adr/0016-branches-da-neon-e-restauracao.md), #140).
 
 ## Stack
 
@@ -345,6 +347,7 @@ A Etapa 7 (deploy, #10) está em andamento. O que dá para preparar antes das co
 | [0013](docs/adr/0013-simulacao-pela-aplicacao.md)           | Simulação pela aplicação num papel que não escreve na CRP, uma por vez e com cache invalidado por qualquer edição |
 | [0014](docs/adr/0014-acoes-do-operador.md)                  | Operador pelo GitHub com login próprio (state e PKCE); gravar, avançar e restaurar pelos workflows                |
 | [0015](docs/adr/0015-extrato-entregue-no-banco.md)          | O último extrato entregue fica no banco, para o avanço e o motor rodarem em rodadas separadas no ar               |
+| [0016](docs/adr/0016-branches-da-neon-e-restauracao.md)     | O `seed` é o pai do `main` na Neon, e a restauração volta o `main` ao pai, sem branch de backup                   |
 
 ## Estrutura
 

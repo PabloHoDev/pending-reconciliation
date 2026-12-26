@@ -115,6 +115,13 @@ export const ADRS: readonly Adr[] = [
     resumo:
       "O extrato do dia fica no banco, e não no disco: o avanço e a gravação rodam em rodadas separadas no ar.",
   },
+  {
+    numero: "0016",
+    titulo: "Branches da Neon: o seed é o pai, e a restauração volta o main ao pai",
+    arquivo: "0016-branches-da-neon-e-restauracao.md",
+    resumo:
+      "O demo volta ao seed pela API da Neon, sem branch de backup: o main não tem filhos, e os logins nascem no seed.",
+  },
 ];
 
 export interface Camada {

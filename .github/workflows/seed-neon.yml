@@ -1,7 +1,7 @@
 name: Seed do demo na Neon
 
 # O mundo sintético do demo no branch `seed` da Neon (#159): migra como o dono do banco e roda o seed. O `main` da Neon,
-# que é a produção, nasce depois deste branch, pelo "Reset from parent" no console; daqui nada alcança a produção. O
+# que é a produção, é filho do `seed` e recebe o mundo pela restauração (ADR-0016); daqui nada alcança a produção. O
 # seed só roda num banco vazio (sai com 2 se já houver CRP ou ERP): para refazer, restaure o branch `seed` antes.
 # A NEON_SEED_URL é a conexão direta (sem o pooler, "-pooler" no host) do dono do branch `seed`: o seed usa trava de
 # sessão e VACUUM, que o pooler em modo de transação não garante.

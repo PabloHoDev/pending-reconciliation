@@ -92,4 +92,5 @@ O banco é o centro do projeto: substitui as planilhas compartilhadas e guarda a
   como `orv_dono_de_teste`, com `CREATEROLE` e `CREATEDB` e sem superusuário.
 - O banco do demo nasce no branch `seed` da Neon, pelo workflow manual `seed-neon.yml` (#159), como
   `ORV_AMBIENTE=preview` e com o host da produção em `ORV_HOST_PRODUCAO`: uma URL de produção posta por engano no
-  segredo é recusada antes de conectar. A produção (`main`) nasce do `seed` pelo console da Neon.
+  segredo é recusada antes de conectar. A produção (`main`) é filha do `seed` e recebe o mundo pela restauração
+  (`restauracao.yml`, ADR-0016).

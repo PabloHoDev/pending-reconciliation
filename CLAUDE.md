@@ -150,6 +150,9 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
   `workflow_dispatch` são o contrato com `WORKFLOWS` (`apps/web/src/servidor/despacho.ts`): o `operador.test.ts`
   confere que o workflow aceita o que a tela manda. Códigos 2 e 4 do motor são aviso, não falha; o 3 roda `npm run
 painel`. Runbook no CONTRIBUTING.
+- A "Restauração do demo" (`.github/workflows/restauracao.yml`, #140) volta o `main` da Neon ao `seed` pela API
+  (`scripts/neon.ts`, ADR-0016): o `seed` é o pai, o `main` não tem filhos (previews nascem do `seed`) e login novo do
+  ar nasce no `seed`. O pedido não é idempotente: só o 423 é repetido.
 - `normalizarNome` fica no `@orvalia/db`: define o `nome_normalizado` de `crp.parceiros_carteira` e
   `crp.parceiros_fora`, então a implantação e o motor usam a mesma função.
 - `npm run engine -- --date AAAA-MM-DD [--mode simulacao|gravacao] [--in pasta]`: roda o motor sobre
