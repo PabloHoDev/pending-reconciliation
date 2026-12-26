@@ -19,7 +19,8 @@ semente.
 > **Situação:** em construção. As Etapas 0 a 6 de um roteiro que vai da 0 à 8 estão prontas (release `v0.5.0`): a
 > fundação, o gerador do mundo sintético, o funil de regras, a resolução de entidades, a gravação dos estados,
 > destinos, histórico e auditoria dos protocolos, a camada analítica e a interface web com as personas, testada de
-> ponta a ponta. O demo no ar chega na Etapa 7; até lá, tudo roda na máquina de quem clona. Veja o
+> ponta a ponta. A Etapa 7, o demo no ar, está em andamento: o agendamento diário, a restauração semanal e as
+> migrations para a Neon já estão no código, à espera das contas no ar. Até lá, tudo roda na máquina de quem clona. Veja o
 > [status por etapa](#status) e o [roteiro](docs/roadmap.md).
 
 ## O problema
@@ -217,17 +218,17 @@ flowchart LR
 
 ## Status
 
-| Etapa | Entrega                                                | Status       |
-| ----- | ------------------------------------------------------ | ------------ |
-| 0     | Fundação: monorepo, Drizzle, PGlite e CI completo      | ✅ pronta    |
-| 1     | Gerador sintético do mundo e do ERP diário (`v0.1.0`)  | ✅ pronta    |
-| 2     | Qualidade de dados e funil de regras                   | ✅ pronta    |
-| 3     | Resolução de entidades avaliada (`v0.2.0`)             | ✅ pronta    |
-| 4     | Estados, destinos, SCD2, auditoria e travas (`v0.3.0`) | ✅ pronta    |
-| 5     | Camada analítica, anomalias e previsão (`v0.4.0`)      | ✅ pronta    |
-| 6     | Interface web com personas (`v0.5.0`)                  | ✅ pronta    |
-| 7     | Deploy, cron diário e restauração do demo (`v0.9.0`)   | ⏳ planejada |
-| 8     | README final, resultados e release (`v1.0.0`)          | ⏳ planejada |
+| Etapa | Entrega                                                | Status          |
+| ----- | ------------------------------------------------------ | --------------- |
+| 0     | Fundação: monorepo, Drizzle, PGlite e CI completo      | ✅ pronta       |
+| 1     | Gerador sintético do mundo e do ERP diário (`v0.1.0`)  | ✅ pronta       |
+| 2     | Qualidade de dados e funil de regras                   | ✅ pronta       |
+| 3     | Resolução de entidades avaliada (`v0.2.0`)             | ✅ pronta       |
+| 4     | Estados, destinos, SCD2, auditoria e travas (`v0.3.0`) | ✅ pronta       |
+| 5     | Camada analítica, anomalias e previsão (`v0.4.0`)      | ✅ pronta       |
+| 6     | Interface web com personas (`v0.5.0`)                  | ✅ pronta       |
+| 7     | Deploy, cron diário e restauração do demo (`v0.9.0`)   | 🚧 em andamento |
+| 8     | README final, resultados e release (`v1.0.0`)          | ⏳ planejada    |
 
 A Etapa 1 está pronta: `npm run synth` gera o mundo (regiões, filiais, equipe e parceiros, com os nomes parecidos
 da RN-11), simula o ERP dia a dia por uma cadeia de Markov e entrega um extrato EXR em CSV por dia útil, com defeitos
@@ -316,6 +317,10 @@ A Etapa 7 (deploy, #10) está em andamento. O que dá para preparar antes das co
   runbook no CONTRIBUTING (#139);
 - a restauração semanal do demo pela API da Neon, com o `seed` como pai do `main` e sem branch de backup
   ([ADR-0016](docs/adr/0016-branches-da-neon-e-restauracao.md), #140).
+
+Faltam as contas na Neon e na Vercel com o preview por PR (#159, #138), a semana do agendamento e o teste da
+restauração no ar (#139, #140), a medida da simulação numa função serverless (#141) e a auditoria de segurança
+antes do deploy (#142).
 
 ## Stack
 
