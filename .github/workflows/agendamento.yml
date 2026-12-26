@@ -34,7 +34,11 @@ concurrency:
 jobs:
   dia:
     name: Dia do ERP e gravação na CRP
-    if: github.ref == 'refs/heads/main'
+    # O agendado só roda com a variável ORV_AGENDAMENTO_ATIVO=true, ligada no deploy (#138): antes dele não há banco
+    # no ar, e cada dia útil seria uma falha. O disparo manual vale sempre, e sem os segredos falha avisando.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || vars.ORV_AGENDAMENTO_ATIVO == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: production

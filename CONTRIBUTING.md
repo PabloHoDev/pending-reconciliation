@@ -115,7 +115,9 @@ GRANT orv_synth TO orv_agendamento WITH INHERIT FALSE, SET TRUE;   -- só por SE
 ```
 
 No GitHub, o environment `production` restrito à `main` (Deployment branches), com os segredos
-`NEON_AGENDAMENTO_URL` (a conexão direta desse login) e `NEON_HOST_PRODUCAO` (o host do branch `main`).
+`NEON_AGENDAMENTO_URL` (a conexão direta desse login) e `NEON_HOST_PRODUCAO` (o host do branch `main`). Por fim, a
+variável do repositório `ORV_AGENDAMENTO_ATIVO=true`: sem ela, o horário agendado não roda nada (antes do deploy, cada
+dia útil seria uma falha), e só o disparo manual funciona. Para pausar o agendamento, apague a variável.
 
 **Ler o resultado.** O resumo da rodada diz o que houve com o dia:
 
