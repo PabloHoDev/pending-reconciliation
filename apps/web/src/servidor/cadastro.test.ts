@@ -20,9 +20,9 @@ import {
 
 /**
  * O cadastro pela gestão (#132, RN-11, RN-13) sobre a semente 42: implantação e o primeiro dia gravado. O mundo da
- * semente tem um parceiro de fora parecido com a carteira e desconhecido da CRP, que gera o aviso de verdade todo dia:
- * a gestão diz que é dele, e a gravação do segundo dia tem que fazer as linhas dele entrarem pela carteira. O "não é"
- * usa um segundo aviso, incluído na gravação só para este teste.
+ * semente tem vários parceiros de fora parecidos com a carteira e desconhecidos da CRP (#180), que geram aviso de
+ * verdade todo dia: a gestão diz que um é dele e que outro não é, e a gravação do segundo dia tem que fazer as linhas
+ * do primeiro entrarem pela carteira e calar o aviso do segundo.
  */
 const TIMEOUT_MS = 600_000;
 const AUTOR = "persona Gestão da CRP, IP com hash 000000000000";
@@ -31,10 +31,9 @@ const SEGREDO = "segredo-do-limite-de-teste-com-32-caracteres+";
 
 let conexao: ConexaoPGlite;
 let segundoDia: DiaSimulado;
-/** O aviso de verdade do primeiro dia, que volta no extrato do segundo. */
+/** Os avisos de verdade do primeiro dia que voltam no extrato do segundo: um para "é dele", outro para "não é". */
 let real: AvisoParaRevisar;
-/** O nome do aviso incluído pelo teste, parecido com um parceiro da carteira, para a decisão "não é". */
-const SO_DO_TESTE = "Transportes Ficticios do Teste Ltda";
+let outro: AvisoParaRevisar;
 
 const consultar = async <T = Record<string, unknown>>(texto: string, params: unknown[] = []) =>
   (await conexao.client.query<T>(texto, params)).rows;
@@ -62,20 +61,9 @@ beforeAll(async () => {
   expect(r.situacao).toBe("gravada");
   const noSegundo = nomesDoExtrato(segundo.csv);
   const fila = await avisosParaRevisar(conexao.db);
-  [real] = fila.avisos.filter((a) => noSegundo.has(a.nomeNormalizado) && a.parceiroAtivo) as [
-    AvisoParaRevisar,
-  ];
-  const [daCarteira] = await consultar<{ nome: string }>(
-    "select nome_normalizado as nome from crp.parceiros_carteira where ativo order by id limit 1",
-  );
-  await conexao.client.query(
-    `insert into audit.avisos (execucao_id, linha, tipo, protocolo, detalhe)
-     values ($1, 999999, 'parceiro_parecido', null, $2)`,
-    [
-      fila.gravacao!.id,
-      JSON.stringify({ parceiro: SO_DO_TESTE, parecidoCom: daCarteira!.nome, similaridade: 0.95 }),
-    ],
-  );
+  [real, outro] = fila.avisos.filter(
+    (a) => noSegundo.has(a.nomeNormalizado) && a.parceiroAtivo,
+  ) as [AvisoParaRevisar, AvisoParaRevisar];
 }, TIMEOUT_MS);
 
 afterAll(() => conexao?.fechar());
@@ -84,9 +72,9 @@ describe("a fila de avisos (RN-11)", () => {
   it("RN-11: um aviso por nome da última gravação, com o parceiro da carteira e as linhas", async () => {
     const fila = await avisosParaRevisar(conexao.db);
     expect(fila.gravacao?.dia).toBeDefined();
-    expect(fila.avisos.map((a) => a.nome)).toEqual(
-      expect.arrayContaining([real.nome, SO_DO_TESTE]),
-    );
+    // Vários nomes na fila (#180): a primeira decisão de um visitante não a esvazia.
+    expect(fila.avisos.length).toBeGreaterThan(2);
+    expect(outro.nomeNormalizado).not.toBe(real.nomeNormalizado);
     const [{ n }] = (await consultar<{ n: number }>(
       `select count(*)::int as n from audit.avisos where tipo = 'parceiro_parecido' and execucao_id = $1`,
       [fila.gravacao!.id],
@@ -134,7 +122,7 @@ describe("a decisão da gestão (RN-13)", () => {
     "RN-11/RN-13: é dele vira alias e não é vira parceiro de fora; os dois saem da fila, com a trilha",
     async () => {
       const dele = real;
-      const naoE = { nome: SO_DO_TESTE, nomeNormalizado: normalizarNome(SO_DO_TESTE) };
+      const naoE = outro;
       expect(
         await aplicarNoCadastro(
           conexao.db,
@@ -203,7 +191,12 @@ describe("a decisão da gestão (RN-13)", () => {
          where execucao_id = $1 and tipo = 'parceiro_parecido'`,
         [r.execucaoId],
       );
-      expect(avisados.map((a) => normalizarNome(a.nome))).not.toContain(dele.nomeNormalizado);
+      const nomesAvisados = avisados.map((a) => normalizarNome(a.nome));
+      expect(nomesAvisados).not.toContain(dele.nomeNormalizado);
+      // O "não é" virou parceiro conhecido de fora: as linhas dele seguem no extrato, sem aviso (RN-11).
+      expect(nomesDoExtrato(segundoDia.csv).has(outro.nomeNormalizado)).toBe(true);
+      expect(nomesAvisados).not.toContain(outro.nomeNormalizado);
+      expect(nomesAvisados.length).toBeGreaterThan(0);
 
       const porResultado = async (nome: string) =>
         Object.fromEntries(

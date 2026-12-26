@@ -70,7 +70,7 @@ describe("reprodutibilidade", () => {
       const todos = createHash("sha256");
       for (const d of dias) todos.update(resumo(d));
       expect(todos.digest("hex")).toBe(
-        "988d9297de64f625fd5a3c8a0f9c39b331e6ead17e19c7bd65a0e59171d14de9",
+        "a4bba081f49965a8a69cb023136ac4af914a641ae4842be56439e1778180ade7",
       );
     },
     TIMEOUT_MS,
@@ -179,13 +179,18 @@ describe("gabarito do funil", () => {
     }
   });
 
-  it("RN-11: o parceiro parecido e desconhecido gera aviso; o conhecido, não", () => {
-    const desconhecido = mundo.fora.find((p) => p.parecidoCom !== null && !p.conhecidoPelaCrp)!;
+  it("RN-11: cada parecido desconhecido gera aviso em todos os dias; o conhecido, não (#180)", () => {
+    const desconhecidos = mundo.fora.filter((p) => p.parecidoCom !== null && !p.conhecidoPelaCrp);
     const conhecido = mundo.fora.find((p) => p.parecidoCom !== null && p.conhecidoPelaCrp)!;
-    const avisos = normais().flatMap((d) => d.gabarito.avisos.parceiroParecido);
-    const chaves = new Set(avisos.map((a) => chaveDeNome(a.parceiro)));
-    expect(chaves).toEqual(new Set([chaveDeNome(desconhecido.nome)]));
-    expect(chaves.has(chaveDeNome(conhecido.nome))).toBe(false);
+    const esperadas = new Set(desconhecidos.map((p) => chaveDeNome(p.nome)));
+    // A fila do cadastro do demo tem vários nomes em todo dia: a primeira decisão não a esvazia.
+    for (const dia of normais()) {
+      const chaves = new Set(
+        dia.gabarito.avisos.parceiroParecido.map((a) => chaveDeNome(a.parceiro)),
+      );
+      expect(chaves).toEqual(esperadas);
+      expect(chaves.has(chaveDeNome(conhecido.nome))).toBe(false);
+    }
   });
 
   it("a carga inicial é a carteira presente no ERP antes do primeiro dia", () => {

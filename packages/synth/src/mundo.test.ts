@@ -17,7 +17,7 @@ describe("reprodutibilidade", () => {
 
   it("o mundo da semente 42 não muda sem querer", () => {
     // Mudou o gerador de propósito? Confira o novo mundo e atualize este hash no mesmo commit.
-    expect(hashDe(mundo)).toBe("c1f42d78b3b903e5ad6dcdf9db293d9740ecf3608d0a072a43864a01ba56652a");
+    expect(hashDe(mundo)).toBe("750f15a6a0a00d1a90e79e8e4bf7414682aef3e21103c50bc989a412b35cb0dd");
   });
 });
 
@@ -92,14 +92,15 @@ describe("parceiros", () => {
     }
   });
 
-  it("RN-11: dois de fora têm nome a uma edição de um da carteira; a CRP conhece só um deles", () => {
+  it("RN-11: um parecido conhecido e vários desconhecidos, cada um de um parceiro diferente da carteira (#180)", () => {
     const parecidos = mundo.fora.filter((p) => p.parecidoCom !== null);
-    expect(parecidos).toHaveLength(2);
+    expect(parecidos).toHaveLength(1 + PARAMETROS_MUNDO.parecidosDesconhecidos);
+    expect(PARAMETROS_MUNDO.parecidosDesconhecidos).toBeGreaterThan(1);
     expect(parecidos.filter((p) => p.conhecidoPelaCrp)).toHaveLength(1);
     expect(mundo.fora.filter((p) => p.conhecidoPelaCrp)).toHaveLength(1);
 
     const alvos = new Set(parecidos.map((p) => p.parecidoCom));
-    expect(alvos.size).toBe(2);
+    expect(alvos.size).toBe(parecidos.length);
     for (const p of parecidos) {
       const original = mundo.carteira.find((c) => c.codigo === p.parecidoCom)!;
       expect(distanciaDeEdicao(chaveDeNome(p.nome), chaveDeNome(original.nome))).toBe(1);
