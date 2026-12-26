@@ -84,3 +84,9 @@ O banco é o centro do projeto: substitui as planilhas compartilhadas e guarda a
 - O motor dá o refresh das views do painel com o privilégio `MAINTAIN` (migration `0007`), sem ser dono delas. Esse
   privilégio só existe a partir do **Postgres 17**: o PGlite já é 17, e o projeto Neon tem de ser criado no 17 ou
   mais novo.
+- Na Neon, quem migra é o dono do banco, que não é superusuário (#159). Ele cria os papéis `orv_*` com `CREATEROLE`,
+  e desde o Postgres 16 isso o deixa membro de cada um só com `ADMIN`, sem `SET`: o `SET LOCAL ROLE` do motor, do
+  gerador e do seed seria recusado, e os gatilhos da aplicação o tratariam como a aplicação. A migration `0028` dá
+  ao dono `SET` em cada papel, sem herdar, e os gatilhos passam a reconhecer a aplicação por `USAGE`. O
+  `dono-sem-superusuario.test.ts` migra no PGlite como um dono assim, e o job do Postgres de verdade migra e testa
+  como `orv_dono_de_teste`, com `CREATEROLE` e `CREATEDB` e sem superusuário.

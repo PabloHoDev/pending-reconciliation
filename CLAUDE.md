@@ -60,6 +60,11 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
 - Mudança de esquema = migration Drizzle nova. Nunca edite uma migration já aplicada na `main`.
 - Tabela ou schema novo concede as permissões dos papéis (`orv_*`) na mesma migration; o `papeis.test.ts` falha se
   faltar. Nada de `ALTER DEFAULT PRIVILEGES`.
+- Na Neon, quem migra é o dono do banco, sem superusuário (#159). Papel novo concede, na mesma migration e só quando
+  quem migra não é superusuário, `GRANT <papel> TO current_user WITH INHERIT FALSE, SET TRUE` (como a `0028`), e
+  entra na lista do `dono-sem-superusuario.test.ts`. Gatilho ou função que reconhece um papel usa
+  `pg_has_role(…, 'USAGE')`, nunca `'MEMBER'`: o dono é membro de todos com `ADMIN`. O job `postgres` do CI migra e
+  testa como `orv_dono_de_teste`, sem superusuário.
 - `packages/synth` é reprodutível por semente: todo sorteio passa por `criarAleatorio` (o ESLint proíbe
   `Math.random` e `Date.now` lá), cada parte sorteia na própria sequência (`derivar("rotulo")`) e o
   `mundo.test.ts` guarda o hash do mundo da semente 42. Mudou o mundo de propósito, atualize o hash no mesmo commit.
