@@ -63,12 +63,21 @@ jobs:
               exit 1
             fi
           fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
       - name: Segredos do banco
         env:
           NEON_AGENDAMENTO_URL: ${{ secrets.NEON_AGENDAMENTO_URL }}
           NEON_HOST_PRODUCAO: ${{ secrets.NEON_HOST_PRODUCAO }}
-        # A URL já é mascarada como segredo; o host, que as mensagens de conexão citam, também vira máscara. Em
-        # produção, o `decidirConexao` só aceita a URL cujo host é o da produção (ADR-0002).
+        # Depois do `npm ci`: os scripts de instalação das dependências não veem a URL do banco (#142). A URL já é
+        # mascarada como segredo; o host, que as mensagens de conexão citam, também vira máscara. Em produção, o
+        # `decidirConexao` só aceita a URL cujo host é o da produção (ADR-0002), e com TLS.
         run: |
           if [ -z "$NEON_AGENDAMENTO_URL" ] || [ -z "$NEON_HOST_PRODUCAO" ]; then
             echo "::error::Faltam os segredos NEON_AGENDAMENTO_URL e NEON_HOST_PRODUCAO no environment production (#139)."
@@ -79,14 +88,6 @@ jobs:
             echo "DATABASE_URL=$NEON_AGENDAMENTO_URL"
             echo "ORV_HOST_PRODUCAO=$NEON_HOST_PRODUCAO"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
 
       - name: Avançar o ERP um dia (orv_synth)
         if: env.ETAPA != 'gravar'

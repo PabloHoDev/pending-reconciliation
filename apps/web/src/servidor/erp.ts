@@ -79,6 +79,16 @@ const texto = (
 
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 
+/**
+ * Um dia do calendário de verdade. O `Date.parse` aceita 31 de fevereiro (vira 3 de março): o dia tem que voltar igual
+ * da data, senão o `::date` do Postgres recusaria depois de gastar a cota, com erro 500 (#142).
+ */
+function diaValido(dia: string): boolean {
+  if (!DIA.test(dia)) return false;
+  const data = new Date(`${dia}T00:00:00Z`);
+  return !Number.isNaN(data.getTime()) && data.toISOString().slice(0, 10) === dia;
+}
+
 /** O nome que o arquivo tem na integração: `EXR_AAAAMMDD.csv`. Qualquer outro é trocado pelo do dia. */
 const ARQUIVO = /^EXR_\d{8}\.csv$/;
 
@@ -96,7 +106,7 @@ export async function baixarExtrato(
   { ip, segredo, limite, agora }: ContextoDaRequisicao,
 ): Promise<RespostaDoExtrato> {
   const dia = pedido.dia ?? "";
-  if (!DIA.test(dia) || Number.isNaN(Date.parse(`${dia}T00:00:00Z`))) {
+  if (!diaValido(dia)) {
     return texto(400, "Dia inválido: use ?dia=AAAA-MM-DD.");
   }
 

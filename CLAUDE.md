@@ -153,6 +153,9 @@ painel`. Runbook no CONTRIBUTING.
 - A "Restauração do demo" (`.github/workflows/restauracao.yml`, #140) volta o `main` da Neon ao `seed` pela API
   (`scripts/neon.ts`, ADR-0016): o `seed` é o pai, o `main` não tem filhos (previews nascem do `seed`) e login novo do
   ar nasce no `seed`. O pedido não é idempotente: só o 423 é repetido.
+- Workflow com segredo de banco põe o segredo no `$GITHUB_ENV` só depois do `npm ci` (os scripts de instalação não
+  o veem) e roda só na `main`, num environment restrito a ela. Fora da máquina, a `DATABASE_URL` tem `sslmode=require`
+  (`decidirConexao` recusa sem TLS). Auditoria em `docs/auditoria-de-seguranca.md` (#142).
 - `normalizarNome` fica no `@orvalia/db`: define o `nome_normalizado` de `crp.parceiros_carteira` e
   `crp.parceiros_fora`, então a implantação e o motor usam a mesma função.
 - `npm run engine -- --date AAAA-MM-DD [--mode simulacao|gravacao] [--in pasta]`: roda o motor sobre

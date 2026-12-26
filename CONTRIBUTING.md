@@ -88,11 +88,11 @@ Seed, testes e experimentos **nunca** rodam contra produção.
 
 O banco do demo nasce no branch `seed` da Neon, pelo workflow manual "Seed do demo na Neon"
 (`.github/workflows/seed-neon.yml`, #159). Ele migra como o dono do banco e roda o `npm run seed` como
-`ORV_AMBIENTE=preview`. O tamanho depois do `VACUUM FULL` sai no resumo da rodada. Dois segredos do Actions, que só o
-dono do repositório cria:
+`ORV_AMBIENTE=preview`, só na `main`. O tamanho depois do `VACUUM FULL` sai no resumo da rodada. Dois segredos do
+environment `seed` (restrito à `main` em Deployment branches), que só o dono do repositório cria:
 
-- `NEON_SEED_URL`: a conexão **direta** (o host sem `-pooler`) do dono do branch `seed`. Nunca vai para a Vercel nem
-  para um `.env`.
+- `NEON_SEED_URL`: a conexão **direta** (o host sem `-pooler`) do dono do branch `seed`, com `sslmode=require`. Nunca
+  vai para a Vercel nem para um `.env`.
 - `NEON_HOST_PRODUCAO`: o host do branch `main`. Com ele, o `decidirConexao` recusa uma URL de produção rotulada como
   preview (ADR-0002).
 
@@ -105,7 +105,8 @@ O `seed` é o pai e o `main` é filho dele, sem filhos próprios: os previews po
 
 1. Criar o projeto no Postgres 17, em `sa-east-1`, e renomear o branch padrão para `seed`.
 2. Criar o branch `main` a partir do `seed`, ainda vazio, e marcá-lo como padrão.
-3. Guardar os segredos `NEON_SEED_URL` e `NEON_HOST_PRODUCAO` (o host do `main`) e rodar "Seed do demo na Neon".
+3. Criar o environment `seed`, restrito à `main`, guardar nele `NEON_SEED_URL` e `NEON_HOST_PRODUCAO` (o host do
+   `main`) e rodar "Seed do demo na Neon".
 4. No SQL Editor, **no branch `seed`**, criar os logins (`orv_agendamento`, abaixo, e `orv_app`, #138): login criado
    no `main` some na primeira restauração.
 5. Guardar a chave da API (`NEON_API_KEY`, de preferência só deste projeto) no environment `production` e o ID do

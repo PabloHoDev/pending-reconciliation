@@ -316,11 +316,13 @@ A Etapa 7 (deploy, #10) está em andamento. O que dá para preparar antes das co
 - o agendamento diário, com as etapas que a tela do operador dispara, os avisos de trava, de volume e de painel, e o
   runbook no CONTRIBUTING (#139);
 - a restauração semanal do demo pela API da Neon, com o `seed` como pai do `main` e sem branch de backup
-  ([ADR-0016](docs/adr/0016-branches-da-neon-e-restauracao.md), #140).
+  ([ADR-0016](docs/adr/0016-branches-da-neon-e-restauracao.md), #140);
+- a [auditoria de segurança](docs/auditoria-de-seguranca.md) do código e dos workflows, sem achado crítico ou alto, e
+  o `npm audit` no CI (#142).
 
 Faltam as contas na Neon e na Vercel com o preview por PR (#159, #138), a semana do agendamento e o teste da
-restauração no ar (#139, #140), a medida da simulação numa função serverless (#141) e a auditoria de segurança
-antes do deploy (#142).
+restauração no ar (#139, #140), a medida da simulação numa função serverless (#141) e os cabeçalhos conferidos no
+ar (#142).
 
 ## Stack
 
@@ -399,14 +401,15 @@ de outra versão (ou o Edge, que também é Chromium), aponte `ORV_E2E_CHROMIUM`
 
 ## Documentação
 
-| Documento                                     | Conteúdo                                             |
-| --------------------------------------------- | ---------------------------------------------------- |
-| [Negócio da Orvalia](docs/negocio-orvalia.md) | Empresa, extrato e regras de negócio (RN-01…RN-13)   |
-| [Modelo de dados](docs/modelo-de-dados.md)    | Schemas por camada, tabelas, restrições e permissões |
-| [Telas](docs/telas.md)                        | Personas, telas e como o demo funciona no ar         |
-| [Roteiro](docs/roadmap.md)                    | Etapas, critérios de pronto e marcos                 |
-| [Como contribuir](CONTRIBUTING.md)            | Fluxo de issues, branches, commits e PRs             |
-| [Segurança](SECURITY.md)                      | Escopo e como reportar uma falha sem expô-la         |
+| Documento                                                | Conteúdo                                               |
+| -------------------------------------------------------- | ------------------------------------------------------ |
+| [Negócio da Orvalia](docs/negocio-orvalia.md)            | Empresa, extrato e regras de negócio (RN-01…RN-13)     |
+| [Modelo de dados](docs/modelo-de-dados.md)               | Schemas por camada, tabelas, restrições e permissões   |
+| [Telas](docs/telas.md)                                   | Personas, telas e como o demo funciona no ar           |
+| [Roteiro](docs/roadmap.md)                               | Etapas, critérios de pronto e marcos                   |
+| [Auditoria de segurança](docs/auditoria-de-seguranca.md) | Auditoria antes do deploy: método, achados e correções |
+| [Como contribuir](CONTRIBUTING.md)                       | Fluxo de issues, branches, commits e PRs               |
+| [Segurança](SECURITY.md)                                 | Escopo e como reportar uma falha sem expô-la           |
 
 ## Autor
 

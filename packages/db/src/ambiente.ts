@@ -10,6 +10,8 @@
  * - Com `DATABASE_URL`, `ORV_HOST_PRODUCAO` é obrigatória: sem ela não dá para saber se a URL é a de produção.
  * - Uma URL que aponta para `ORV_HOST_PRODUCAO` só vale em produção, e produção só vale com essa URL.
  * - Em teste (`NODE_ENV=test`), nenhuma `DATABASE_URL` é aceita.
+ * - Fora da máquina (`preview` e `producao`), a URL diz `sslmode=require`, `verify-ca` ou `verify-full`: sem isso, o
+ *   driver aceitaria falar com o banco sem TLS, e a senha iria aberta pela rede (#142).
  *
  * Nenhuma mensagem mostra a URL: ela carrega a senha.
  */
@@ -22,6 +24,9 @@ export type Conexao =
   | { tipo: "postgres"; url: string; ambiente: AmbienteRemoto; host: string };
 
 export type Ambiente = Readonly<Record<string, string | undefined>>;
+
+/** Os `sslmode` que o driver `pg` atende com TLS; `disable`, `allow` e `prefer` aceitam conexão aberta. */
+export const SSLMODES_COM_TLS = ["require", "verify-ca", "verify-full"] as const;
 
 /** Os hosts que só alcançam a própria máquina. */
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
@@ -70,8 +75,11 @@ export function decidirConexao(env: Ambiente): Conexao {
   }
 
   let host: string;
+  let sslmode: string | null;
   try {
-    host = new URL(url).hostname.toLowerCase();
+    const lida = new URL(url);
+    host = lida.hostname.toLowerCase();
+    sslmode = lida.searchParams.get("sslmode");
   } catch {
     throw new ConexaoRecusada("DATABASE_URL não é uma URL válida.");
   }
@@ -101,6 +109,11 @@ export function decidirConexao(env: Ambiente): Conexao {
   if (host !== hostProducao && remoto === "producao") {
     throw new ConexaoRecusada(
       `ORV_AMBIENTE=producao, mas a DATABASE_URL aponta para ${host}, não para o banco de produção.`,
+    );
+  }
+  if (!(SSLMODES_COM_TLS as readonly (string | null)[]).includes(sslmode)) {
+    throw new ConexaoRecusada(
+      `ORV_AMBIENTE=${remoto} exige TLS: a DATABASE_URL precisa de sslmode=require (ou verify-ca, verify-full).`,
     );
   }
 
