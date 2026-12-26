@@ -8,7 +8,8 @@
  *   loopback, e por isso dispensa `ORV_HOST_PRODUCAO`.
  * - `producao` só vale com `NODE_ENV=production`.
  * - Com `DATABASE_URL`, `ORV_HOST_PRODUCAO` é obrigatória: sem ela não dá para saber se a URL é a de produção.
- * - Uma URL que aponta para `ORV_HOST_PRODUCAO` só vale em produção, e produção só vale com essa URL.
+ * - Uma URL que aponta para `ORV_HOST_PRODUCAO` só vale em produção, e produção só vale com essa URL. O host da Neon com
+ *   o pooler (`ep-…-pooler.…`) e o direto (`ep-….…`) são o mesmo banco: a comparação tira o `-pooler` (ADR-0017).
  * - Em teste (`NODE_ENV=test`), nenhuma `DATABASE_URL` é aceita.
  * - Fora da máquina (`preview` e `producao`), a URL diz `sslmode=require`, `verify-ca` ou `verify-full`: sem isso, o
  *   driver aceitaria falar com o banco sem TLS, e a senha iria aberta pela rede (#142).
@@ -27,6 +28,14 @@ export type Ambiente = Readonly<Record<string, string | undefined>>;
 
 /** Os `sslmode` que o driver `pg` atende com TLS; `disable`, `allow` e `prefer` aceitam conexão aberta. */
 export const SSLMODES_COM_TLS = ["require", "verify-ca", "verify-full"] as const;
+
+/**
+ * O host sem o sufixo do pooler da Neon: a aplicação usa a URL com o pooler e as migrations a direta, e as duas
+ * apontam para o mesmo branch.
+ */
+export function semPooler(host: string): string {
+  return host.toLowerCase().replace(/^([^.]+)-pooler\./, "$1.");
+}
 
 /** Os hosts que só alcançam a própria máquina. */
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
@@ -95,18 +104,19 @@ export function decidirConexao(env: Ambiente): Conexao {
   }
 
   const hostProducao = valor(env, "ORV_HOST_PRODUCAO")?.toLowerCase();
+  const daProducao = hostProducao !== undefined && semPooler(host) === semPooler(hostProducao);
   if (hostProducao === undefined) {
     throw new ConexaoRecusada(
       "DATABASE_URL definida sem ORV_HOST_PRODUCAO. Sem o host de produção não dá para garantir que a URL " +
         "não é a de produção.",
     );
   }
-  if (host === hostProducao && remoto !== "producao") {
+  if (daProducao && remoto !== "producao") {
     throw new ConexaoRecusada(
       `DATABASE_URL aponta para o banco de produção (${host}), mas ORV_AMBIENTE=${remoto}.`,
     );
   }
-  if (host !== hostProducao && remoto === "producao") {
+  if (!daProducao && remoto === "producao") {
     throw new ConexaoRecusada(
       `ORV_AMBIENTE=producao, mas a DATABASE_URL aponta para ${host}, não para o banco de produção.`,
     );

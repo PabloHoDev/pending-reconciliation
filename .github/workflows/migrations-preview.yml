@@ -1,0 +1,59 @@
+name: Migrations do preview
+
+# O PR que traz migration a aplica no branch do próprio preview na Neon (ADR-0017). A integração Neon-Vercel cria o
+# branch `preview/<branch do PR>` a partir do `seed` quando a Vercel faz o deploy do preview, então este job espera o
+# branch aparecer. A Vercel só tem o login da aplicação (`orv_app`), que não migra: quem migra é o dono do branch, com a
+# URL pedida à API da Neon na hora.
+on:
+  pull_request:
+    paths: ["packages/db/drizzle/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrations-preview-${{ github.head_ref }}
+  cancel-in-progress: true
+
+jobs:
+  migrar:
+    name: Migrations no branch do preview
+    # PR de fork e do Dependabot não recebem os segredos do Actions e não têm preview com banco.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: preview
+    env:
+      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+      ORV_AMBIENTE: preview
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # Sem os scripts de instalação das dependências: nada do npm roda perto da URL do dono (#142).
+      - run: npm ci --ignore-scripts
+      - name: Host da produção
+        # Com ele, o `decidirConexao` recusa a URL rotulada como preview que aponte para a produção (ADR-0002).
+        env:
+          NEON_HOST_PRODUCAO: ${{ secrets.NEON_HOST_PRODUCAO }}
+        run: |
+          if [ -z "$NEON_HOST_PRODUCAO" ] || [ -z "$NEON_PROJECT_ID" ]; then
+            echo "::error::Faltam o segredo NEON_HOST_PRODUCAO (environment preview) e a variável NEON_PROJECT_ID (ADR-0017)."
+            exit 1
+          fi
+          echo "::add-mask::$NEON_HOST_PRODUCAO"
+          echo "ORV_HOST_PRODUCAO=$NEON_HOST_PRODUCAO" >> "$GITHUB_ENV"
+      - name: URL do dono do branch do preview
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          # O nome do branch vem do PR: entra só por variável de ambiente, e o script confere o formato.
+          NEON_BRANCH: preview/${{ github.head_ref }}
+          NEON_ESPERA_S: "900"
+        run: node scripts/url-do-dono.ts
+      - run: npm run db:migrate

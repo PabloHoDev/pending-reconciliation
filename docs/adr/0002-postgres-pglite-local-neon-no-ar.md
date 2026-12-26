@@ -44,7 +44,8 @@ O banco é o centro do projeto: substitui as planilhas compartilhadas e guarda a
     dispensa o `ORV_HOST_PRODUCAO`;
   - `ORV_AMBIENTE=producao` sem `NODE_ENV=production`;
   - `DATABASE_URL` sem `ORV_HOST_PRODUCAO`: sem o host de produção, nada garante que a URL não é a de produção;
-  - uma URL cujo host é o de produção (`ORV_HOST_PRODUCAO`) rotulada como `preview`, ou `producao` com outro host;
+  - uma URL cujo host é o de produção (`ORV_HOST_PRODUCAO`) rotulada como `preview`, ou `producao` com outro host.
+    O host com o pooler da Neon (`ep-…-pooler.…`) conta como o mesmo do host direto (ADR-0017);
   - qualquer `DATABASE_URL` durante os testes (`NODE_ENV=test`): testes rodam só no PGlite;
   - `ORV_AMBIENTE=producao` sem `DATABASE_URL`: produção nunca cai no banco local.
   - em `preview` ou `producao`, uma URL sem `sslmode=require`, `verify-ca` ou `verify-full`: fora da máquina, a
