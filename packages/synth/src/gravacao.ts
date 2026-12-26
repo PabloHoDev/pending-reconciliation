@@ -14,12 +14,21 @@ export const PAPEL_DO_SYNTH = "orv_synth";
 /** Linhas por `INSERT`: 4 mil repasses × 12 colunas fica longe do limite de 65 mil parâmetros do Postgres. */
 const LOTE = 4000;
 
+/** O extrato como o ERP o entregou: o dia, o nome do arquivo e o CSV inteiro. */
+export interface ExtratoEntregue {
+  dia: string;
+  arquivo: string;
+  csv: string;
+}
+
 export interface EstadoParaGravar {
   mundo: Mundo;
   erp: Erp;
   inicio: string;
   defeitos: { dia: string; defeito: DefeitoDoDia }[];
   gabaritos: Gabarito[];
+  /** O último extrato do período, para a caixa de saída do ERP (`erp.extrato_entregue`, #139). */
+  ultimoExtrato: ExtratoEntregue | null;
 }
 
 /** `81240` centavos → `"812.40"`, sem passar por ponto flutuante. */
@@ -38,6 +47,18 @@ export function numericParaCentavos(texto: string): number {
 
 /** A transação de uma gravação do ERP. */
 export type TransacaoDoSynth = Parameters<Parameters<Banco["transaction"]>[0]>[0];
+
+/**
+ * Troca o extrato da caixa de saída do ERP (`erp.extrato_entregue`, #139): fica só o último entregue. Roda na
+ * transação de quem grava o ERP, já como `orv_synth`.
+ */
+export async function guardarExtratoEntregue(
+  tx: TransacaoDoSynth,
+  extrato: ExtratoEntregue,
+): Promise<void> {
+  await tx.delete(schema.extratoEntregue);
+  await tx.insert(schema.extratoEntregue).values(extrato);
+}
 
 /** Grava todos os repasses do ERP em `erp.repasses`, em lotes. A tabela precisa estar vazia. */
 export async function inserirRepasses(tx: TransacaoDoSynth, erp: Erp): Promise<void> {
@@ -66,7 +87,8 @@ export async function inserirRepasses(tx: TransacaoDoSynth, erp: Erp): Promise<v
  * como `orv_synth`, que não alcança `crp`, `audit`, `raw` nem `staging`.
  */
 export async function gravarErp(db: Banco, estado: EstadoParaGravar): Promise<void> {
-  const { calendario, defeitosProgramados, gabaritos, parceirosErp, repasses } = schema;
+  const { calendario, defeitosProgramados, extratoEntregue, gabaritos, parceirosErp, repasses } =
+    schema;
   await db.transaction(async (tx) => {
     await tx.execute(sql.raw(`set local role ${PAPEL_DO_SYNTH}`));
     // Os filhos antes do pai, por causa da chave estrangeira do repasse para o parceiro.
@@ -74,6 +96,7 @@ export async function gravarErp(db: Banco, estado: EstadoParaGravar): Promise<vo
     await tx.delete(parceirosErp);
     await tx.delete(defeitosProgramados);
     await tx.delete(gabaritos);
+    await tx.delete(extratoEntregue);
     await tx.delete(calendario);
 
     await tx.insert(calendario).values({
@@ -97,5 +120,6 @@ export async function gravarErp(db: Banco, estado: EstadoParaGravar): Promise<vo
         .insert(gabaritos)
         .values(estado.gabaritos.map((g) => ({ dia: g.dia, arquivo: g.arquivo, gabarito: g })));
     }
+    if (estado.ultimoExtrato) await tx.insert(extratoEntregue).values(estado.ultimoExtrato);
   });
 }

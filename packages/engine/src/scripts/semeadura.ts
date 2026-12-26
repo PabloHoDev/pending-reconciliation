@@ -8,6 +8,7 @@ import {
   implantarCrp,
   validarOpcoes,
   type DefeitoDoDia,
+  type EstadoParaGravar,
   type Gabarito,
 } from "@orvalia/synth";
 import { sql } from "drizzle-orm";
@@ -102,9 +103,11 @@ export async function semear(
   const confirmados: string[] = [];
   let gravados = 0;
   let devolucoes = 0;
+  let ultimoExtrato: EstadoParaGravar["ultimoExtrato"] = null;
   for (let i = 0; i < opcoes.dias; i++) {
     const dia = sim.avancar();
     gabaritos.push(dia.gabarito);
+    ultimoExtrato = { dia: dia.dia, arquivo: dia.arquivo, csv: dia.csv };
     const entrada = { dia: dia.dia, arquivo: dia.arquivo, texto: dia.csv };
     let r: ResultadoDaExecucao = await gravar(db, entrada);
     // A trava de anomalia (#109) recusa o dia e o operador confere e confirma, como faria no ar. As duas execuções
@@ -133,7 +136,15 @@ export async function semear(
     const defeito: DefeitoDoDia | null = defeitoDoDia(opcoes.semente, g.dia);
     return defeito ? [{ dia: g.dia, defeito }] : [];
   });
-  await gravarErp(db, { mundo, erp: sim.erp, inicio: opcoes.inicio, defeitos, gabaritos });
+  // O último extrato vai para a caixa de saída do ERP: o primeiro avanço no ar relê dele o extrato velho (#139).
+  await gravarErp(db, {
+    mundo,
+    erp: sim.erp,
+    inicio: opcoes.inicio,
+    defeitos,
+    gabaritos,
+    ultimoExtrato,
+  });
 
   const { total: totalAntesDoVacuum } = await medirTamanho(db);
   progresso("Compactando o banco (VACUUM FULL)…");

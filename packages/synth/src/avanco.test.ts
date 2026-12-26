@@ -6,7 +6,12 @@ import { eq } from "drizzle-orm";
 import type { ConexaoPGlite } from "@orvalia/db/client";
 import { criarBancoDeTeste } from "@orvalia/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { AvancoRecusado, avancarSynth, type ResumoAvanco } from "./avanco.ts";
+import {
+  AvancoRecusado,
+  avancarSynth,
+  exportarExtratoEntregue,
+  type ResumoAvanco,
+} from "./avanco.ts";
 import { executarSynth } from "./executar.ts";
 import type { Gabarito } from "./gabarito.ts";
 
@@ -30,6 +35,7 @@ async function estadoDoErp(): Promise<Record<string, string>> {
     repasses: await hash("erp.repasses", "protocolo"),
     defeitos: await hash("erp.defeitos_programados", "dia"),
     gabaritos: await hash("erp.gabaritos", "dia"),
+    entregue: await hash("erp.extrato_entregue", "id"),
   };
 }
 
@@ -63,25 +69,36 @@ afterAll(async () => {
 describe("npm run synth -- --advance (#52)", () => {
   it("recusa avançar um banco sem ERP simulado", async () => {
     await expect(avancarSynth(conexao.db, avancada)).rejects.toThrow(AvancoRecusado);
+    await expect(exportarExtratoEntregue(conexao.db, avancada)).rejects.toThrow(
+      /ainda não entregou nenhum extrato/,
+    );
   });
 
   it(
-    "recusa o dia de extrato velho sem o arquivo anterior, e não muda nada",
+    "recusa o dia de extrato velho sem o extrato anterior no banco, e não muda nada",
     async () => {
       await executarSynth(
         { inicio: "2026-01-27", dias: 2, semente: 42, saida: avancada },
         conexao.db,
       );
+      // A simulação deixa o último extrato na caixa de saída do ERP (#139).
+      const [entregue] = await conexao.db.select().from(schema.extratoEntregue);
+      expect([entregue?.dia, entregue?.arquivo]).toEqual(["2026-01-28", "EXR_20260128.csv"]);
+      expect(entregue?.csv).toBe(
+        await readFile(join(avancada, "extratos", "EXR_20260128.csv"), "utf8"),
+      );
+
+      await conexao.db.delete(schema.extratoEntregue);
       const antes = await estadoDoErp();
-      const arquivo = join(avancada, "extratos", "EXR_20260128.csv");
-      await rename(arquivo, `${arquivo}.fora`);
       try {
-        await expect(avancarSynth(conexao.db, avancada)).rejects.toThrow(/EXR_20260128\.csv/);
+        await expect(avancarSynth(conexao.db, avancada)).rejects.toThrow(
+          /extrato de 2026-01-28 não está em erp\.extrato_entregue/,
+        );
+        expect(await estadoDoErp()).toEqual(antes);
+        expect(await diaDoCalendario()).toBe("2026-01-28");
       } finally {
-        await rename(`${arquivo}.fora`, arquivo);
+        await conexao.db.insert(schema.extratoEntregue).values(entregue!);
       }
-      expect(await estadoDoErp()).toEqual(antes);
-      expect(await diaDoCalendario()).toBe("2026-01-28");
     },
     TIMEOUT_MS,
   );
@@ -90,7 +107,14 @@ describe("npm run synth -- --advance (#52)", () => {
     "avançar dia a dia pelo banco dá o mesmo que a simulação contínua: extratos, gabaritos e erp.*",
     async () => {
       const resumos: ResumoAvanco[] = [];
-      resumos.push(await avancarSynth(conexao.db, avancada));
+      // O extrato velho sai do banco, não da pasta: no ar, o disco de uma rodada não chega à seguinte (#139).
+      const anterior = join(avancada, "extratos", "EXR_20260128.csv");
+      await rename(anterior, `${anterior}.fora`);
+      try {
+        resumos.push(await avancarSynth(conexao.db, avancada));
+      } finally {
+        await rename(`${anterior}.fora`, anterior);
+      }
       resumos.push(await avancarSynth(conexao.db, avancada));
       expect(resumos.map((r) => [r.dia, r.trava])).toEqual([
         ["2026-01-29", "extrato_velho"],
@@ -141,6 +165,24 @@ describe("npm run synth -- --advance (#52)", () => {
         .from(schema.defeitosProgramados)
         .where(eq(schema.defeitosProgramados.dia, "2026-02-02"));
       expect(programados).toEqual([{ dia: "2026-02-02", defeito: "extrato_filtrado" }]);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "--exportar escreve o último extrato entregue, como o avanço o escreveu, para o motor (#139)",
+    async () => {
+      const pasta = await mkdtemp(join(tmpdir(), "orv-exportar-"));
+      try {
+        const r = await exportarExtratoEntregue(conexao.db, pasta);
+        expect([r.dia, r.arquivo]).toEqual(["2026-02-02", "EXR_20260202.csv"]);
+        expect(r.caminho).toBe(join(pasta, "extratos", "EXR_20260202.csv"));
+        expect(await readFile(r.caminho, "utf8")).toBe(
+          await readFile(join(avancada, "extratos", "EXR_20260202.csv"), "utf8"),
+        );
+      } finally {
+        await rm(pasta, { recursive: true, force: true });
+      }
     },
     TIMEOUT_MS,
   );

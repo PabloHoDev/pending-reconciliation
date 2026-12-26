@@ -7,11 +7,15 @@
  *
  * `npm run synth -- --advance` avança o ERP gravado um dia útil (#52): lê a semente e o dia de `erp.calendario`,
  * por isso não aceita `--start`, `--days` nem `--seed`. Sai com 2 quando o banco não tem de onde avançar.
+ *
+ * `npm run synth -- --exportar [--out pasta]` escreve o último extrato entregue (`erp.extrato_entregue`) em
+ * `pasta/extratos/` e imprime o caminho, para o motor gravar o dia numa rodada que não foi a do avanço (#139). Sai com
+ * 2 quando o ERP ainda não entregou extrato.
  */
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { abrirBanco } from "@orvalia/db/client";
-import { AvancoRecusado, avancarSynth } from "../avanco.ts";
+import { AvancoRecusado, avancarSynth, exportarExtratoEntregue } from "../avanco.ts";
 import { executarSynth } from "../executar.ts";
 
 const SAIDA_PADRAO = fileURLToPath(new URL("../../../../data/raw/synth", import.meta.url));
@@ -23,9 +27,36 @@ const { values } = parseArgs({
     seed: { type: "string" },
     out: { type: "string", default: SAIDA_PADRAO },
     advance: { type: "boolean", default: false },
+    exportar: { type: "boolean", default: false },
   },
   strict: true,
 });
+
+if (values.exportar) {
+  if (
+    values.advance ||
+    values.start !== undefined ||
+    values.days !== undefined ||
+    values.seed !== undefined
+  ) {
+    console.error("--exportar só lê o banco: use, no máximo, --out.");
+    process.exit(2);
+  }
+  const conexao = await abrirBanco();
+  try {
+    const r = await exportarExtratoEntregue(conexao.db, values.out);
+    // Só o caminho na saída padrão, para o workflow o passar ao motor.
+    console.error(`Extrato de ${r.dia} exportado.`);
+    console.log(r.caminho);
+  } catch (e) {
+    if (!(e instanceof AvancoRecusado)) throw e;
+    console.error(e.message);
+    process.exitCode = 2;
+  } finally {
+    await conexao.fechar();
+  }
+  process.exit();
+}
 
 if (values.advance) {
   if (values.start !== undefined || values.days !== undefined || values.seed !== undefined) {
