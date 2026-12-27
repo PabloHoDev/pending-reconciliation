@@ -71,7 +71,7 @@ describe(`gravar ${DIAS} dias seguidos (semente 42)`, () => {
   it("o banco depois dos dias gravados não muda sem querer (equivalência das otimizações, #61)", () => {
     // Mudou o resultado de propósito (regra, gerador ou esquema)? Confira e atualize este hash no mesmo commit.
     expect(hashDepoisDaGravacao).toBe(
-      "07765cd7dbc75edf3a6e4f90fa99ec8f0967fb114a430a7a5c136ebfacc767d9",
+      "4e388625c8102fc48e2bacb597c89a394d12818c4e36bbddae0026e8b6242e33",
     );
   });
 
@@ -118,6 +118,16 @@ describe(`gravar ${DIAS} dias seguidos (semente 42)`, () => {
       if (n.versao === 1) expect(n.estagio_hub, n.protocolo).toBeNull();
     }
     expect(nascidos.filter((n) => n.versao === 1).length).toBeGreaterThan(nascidos.length / 2);
+  });
+
+  it("RN-05: nos dias gravados, o reaberto da CRP vira aviso, e só o que o ERP reabriu no dia", () => {
+    const avisos = execucoes.map((e) => e.estados!.avisos.reaberto.map((a) => a.protocolo));
+    // O primeiro dia da semente 42 não tem reaberto da carteira; os seguintes têm (o execucao.test.ts confere o dia 1).
+    expect(avisos.flat().length).toBeGreaterThan(0);
+    avisos.forEach((lista, i) => {
+      const reabertos = new Set(dias[i]!.eventos.reabertos);
+      for (const protocolo of lista) expect(reabertos.has(protocolo)).toBe(true);
+    });
   });
 
   it("RN-01: o novo de ontem não volta como novo hoje", () => {

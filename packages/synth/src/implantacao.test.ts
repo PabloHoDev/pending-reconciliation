@@ -213,7 +213,7 @@ describe("implantarCrp (semente 42, primeiro extrato em 05/01/2026)", () => {
       data_deposito::text, data_entrada::text, data_inicio::text, data_conclusao::text, analista_hub,
       analista_central, estagio_hub, estagio_central from crp.protocolos order by protocolo`);
     const hash = createHash("sha256").update(JSON.stringify(linhas)).digest("hex");
-    expect(hash).toBe("8a81d7e03d3b9a3d20871972037cb0e0a9c1f125b17068a1f43100c1bb036ca9");
+    expect(hash).toBe("38b8c10a2cc2633508f6fa477bd945416cf78e7f212843c824097203b08dd99d");
   });
 
   it(

@@ -305,17 +305,18 @@ As tabelas do domínio, o histórico SCD2 e as contagens por execução crescem 
 
 Medido com `npm run seed` (semente 42, 60 dias úteis, 54 gravados e 6 recusados pelas travas; 5 dos gravados com volume fora do normal, recusados antes sem a confirmação, #109), depois do `VACUUM FULL`,
 já com o gerador do ADR-0007 (um pico de novos por mês), o backlog com a previsão do ADR-0010 e as edições das
-equipes simuladas na trilha (`audit.alteracoes`, #126) e a caixa de saída do ERP (`erp.extrato_entregue`, ADR-0015):
+equipes simuladas na trilha (`audit.alteracoes`, #126), a caixa de saída do ERP (`erp.extrato_entregue`, ADR-0015) e os
+cinco parecidos desconhecidos do mundo, que geram aviso todo dia (#180):
 
 | Schema      |      Tamanho | Maior tabela                           |
 | ----------- | -----------: | -------------------------------------- |
 | `raw`       |     148,6 MB | `raw.extrato_linhas`, 148,5 MB         |
-| `staging`   |      46,6 MB | `staging.extrato`, 46,6 MB             |
-| `audit`     |      42,7 MB | `audit.funil_linhas`, 36,3 MB          |
+| `staging`   |      46,7 MB | `staging.extrato`, 46,6 MB             |
+| `audit`     |      44,3 MB | `audit.funil_linhas`, 36,3 MB          |
 | `erp`       |      11,8 MB | `erp.repasses`, 7,4 MB                 |
 | `crp`       |       5,5 MB | `crp.protocolos_historico`, 3,5 MB     |
 | `analytics` |       0,3 MB | as seis views materializadas do painel |
-| **Total**   | **255,4 MB** | 50 % de 0,5 GB                         |
+| **Total**   | **257,2 MB** | 50 % de 0,5 GB                         |
 
 A janela de 7 dias é ~92 % do banco; 60 dias de domínio e de trilha (`crp`, `audit.alteracoes`, `audit.execucoes`)
 somam menos de 15 MB. Apagar a janela, porém, não devolve espaço: as linhas apagadas ficam no arquivo até um
@@ -327,14 +328,16 @@ crescer. Medido com `npm run seed` (semente 42), antes do `VACUUM FULL` do fim:
 | Seed                   | Sem o `VACUUM` diário | Com o `VACUUM` diário | Dado vivo (`VACUUM FULL`) |
 | ---------------------- | --------------------: | --------------------: | ------------------------: |
 | 15 dias úteis          |              568,5 MB |              361,6 MB |                  225,3 MB |
-| 60 dias úteis          |            2.346,4 MB |              343,0 MB |                  255,4 MB |
-| Tempo do seed, 60 dias |                 483 s |                 468 s |                           |
+| 60 dias úteis          |            2.346,4 MB |              371,6 MB |                  257,2 MB |
+| Tempo do seed, 60 dias |                 483 s |                 558 s |                           |
 
-A linha dos 60 dias com o `VACUUM` diário foi medida de novo com a caixa de saída do ERP (ADR-0015), que soma 3,9 MB:
-antes dela, eram 339,0 MB e 251,4 MB. O tempo varia com a máquina.
+A linha dos 60 dias com o `VACUUM` diário foi medida de novo com a caixa de saída do ERP (ADR-0015), que soma 3,9 MB
+(antes dela, 339,0 MB e 251,4 MB), e com os cinco parecidos (#180), que somam 1,8 MB de dado vivo, quase todo em
+`audit.avisos` (antes deles, 343,0 MB e 255,4 MB). O espaço livre antes do `VACUUM FULL` varia mais que o dado vivo, de
+uma rodada para outra, e o tempo varia com a máquina.
 
-O banco em operação fica perto do dado vivo, mais ~90 MB de espaço livre que o dia seguinte reaproveita: 343 MB, 67 % de
-0,5 GB, com a janela de 7 dias mantida. Na Neon o autovacuum faz o mesmo papel, e o `VACUUM` do motor garante que ele
+O banco em operação fica perto do dado vivo, mais ~115 MB de espaço livre que o dia seguinte reaproveita: 372 MB, 73 %
+de 0,5 GB, com a janela de 7 dias mantida. Na Neon o autovacuum faz o mesmo papel, e o `VACUUM` do motor garante que ele
 não fique para trás depois das ~120 mil linhas apagadas por dia. O seed continua terminando com `VACUUM FULL`, para o
 banco do demo nascer só com o que vale.
 

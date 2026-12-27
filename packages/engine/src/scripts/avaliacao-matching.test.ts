@@ -12,8 +12,8 @@ describe("RN-11: avaliação do matching contra o gerador", () => {
         Array.from({ length: 10 }, (_, i) => i + 1),
         [MEDIDA_DO_MATCHING, "levenshtein"],
       );
-      expect(damerau?.positivos).toBe(20);
-      expect(damerau?.negativos).toBe(19_980);
+      expect(damerau?.positivos).toBe(60);
+      expect(damerau?.negativos).toBe(19_940);
       const noLimiar = damerau?.curva.find((p) => p.limiar === LIMIAR_PARECIDO);
       expect(noLimiar?.precisao).toBeGreaterThanOrEqual(0.9);
       expect(noLimiar?.revocacao).toBeGreaterThanOrEqual(0.9);

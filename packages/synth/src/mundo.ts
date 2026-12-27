@@ -15,6 +15,11 @@ export const PARAMETROS_MUNDO = {
   parceirosCarteira: 20,
   /** Inclui os parceiros de nome parecido com a carteira. */
   parceirosFora: 2000,
+  /**
+   * RN-11: parceiros de fora parecidos com a carteira que a CRP não conhece e que geram aviso. Mais de um, de parceiros
+   * diferentes da carteira, para a fila do cadastro do demo não esvaziar com a primeira decisão (#180).
+   */
+  parecidosDesconhecidos: 5,
   filiaisPorRegiao: { min: 2, max: 5 },
   analistasCentral: 4,
 } as const;
@@ -217,22 +222,27 @@ function gerarCarteira(
 }
 
 /**
- * RN-11: dois parceiros de fora com nome muito parecido com um da carteira (um erro de digitação, `nomeParecido`).
- * A CRP já conhece o primeiro (sem aviso); o segundo, não (o aviso deve aparecer).
+ * RN-11: parceiros de fora com nome muito parecido com um da carteira (um erro de digitação, `nomeParecido`), cada um
+ * de um parceiro diferente. A CRP já conhece o primeiro (sem aviso); os outros, não (o aviso deve aparecer, #180). A
+ * ordem dos sorteios é a mesma de quando havia um só desconhecido: os dois primeiros não mudam.
  */
 function gerarParecidos(
   a: Aleatorio,
   carteira: Omit<ParceiroCarteira, "codigo">[],
   nomesUsados: Set<string>,
 ): ForaRascunho[] {
-  const [primeiro, segundo] = a.embaralhar(carteira);
+  const [conhecido, ...outros] = a.embaralhar(carteira);
+  const desconhecidos = outros.slice(0, PARAMETROS_MUNDO.parecidosDesconhecidos);
+  if (desconhecidos.length < PARAMETROS_MUNDO.parecidosDesconhecidos) {
+    throw new RangeError("A carteira é menor que o número de parecidos desconhecidos.");
+  }
   const parecidoCom = (original: { nome: string }, conhecidoPelaCrp: boolean): ForaRascunho => {
     const nome = gerarNomeUnico(a, (x) => nomeParecido(x, original.nome), nomesUsados);
     return { nome, parecidoComNome: original.nome, conhecidoPelaCrp };
   };
   return [
-    parecidoCom(existe(primeiro, "parceiro da carteira"), true),
-    parecidoCom(existe(segundo, "parceiro da carteira"), false),
+    parecidoCom(existe(conhecido, "parceiro da carteira"), true),
+    ...desconhecidos.map((p) => parecidoCom(p, false)),
   ];
 }
 

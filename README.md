@@ -91,9 +91,9 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   do gabarito, com a mesma contagem por motivo, guardando a própria memória do que já criou
   ([funil.test.ts](packages/engine/src/funil.test.ts)).
 - **Resolução de entidades escolhida por avaliação, não por palpite.** O nome de fora a um erro de digitação de um
-  parceiro da carteira vira aviso (RN-11). Quatro medidas foram comparadas em 200 mundos sintéticos (400 parecidos
-  e ~400 mil outros nomes): Damerau-Levenshtein normalizada, com limiar 0,94, teve precisão 0,973 e revocação
-  0,980, contra 0,735 de revocação da Levenshtein, que conta a inversão de letras como dois erros. A curva sai de
+  parceiro da carteira vira aviso (RN-11). Quatro medidas foram comparadas em 200 mundos sintéticos (1.200
+  parecidos e ~400 mil outros nomes): Damerau-Levenshtein normalizada, com limiar 0,94, teve precisão 0,991 e
+  revocação 0,973, contra 0,721 de revocação da Levenshtein, que conta a inversão de letras como dois erros. A curva sai de
   `npm run avaliar:matching`, e a escolha está no [ADR-0005](docs/adr/0005-matching-de-parceiro-parecido.md). O
   aviso fecha o ciclo na tela do cadastro: a gestão diz se o nome é do parceiro (vira alias, e a grafia passa a nascer
   pela carteira) ou não (vira parceiro conhecido de fora), e o banco garante que um nome tenha um lugar só.
@@ -112,10 +112,10 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   (mediana de 7 repetições, `npm run medir:execucao`). Um hash de todas as tabelas depois de 3 dias gravados prova que
   o resultado não mudou ([ADR-0006](docs/adr/0006-carga-em-massa-por-json.md)).
 - **Orçamento de armazenamento medido, não suposto.** `npm run seed` grava os 60 dias úteis da semente 42 com as
-  equipes simuladas, como o demo vai nascer, e mede cada tabela. O banco fica com 255 MB, 50 % do plano gratuito.
+  equipes simuladas, como o demo vai nascer, e mede cada tabela. O banco fica com 257 MB, 50 % do plano gratuito.
   A medida mostrou que apagar a janela de 7 dias não devolvia espaço: sem compactar, eram 2,3 GB. Com um `VACUUM`
-  nas tabelas da janela depois de cada gravação, o banco para de crescer quando a janela enche e fica em 343 MB nos
-  mesmos 60 dias, perto dos 255 MB de dado vivo (#96).
+  nas tabelas da janela depois de cada gravação, o banco para de crescer quando a janela enche e fica em 372 MB nos
+  mesmos 60 dias, perto dos 257 MB de dado vivo (#96).
 - **Estados e destinos calculados por regra, conferidos contra o ERP simulado.** Uma função pura aplica o extrato
   aos protocolos da CRP: área e status sem apagar com vazio, data de conclusão fixa, reaberto com aviso, devolução
   antes do arquivo e quebras de regra apontadas. O teste compara as conclusões e reaberturas do motor com os eventos
