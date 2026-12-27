@@ -13,7 +13,7 @@ SemVer com release notes. O status de cada etapa também aparece no [README](../
 | 5   | **Camada analítica** (#8)                                 | Views do painel, anomalias e previsão com o erro medido, e um parágrafo de interpretação                                 | `v0.4.0` | ✅ pronta       |
 | 6   | **Interface web** (#9)                                    | As telas de `telas.md` com as personas e testes E2E dos fluxos do roteiro de 3 minutos                                   | `v0.5.0` | ✅ pronta       |
 | 7   | **Deploy** (#10)                                          | Aplicação no ar, preview por PR, cron diário e restauração semanal funcionando                                           | `v0.9.0` | 🚧 em andamento |
-| 8   | **README final** (#11)                                    | Resultados, aprendizados e GIF                                                                                           | `v1.0.0` | ⏳ planejada    |
+| 8   | **README final** (#11)                                    | Resultados, aprendizados e GIF                                                                                           | `v1.0.0` | 🚧 em andamento |
 
 ## O que o projeto mostra
 

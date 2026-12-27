@@ -20,7 +20,7 @@ semente.
 > fundação, o gerador do mundo sintético, o funil de regras, a resolução de entidades, a gravação dos estados,
 > destinos, histórico e auditoria dos protocolos, a camada analítica e a interface web com as personas, testada de
 > ponta a ponta. A Etapa 7, o demo no ar, está em andamento: o agendamento diário, a restauração semanal e as
-> migrations para a Neon já estão no código, à espera das contas no ar. Até lá, tudo roda na máquina de quem clona. Veja o
+> migrations para a Neon já estão no código, à espera das contas no ar. Da Etapa 8, os [resultados medidos](#resultados) e os [aprendizados](#aprendizados) já estão aqui. Até lá, tudo roda na máquina de quem clona. Veja o
 > [status por etapa](#status) e o [roteiro](docs/roadmap.md).
 
 ## O problema
@@ -199,6 +199,62 @@ estão em [docs/negocio-orvalia.md](docs/negocio-orvalia.md).
   dois dias pelo `pg` e confere que o banco fica igual, no hash, ao gravado no PGlite. Nenhum erro de conexão mostra a
   URL ([ADR-0002](docs/adr/0002-postgres-pglite-local-neon-no-ar.md), [postgres.ts](packages/db/src/postgres.ts)).
 
+## Resultados
+
+Medidos sobre o mundo sintético, e qualquer pessoa reproduz cada linha pelo comando ao lado. A régua é o gabarito do
+gerador, que não importa o motor: o código que avalia não é o código avaliado.
+
+| O que foi medido                    | Resultado                                                                                                                                  | Como reproduzir                                                                                            |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Qualidade de dados                  | O motor acha exatamente os defeitos que o gerador pôs no extrato, na linha certa, e nenhum outro                                           | [extrato.test.ts](packages/engine/src/extrato.test.ts)                                                     |
+| Funil de regras (RN-01)             | Em 10 dias, exatamente os protocolos novos do gabarito, com a mesma contagem por motivo                                                    | [funil.test.ts](packages/engine/src/funil.test.ts)                                                         |
+| Aviso de parceiro parecido (RN-11)  | Precisão 0,991 e revocação 0,973 (Damerau, limiar 0,94) em 200 mundos com 1.200 parecidos; a Levenshtein ficou em 0,721 de revocação       | `npm run avaliar:matching -- --sementes 200` ([ADR-0005](docs/adr/0005-matching-de-parceiro-parecido.md))  |
+| Anomalias de volume                 | 98 dos 100 picos plantados achados, com 11 alarmes falsos em 20 séries de 120 dias (precisão 0,899, revocação 0,980)                       | `npm run avaliar:anomalias -- --sementes 20 --dias 120` ([ADR-0007](docs/adr/0007-anomalias-de-volume.md)) |
+| Previsão de backlog                 | Erro médio de 11 protocolos em 1 dia e de 37 em 10 dias (2,2 % do backlog); nenhum dos 41 modelos comparados bateu o ingênuo               | `npm run avaliar:previsao -- --sementes 20 --dias 120` ([ADR-0010](docs/adr/0010-previsao-de-backlog.md))  |
+| Gravação de um dia (~40 mil linhas) | De 12,9 s para 5,7 s (mediana de 7 repetições), com o banco igual por hash antes e depois                                                  | `npm run medir:execucao -- --repeticoes 7` ([ADR-0006](docs/adr/0006-carga-em-massa-por-json.md))          |
+| Armazenamento em 60 dias            | 257 MB de dado vivo e 372 MB em operação, no 0,5 GB do plano gratuito; sem o `VACUUM` depois de cada gravação, eram 2,3 GB                 | `npm run seed -- --start 2026-01-05 --days 60 --seed 42` ([modelo de dados](docs/modelo-de-dados.md))      |
+| Testes                              | 949 no Vitest e 20 no roteiro de ponta a ponta, que falha com erro no console, violação de CSP ou de WCAG AA; tudo roda em cada PR         | `npm run check`, `npm run e2e`                                                                             |
+| Segurança                           | Auditoria do código e dos workflows antes do deploy, sem achado crítico ou alto; os 5 achados (2 médios, 2 baixos e 1 melhoria) corrigidos | [auditoria](docs/auditoria-de-seguranca.md)                                                                |
+
+Duas medidas só existem com o demo no ar e entram na Etapa 7: o tempo da simulação numa função serverless (#141) e uma
+semana do agendamento diário (#139).
+
+## Aprendizados
+
+Decisões revisitadas pelo caminho e o que cada uma ensinou:
+
+- **A régua também tem bug.** Na primeira avaliação do matching, nenhuma medida passava de 0,4 de precisão: o
+  gerador criava uns 3 nomes parecidos por acaso em cada mundo, e o gabarito não os conhecia. O motor estava sendo
+  punido por acertar. Antes de escolher a medida, foi preciso corrigir o gerador (#62). Com dado sintético, o
+  gabarito é código, e código precisa de teste.
+- **O limiar muda quando o custo do erro muda.** A detecção de anomalias usava 3,5, o valor de referência do método.
+  Quando o dia anômalo passou a exigir confirmação antes de gravar (#109), cada alarme falso virou trabalho para
+  alguém, e o limiar subiu para 4: 11 alarmes em vez de 19, para os mesmos 98 picos.
+- **O modelo mais simples ganhou.** Dos 41 modelos de previsão comparados, nenhum bateu o ingênuo ("amanhã igual a
+  hoje"). O painel mostra o ingênuo, com o erro medido em cada horizonte, em vez de um modelo mais sofisticado que
+  não acerta mais.
+- **Apagar não devolve espaço.** A janela de 7 dias apagava o extrato bruto, mas o banco continuava crescendo: 2,3 GB
+  em 60 dias. O `VACUUM` depois de cada gravação resolveu e mostrou outra armadilha: sem o privilégio `MAINTAIN`, o
+  Postgres pula a tabela sem erro, e por isso o motor confere o privilégio antes (#96).
+- **A mensagem de erro pode vazar o dado.** O erro de uma carga em massa trazia os parâmetros da consulta, que eram o
+  extrato inteiro do dia. Agora, toda mensagem que vai para o log ou para a auditoria passa por uma função que traz a
+  causa do Postgres e nunca os parâmetros (#101).
+- **O banco de teste não reproduz tudo.** O PGlite tem uma conexão só, e a corrida entre duas gravações nunca acontece
+  nele. O teste confere a ordem da trava, e o job "Postgres de verdade" roda o caminho do driver `pg` num Postgres de
+  verdade, como dono do banco sem superusuário.
+- **Na nuvem, quem migra não é superusuário.** Na Neon, o dono do banco é membro de todos os papéis com `ADMIN`. Um
+  gatilho que perguntasse "é membro do papel da aplicação?" trataria o dono como a aplicação. Os gatilhos passaram a
+  perguntar "usa os privilégios do papel?" (`pg_has_role(…, 'USAGE')`), e o CI passou a migrar sem superusuário
+  (#159).
+- **O que roda junto na máquina roda separado no ar.** Na máquina, o avanço do ERP e o motor dividem a mesma pasta. No
+  GitHub Actions, cada rodada tem o próprio disco, que some com ela. O último extrato entregue passou a ficar no banco
+  ([ADR-0015](docs/adr/0015-extrato-entregue-no-banco.md)). Pelo mesmo motivo de dar a cada parte só o que ela usa,
+  as migrations saíram do build da Vercel para o Actions, e a Vercel só conhece o login da aplicação
+  ([ADR-0017](docs/adr/0017-deploy-na-vercel-e-migrations-no-ar.md)).
+- **O demo precisa sobreviver ao visitante.** Com um nome só na fila de avisos, o primeiro visitante que o decidisse
+  esvaziava a fila até a restauração semanal. O mundo ganhou cinco parecidos desconhecidos (#180), e a avaliação do
+  matching foi refeita com eles.
+
 ## Arquitetura-alvo
 
 ```mermaid
@@ -228,7 +284,7 @@ flowchart LR
 | 5     | Camada analítica, anomalias e previsão (`v0.4.0`)      | ✅ pronta       |
 | 6     | Interface web com personas (`v0.5.0`)                  | ✅ pronta       |
 | 7     | Deploy, cron diário e restauração do demo (`v0.9.0`)   | 🚧 em andamento |
-| 8     | README final, resultados e release (`v1.0.0`)          | ⏳ planejada    |
+| 8     | README final, resultados e release (`v1.0.0`)          | 🚧 em andamento |
 
 A Etapa 1 está pronta: `npm run synth` gera o mundo (regiões, filiais, equipe e parceiros, com os nomes parecidos
 da RN-11), simula o ERP dia a dia por uma cadeia de Markov e entrega um extrato EXR em CSV por dia útil, com defeitos
@@ -325,6 +381,10 @@ A Etapa 7 (deploy, #10) está em andamento. O que dá para preparar antes das co
 Faltam as contas na Neon e na Vercel com o preview por PR (#159, #138), a semana do agendamento e o teste da
 restauração no ar (#139, #140), a medida da simulação numa função serverless (#141) e os cabeçalhos conferidos no
 ar (#142).
+
+A Etapa 8 começou pelos [resultados medidos](#resultados) e pelos [aprendizados](#aprendizados), com os números
+dos ADRs reunidos numa tabela. Faltam o GIF do roteiro de 3 minutos, o guia de estudos (#160) e a release
+`v1.0.0`, que vêm depois do demo no ar (#11).
 
 ## Stack
 
