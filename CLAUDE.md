@@ -114,6 +114,9 @@ Antes de mexer em regra, leia `docs/negocio-orvalia.md` (RN-01…RN-13) e `docs/
   login do operador vai a um dublê do GitHub (`apps/web/e2e/github-duble.ts`), por `ORV_GITHUB_DUBLE`, que a
   aplicação só aceita com `ORV_AMBIENTE=local` e endereço `http` de loopback: fora disso, o login do operador fica
   desligado. Nunca configure essa variável fora da máquina.
+- `npm run gif:roteiro`: compila e grava o roteiro de 3 minutos (`apps/web/e2e/gif/roteiro.gif.ts`, config
+  `playwright.gif.config.ts`, fora do CI) sobre o banco do E2E, pelos quadros do CDP, e converte com o `ffmpeg` do PATH
+  em `docs/img/roteiro.gif` (`scripts/gif-do-roteiro.ts`). Mudou uma tela do roteiro, refaça o GIF.
 - `npm run dev`: aplicação web (`apps/web`, Next.js) em `localhost:3000`. `npm run build` compila como no CI.
 - `@orvalia/db` exporta só domínio, esquema e `decidirConexao` (código puro). O cliente PGlite fica em
   `@orvalia/db/client`: a aplicação web não deve importá-lo, senão o build tenta empacotar caminhos de disco e o WASM.
