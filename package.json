@@ -35,7 +35,8 @@
     "avaliar:previsao": "npm run avaliar:previsao -w @orvalia/engine --",
     "medir:execucao": "npm run medir:execucao -w @orvalia/engine --",
     "seed": "npm run seed -w @orvalia/engine --",
-    "e2e": "npm run build -w @orvalia/web && npm run e2e -w @orvalia/web --"
+    "e2e": "npm run build -w @orvalia/web && npm run e2e -w @orvalia/web --",
+    "gif:roteiro": "npm run build -w @orvalia/web && npm run gif -w @orvalia/web && node scripts/gif-do-roteiro.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

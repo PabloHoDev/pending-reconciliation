@@ -18,6 +18,7 @@
     "next-env.d.ts",
     "next.config.ts",
     "playwright.config.ts",
+    "playwright.gif.config.ts",
     "src",
     "e2e",
     ".next/types/**/*.ts"
