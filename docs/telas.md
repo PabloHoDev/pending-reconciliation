@@ -41,6 +41,8 @@ O operador entra pela tela `/operador` (fora da navegação), com login do GitHu
 
 ## 3. Como o "mundo" da Orvalia anda no ar
 
+O demo fica em [orvalia-crp.vercel.app](https://orvalia-crp.vercel.app), com o banco no branch `main` da Neon.
+
 - O **calendário fictício** começa em `2026-01-05`, com 60 dias úteis já processados pelo seed. O painel nasce com
   histórico.
 - Todo dia útil (real), o agendamento roda: `synth` avança o ERP um dia → exporta o EXR → o motor grava → refresh da
@@ -51,7 +53,7 @@ O operador entra pela tela `/operador` (fora da navegação), com login do GitHu
 - **Cadastro na demo:** a persona da gestão decide avisos, troca analistas e tira ou devolve parceiros, e a próxima
   gravação já usa o cadastro novo. Incluir parceiro ou analista com nome novo é só do operador (RN-13).
 - **Restauração do demo:** uma vez por semana (e sob demanda pelo operador), o branch de banco de produção é reiniciado a
-  partir do branch `seed` (ADR-0002). As edições somem e o mundo volta ao estado conhecido.
+  partir do branch `seed` (ADR-0016). As edições somem e o mundo volta ao estado conhecido.
 - **Proteções de uma demo pública** ([ADR-0004](adr/0004-seguranca-do-demo-publico.md)): limite de taxa por IP nas
   edições, nas simulações e nos downloads; uma simulação por vez, com cache; estágios só de uma lista fechada;
   observações de até 280 caracteres, exibidas como texto; planilhas exportadas sem fórmula vinda de visitante; nada

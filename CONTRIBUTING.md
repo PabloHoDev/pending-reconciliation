@@ -78,11 +78,12 @@ git config core.hooksPath .githooks
 | Ambiente        | Banco                                                                  | Deploy                |
 | --------------- | ---------------------------------------------------------------------- | --------------------- |
 | Local           | PGlite em `.pglite/`, servido por `npm run db:servir` para a aplicação | `npm run dev`         |
-| Preview         | Branch Neon por PR                                                     | Automático a cada PR  |
+| Preview         | Sem banco por enquanto (branch Neon por PR em #228)                    | Automático a cada PR  |
 | Produção (demo) | Branch Neon `main`                                                     | Só a partir da `main` |
 
-Hoje só o ambiente local existe: não há banco nem aplicação no ar. Preview e produção chegam na Etapa 7 do
-[roteiro](docs/roadmap.md) (#138). Em todos eles os dados são sintéticos, gerados pela semente.
+A produção está no ar desde 28/12/2026, em https://orvalia-crp.vercel.app, com o banco no branch `main` da Neon. O
+preview de cada PR tem a aplicação, mas ainda não tem banco (#228). Em todos os ambientes os dados são sintéticos,
+gerados pela semente.
 
 Seed, testes e experimentos **nunca** rodam contra produção.
 
@@ -114,15 +115,17 @@ O `seed` é o pai e o `main` é filho dele, sem filhos próprios: os previews po
    projeto na variável `NEON_PROJECT_ID`, e disparar "Restauração do demo": o `main` recebe o mundo e os logins.
 6. Criar o environment `preview`, sem restrição de branch, com `NEON_API_KEY` e `NEON_HOST_PRODUCAO`, para o
    workflow "Migrations do preview".
-7. Na Vercel, importar o repositório com o _Root Directory_ `apps/web` e conectar a integração gerenciada pela Neon:
-   papel `orv_app`, banco `neondb`, branch de produção `main` e "Automatically delete obsolete Neon branches" ligado.
+7. Na Vercel, importar o repositório com o _Root Directory_ `apps/web`. **Não** instalar a integração da Neon pelo
+   Marketplace: ela cria um banco novo, com o dono (emenda do ADR-0017). A `DATABASE_URL` entra à mão no passo 8.
    A Vercel não recebe a URL do dono, e nenhum comando de build migra (ADR-0017).
    A instalação vem do `apps/web/vercel.json`: `npm ci --ignore-scripts` na raiz do monorepo, porque o `npm install`
    de dentro do `apps/web` só instala as dependências dele, sem o TypeScript e o Vitest da raiz, e o build falha. O
    Node vem do `engines` do `apps/web/package.json` (24). Deixe o _Install Command_ do painel no padrão.
    As funções rodam em São Paulo (`"regions": ["gru1"]` no mesmo arquivo), a região da Neon: no padrão da Vercel
    (`iad1`, Washington), cada consulta cruzaria o continente, e o painel levava 3,3 s.
-8. Preencher as variáveis da Vercel (tabela abaixo), fazer o deploy da `main` e conferir os cabeçalhos no ar (#142).
+8. Preencher as variáveis da Vercel (tabela abaixo), cada uma só no ambiente da sua coluna, fazer o redeploy da
+   `main` e conferir os cabeçalhos no ar (#142). Variável alterada só vale no deploy seguinte. Se a produção recusar
+   a conexão, o log de execução da Vercel diz por quê: o `decidirConexao` nunca mostra a URL.
 
 O login da aplicação, no SQL Editor do branch `seed`, com uma senha gerada na hora:
 
@@ -132,14 +135,14 @@ GRANT orv_web TO orv_app;                                                       
 GRANT orv_cadastro, orv_simulacao, orv_operador TO orv_app WITH INHERIT FALSE, SET TRUE; -- só por SET LOCAL ROLE
 ```
 
-| Variável da Vercel                      | Produção                                      | Preview                                    |
-| --------------------------------------- | --------------------------------------------- | ------------------------------------------ |
-| `DATABASE_URL`                          | da integração (`orv_app`, com pooler)         | da integração, por deploy                  |
-| `ORV_AMBIENTE`                          | `producao`                                    | `preview`                                  |
-| `ORV_HOST_PRODUCAO`                     | host do `main` (com ou sem `-pooler`)         | o mesmo                                    |
-| `SESSION_SECRET`, `RATE_LIMIT_SECRET`   | gerados com `openssl rand -base64 32`         | outros, gerados para o preview             |
-| `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`  | do OAuth App de produção                      | vazios: o login do operador fica desligado |
-| `OPERATOR_GITHUB_ID`, `ORV_ACOES_TOKEN` | o ID numérico do operador e o token das ações | vazios                                     |
+| Variável da Vercel                      | Produção                                                      | Preview                                    |
+| --------------------------------------- | ------------------------------------------------------------- | ------------------------------------------ |
+| `DATABASE_URL`                          | `orv_app` no host do `main` com `-pooler` e `sslmode=require` | ainda nenhuma (#228)                       |
+| `ORV_AMBIENTE`                          | `producao`                                                    | `preview`                                  |
+| `ORV_HOST_PRODUCAO`                     | host do `main` (com ou sem `-pooler`)                         | o mesmo                                    |
+| `SESSION_SECRET`, `RATE_LIMIT_SECRET`   | 32 bytes aleatórios em base64 (`openssl rand -base64 32`)     | outros, gerados para o preview             |
+| `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`  | do OAuth App de produção                                      | vazios: o login do operador fica desligado |
+| `OPERATOR_GITHUB_ID`, `ORV_ACOES_TOKEN` | o ID numérico do operador e o token das ações                 | vazios                                     |
 
 **Migrations no ar.** Ninguém migra à mão. O push na `main` que traz migration roda "Migrations no ar"
 (`migrations.yml`): primeiro o `seed`, depois o `main`, no grupo de concorrência do agendamento. O PR com migration roda
