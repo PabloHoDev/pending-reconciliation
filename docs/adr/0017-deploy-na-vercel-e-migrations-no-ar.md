@@ -1,6 +1,6 @@
 # ADR-0017 · Deploy na Vercel com o login da aplicação, e migrations pelo GitHub Actions
 
-- **Status:** aceito
+- **Status:** aceito, com a emenda de 28/12/2026 (no fim)
 - **Data:** 2026-12-26
 
 ## Contexto
@@ -65,3 +65,22 @@ mude de um branch para outro: a URL do dono de um preview pode valer também na 
 - A migration que quebra o código anterior é defeito, mesmo que o PR passe: a revisão confere o item 3.
 - O `seed-neon.yml` (#159) continua com a `NEON_SEED_URL` guardada no environment `seed`. Passá-lo para a URL pedida
   à API é pequeno, mas fica fora deste ADR.
+
+## Emenda (28/12/2026): sem a integração da Neon
+
+No deploy, a integração gerenciada pela Neon não estava mais disponível pelo console da Neon: o botão leva ao
+Marketplace da Vercel, e a integração de lá (a gerenciada pela Vercel) cria um banco Neon novo e vazio, numa
+organização separada, com as variáveis do dono desse banco. As duas coisas contrariam o item 1. O banco criado assim
+foi apagado, e o desenho mudou em três pontos:
+
+- **A `DATABASE_URL` da produção é cadastrada à mão na Vercel**, só no ambiente Production: o `orv_app` no host do
+  `main` com o pooler, com `sslmode=require`. O item 1 continua valendo, sem a integração no meio. A senha do
+  `orv_app` fica fora do repositório, no gerenciador de senhas do dono.
+- **Os previews ficam sem banco** até o GitHub Actions criar um branch da Neon por PR e entregar a URL à Vercel só
+  para a branch do PR (#228). Até lá, as telas que consultam o banco dão erro no preview, e o `migrations-preview.yml`
+  esgota a espera num PR com migration (o job não é obrigatório).
+- **As funções rodam em São Paulo** (`"regions": ["gru1"]` no `apps/web/vercel.json`), a região da Neon. No padrão da
+  Vercel (`iad1`), cada consulta cruzava o continente: o painel levava 3,3 s e passou a 1,1 s (#212).
+
+A trava do ADR-0002 pegou no ar um engano de configuração: com o `ORV_HOST_PRODUCAO` de outro branch, a produção
+recusou a `DATABASE_URL` em vez de conectar.
