@@ -117,6 +117,9 @@ O `seed` é o pai e o `main` é filho dele, sem filhos próprios: os previews po
 7. Na Vercel, importar o repositório com o _Root Directory_ `apps/web` e conectar a integração gerenciada pela Neon:
    papel `orv_app`, banco `neondb`, branch de produção `main` e "Automatically delete obsolete Neon branches" ligado.
    A Vercel não recebe a URL do dono, e nenhum comando de build migra (ADR-0017).
+   A instalação vem do `apps/web/vercel.json`: `npm ci --ignore-scripts` na raiz do monorepo, porque o `npm install`
+   de dentro do `apps/web` só instala as dependências dele, sem o TypeScript e o Vitest da raiz, e o build falha. O
+   Node vem do `engines` do `apps/web/package.json` (24). Deixe o _Install Command_ do painel no padrão.
 8. Preencher as variáveis da Vercel (tabela abaixo), fazer o deploy da `main` e conferir os cabeçalhos no ar (#142).
 
 O login da aplicação, no SQL Editor do branch `seed`, com uma senha gerada na hora:
