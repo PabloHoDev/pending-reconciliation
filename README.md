@@ -23,6 +23,11 @@ semente.
 > migrations para a Neon já estão no código, à espera das contas no ar. Da Etapa 8, os [resultados medidos](#resultados) e os [aprendizados](#aprendizados) já estão aqui. Até lá, tudo roda na máquina de quem clona. Veja o
 > [status por etapa](#status) e o [roteiro](docs/roadmap.md).
 
+![O roteiro de 3 minutos: o painel com a anomalia, a simulação recusada pela trava, o DEVOLVIDO do hub e da Central, o "Simular agora" e a trilha do protocolo](docs/img/roteiro.gif)
+
+_O roteiro de 3 minutos, gravado pelo `npm run gif:roteiro` sobre os mesmos 11 dias da semente 42 dos testes de
+ponta a ponta._
+
 ## O problema
 
 Todo dia o ERP da Orvalia exporta um extrato com cerca de 40 mil repasses. A Central de Repasses Pendentes (CRP)
@@ -383,8 +388,8 @@ restauração no ar (#139, #140), a medida da simulação numa função serverle
 ar (#142).
 
 A Etapa 8 começou pelos [resultados medidos](#resultados) e pelos [aprendizados](#aprendizados), com os números
-dos ADRs reunidos numa tabela. Faltam o GIF do roteiro de 3 minutos, o guia de estudos (#160) e a release
-`v1.0.0`, que vêm depois do demo no ar (#11).
+dos ADRs reunidos numa tabela, e pelo GIF do roteiro de 3 minutos, no topo. Faltam o guia de estudos (#160) e a
+release `v1.0.0`, que vem depois do demo no ar (#11).
 
 ## Stack
 
@@ -456,6 +461,7 @@ npm run medir:execucao -- --repeticoes 7    # tempo de cada etapa da gravação 
 npm run db:servir   # serve o .pglite/ pelo protocolo do Postgres em 127.0.0.1:5433, para a aplicação
 npm run dev         # aplicação web em http://localhost:3000 (com o db:servir e o apps/web/.env.local)
 npm run build       # build de produção da aplicação, igual ao CI
+npm run gif:roteiro # build e o GIF do roteiro em docs/img/roteiro.gif (precisa do ffmpeg)
 npm run e2e         # build e roteiro de 3 minutos no Playwright, com axe, sobre 11 dias semeados (#136)
 ```
 

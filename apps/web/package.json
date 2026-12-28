@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit -p tsconfig.json",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "gif": "playwright test -c playwright.gif.config.ts"
   },
   "dependencies": {
     "@orvalia/db": "0.0.0",
