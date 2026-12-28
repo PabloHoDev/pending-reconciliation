@@ -120,6 +120,8 @@ O `seed` é o pai e o `main` é filho dele, sem filhos próprios: os previews po
    A instalação vem do `apps/web/vercel.json`: `npm ci --ignore-scripts` na raiz do monorepo, porque o `npm install`
    de dentro do `apps/web` só instala as dependências dele, sem o TypeScript e o Vitest da raiz, e o build falha. O
    Node vem do `engines` do `apps/web/package.json` (24). Deixe o _Install Command_ do painel no padrão.
+   As funções rodam em São Paulo (`"regions": ["gru1"]` no mesmo arquivo), a região da Neon: no padrão da Vercel
+   (`iad1`, Washington), cada consulta cruzaria o continente, e o painel levava 3,3 s.
 8. Preencher as variáveis da Vercel (tabela abaixo), fazer o deploy da `main` e conferir os cabeçalhos no ar (#142).
 
 O login da aplicação, no SQL Editor do branch `seed`, com uma senha gerada na hora:
