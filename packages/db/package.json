@@ -20,8 +20,8 @@
     "drizzle-kit": "0.31.11"
   },
   "dependencies": {
-    "@electric-sql/pglite": "0.6.3",
-    "@electric-sql/pglite-socket": "0.3.4",
+    "@electric-sql/pglite": "0.6.4",
+    "@electric-sql/pglite-socket": "0.3.5",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1"
   }
