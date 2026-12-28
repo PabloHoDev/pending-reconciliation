@@ -9,6 +9,9 @@ Motor de conciliação diária de repasses pendentes da **Orvalia Distribuição
 dados e aplicação web para operar o processo de ponta a ponta. Tudo roda com **dados sintéticos** gerados por
 semente.
 
+**Demo no ar:** [orvalia-crp.vercel.app](https://orvalia-crp.vercel.app). O mundo avança um dia útil por dia, de
+segunda a sexta, e volta ao estado de fábrica todo domingo. As edições dos visitantes duram até lá.
+
 > [!NOTE]
 > **Projeto de portfólio, com dados 100% sintéticos.** A Orvalia, as regiões, os parceiros, os analistas e os
 > repasses são inventados por um gerador ([`packages/synth`](packages/synth)), sempre os mesmos para a mesma semente
@@ -19,8 +22,9 @@ semente.
 > **Situação:** em construção. As Etapas 0 a 6 de um roteiro que vai da 0 à 8 estão prontas (release `v0.5.0`): a
 > fundação, o gerador do mundo sintético, o funil de regras, a resolução de entidades, a gravação dos estados,
 > destinos, histórico e auditoria dos protocolos, a camada analítica e a interface web com as personas, testada de
-> ponta a ponta. A Etapa 7, o demo no ar, está em andamento: o agendamento diário, a restauração semanal e as
-> migrations para a Neon já estão no código, à espera das contas no ar. Da Etapa 8, os [resultados medidos](#resultados) e os [aprendizados](#aprendizados) já estão aqui. Até lá, tudo roda na máquina de quem clona. Veja o
+> ponta a ponta. A Etapa 7 pôs o demo no ar em 28/12/2026, na Vercel com o banco na Neon, com o agendamento diário
+> e a restauração semanal rodando; faltam o banco por PR no preview e a semana do agendamento no ar. Da Etapa 8, os
+> [resultados medidos](#resultados) e os [aprendizados](#aprendizados) já estão aqui. Veja o
 > [status por etapa](#status) e o [roteiro](docs/roadmap.md).
 
 ![O roteiro de 3 minutos: o painel com a anomalia, a simulação recusada pela trava, o DEVOLVIDO do hub e da Central, o "Simular agora" e a trilha do protocolo](docs/img/roteiro.gif)
@@ -368,7 +372,7 @@ A Etapa 6 também está pronta:
 A Etapa 6 fecha a release
 [`v0.5.0`](https://github.com/PabloHoDev/pending-reconciliation/releases/tag/v0.5.0).
 
-A Etapa 7 (deploy, #10) está em andamento. O que dá para preparar antes das contas no ar já está no código:
+A Etapa 7 (deploy, #10) pôs o demo no ar em 28/12/2026, em [orvalia-crp.vercel.app](https://orvalia-crp.vercel.app). No código:
 
 - as migrations com o dono do banco sem superusuário, como na Neon, provadas no PGlite e no Postgres do CI (#159);
 - o workflow manual do seed no branch `seed` da Neon, com a medida do tamanho no resumo (#159);
@@ -383,9 +387,17 @@ A Etapa 7 (deploy, #10) está em andamento. O que dá para preparar antes das co
 - a [auditoria de segurança](docs/auditoria-de-seguranca.md) do código e dos workflows, sem achado crítico ou alto, e
   o `npm audit` no CI (#142).
 
-Faltam as contas na Neon e na Vercel com o preview por PR (#159, #138), a semana do agendamento e o teste da
-restauração no ar (#139, #140), a medida da simulação numa função serverless (#141) e os cabeçalhos conferidos no
-ar (#142).
+No ar:
+
+- o banco na Neon, em São Paulo: o seed de 60 dias no branch `seed`, em 61 minutos e com 257 MB, e o `main` restaurado
+  dele, com os logins `orv_app` e `orv_agendamento` (#159, #140);
+- o agendamento diário, que já gravou os primeiros dias na produção (#139);
+- a aplicação na Vercel com as funções em São Paulo, a `DATABASE_URL` do `orv_app` cadastrada à mão e os cabeçalhos
+  de segurança conferidos (#138, #142, [emenda do ADR-0017](docs/adr/0017-deploy-na-vercel-e-migrations-no-ar.md)).
+
+Faltam o banco por PR no preview, criado pelo GitHub Actions (#228), a semana do agendamento e a primeira restauração
+de domingo no ar (#139, #140), a medida da simulação numa função serverless (#141) e o login do operador, com o OAuth
+App do GitHub e o token das ações.
 
 A Etapa 8 começou pelos [resultados medidos](#resultados) e pelos [aprendizados](#aprendizados), com os números
 dos ADRs reunidos numa tabela, e pelo GIF do roteiro de 3 minutos, no topo. Faltam o guia de estudos (#160) e a
@@ -393,14 +405,14 @@ release `v1.0.0`, que vem depois do demo no ar (#11).
 
 ## Stack
 
-| Camada     | Em uso                                                                                     | Planejado                        |
-| ---------- | ------------------------------------------------------------------------------------------ | -------------------------------- |
-| Linguagem  | TypeScript estrito, Node.js 24, npm workspaces                                             |                                  |
-| Banco      | Postgres via PGlite (local e testes) e driver `pg`, Drizzle ORM e migrations               | Neon no ar, com um branch por PR |
-| Aplicação  | Next.js (App Router), React, Tailwind CSS, shadcn/ui e ECharts; Zod nos contratos do motor |                                  |
-| Testes     | Vitest; Playwright e axe-core no roteiro de ponta a ponta                                  |                                  |
-| Qualidade  | ESLint, Prettier, GitHub Actions, Gitleaks, CodeQL, Dependabot                             |                                  |
-| Hospedagem |                                                                                            | Vercel e GitHub Actions agendado |
+| Camada     | Em uso                                                                                     | Planejado                       |
+| ---------- | ------------------------------------------------------------------------------------------ | ------------------------------- |
+| Linguagem  | TypeScript estrito, Node.js 24, npm workspaces                                             |                                 |
+| Banco      | Postgres via PGlite (local e testes) e driver `pg`, Drizzle ORM e migrations; Neon no ar   | Um branch da Neon por PR (#228) |
+| Aplicação  | Next.js (App Router), React, Tailwind CSS, shadcn/ui e ECharts; Zod nos contratos do motor |                                 |
+| Testes     | Vitest; Playwright e axe-core no roteiro de ponta a ponta                                  |                                 |
+| Qualidade  | ESLint, Prettier, GitHub Actions, Gitleaks, CodeQL, Dependabot                             |                                 |
+| Hospedagem | Vercel (funções em São Paulo) e GitHub Actions agendado                                    |                                 |
 
 ## Decisões de arquitetura
 

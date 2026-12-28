@@ -336,6 +336,10 @@ A linha dos 60 dias com o `VACUUM` diário foi medida de novo com a caixa de sa�
 `audit.avisos` (antes deles, 343,0 MB e 255,4 MB). O espaço livre antes do `VACUUM FULL` varia mais que o dado vivo, de
 uma rodada para outra, e o tempo varia com a máquina.
 
+Na Neon (28/12/2026, workflow "Seed do demo na Neon", #159), o mesmo seed deu o mesmo resultado (54 dias gravados,
+6 recusados, 40 devoluções) e 257,0 MB depois do `VACUUM FULL`, mas levou 61 minutos: o runner do GitHub fica nos
+EUA, e cada `UPDATE` de protocolo do motor e das equipes paga uma ida e volta até `sa-east-1` (#209).
+
 O banco em operação fica perto do dado vivo, mais ~115 MB de espaço livre que o dia seguinte reaproveita: 372 MB, 73 %
 de 0,5 GB, com a janela de 7 dias mantida. Na Neon o autovacuum faz o mesmo papel, e o `VACUUM` do motor garante que ele
 não fique para trás depois das ~120 mil linhas apagadas por dia. O seed continua terminando com `VACUUM FULL`, para o
