@@ -146,8 +146,31 @@ describe("abas da gravação batem com as contagens de audit (#128)", () => {
 
   it("resumo: as contagens e o funil da execução", async () => {
     const { linhas } = await consultarAba(conexao.db, gravada, "resumo", null);
-    expect(linhas).toContainEqual(["Contagem: novos", gravada.contagens["novos"]]);
+    expect(linhas).toContainEqual(["Contagem: Novos", gravada.contagens["novos"]]);
     expect(linhas).toContainEqual(["Situação", "Gravada"]);
+  });
+
+  it("só a coluna em reais é de moeda, e o resumo mostra as datas como a tela (#240)", async () => {
+    const resumo = await consultarAba(conexao.db, gravada, "resumo", null);
+    expect(resumo.colunas.filter((c) => c.moeda)).toEqual([]);
+    const [ano, mes, dia] = gravada.dia.split("-");
+    expect(resumo.linhas).toContainEqual(["Dia de negócio", `${dia}/${mes}/${ano}`]);
+    const inicio = resumo.linhas.find(([item]) => item === "Início")?.[1];
+    expect(inicio).toMatch(/^\d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}$/);
+    for (const aba of ["novos", "conclusao", "arquivo", "devolucao"] as const) {
+      const { colunas } = await consultarAba(conexao.db, gravada, aba, lerPaginacao({}));
+      expect(
+        colunas.filter((c) => c.moeda).map((c) => c.titulo),
+        aba,
+      ).toEqual(["Valor (R$)"]);
+    }
+    for (const aba of ["atualizacoes", "por-parceiro"] as const) {
+      const { colunas } = await consultarAba(conexao.db, gravada, aba, lerPaginacao({}));
+      expect(
+        colunas.filter((c) => c.moeda),
+        aba,
+      ).toEqual([]);
+    }
   });
 });
 

@@ -47,7 +47,7 @@ const ABAS_COM_PROTOCOLO_NA_CRP: readonly AbaDaExecucao[] = [
 function valorDaCelula(coluna: ColunaDaAba, valor: Celula, comLink: boolean) {
   if (valor === null) return "—";
   if (typeof valor === "number") {
-    return coluna.chave === "valor" ? formatarMoeda(valor) : formatarNumero(valor);
+    return coluna.moeda === true ? formatarMoeda(valor) : formatarNumero(valor);
   }
   if (coluna.chave !== "protocolo") return valor;
   const protocolo = comLink ? lerProtocolo(valor) : undefined;
