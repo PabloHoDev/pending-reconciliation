@@ -40,6 +40,12 @@ import { editarCampo } from "./acoes";
 
 export const metadata: Metadata = { title: "Acompanhamento" };
 
+/**
+ * A simulação pela tela roda nesta função (#141): 7,7 s no ar, contra 300 s do plano. O limite explícito faz uma
+ * simulação travada falhar em um minuto, em vez de segurar a trava da simulação (uma por vez) por cinco.
+ */
+export const maxDuration = 60;
+
 const CAMINHO = "/acompanhamento";
 
 /** A equipe que a persona edita nesta guia: a Central em qualquer região; o hub só na própria (RN-09). */

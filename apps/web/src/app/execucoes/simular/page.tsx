@@ -11,6 +11,12 @@ export const metadata: Metadata = { title: "Simular" };
 // O dia de partida é o da última gravação: a página lê o banco a cada pedido, nunca no build.
 export const dynamic = "force-dynamic";
 
+/**
+ * A simulação pela tela roda nesta função (#141): 7,7 s no ar, contra 300 s do plano. O limite explícito faz uma
+ * simulação travada falhar em um minuto, em vez de segurar a trava da simulação (uma por vez) por cinco.
+ */
+export const maxDuration = 60;
+
 export default async function Simular() {
   const origem = await origemDosDados(await bancoDaAplicacao());
   const dia = origem.diaDeNegocio;
