@@ -130,10 +130,21 @@ CONFLICT DO UPDATE` atômico), não em memória: numa função serverless cada r
 - `.env.example` ganha `RATE_LIMIT_SECRET` e troca `OPERATOR_GITHUB_LOGIN` por `OPERATOR_GITHUB_ID`.
 - A Etapa 6 (#9) implementa os itens 2 a 6, com os testes citados. A Etapa 7 (#10) implementa o item 7 e confere os
   cabeçalhos no ar. Os papéis do banco entram pela #31, e a trava de conexão pela #32.
-- O tempo da simulação dentro de uma função serverless precisa ser medido. Na Etapa 4 só deu para medir no local:
+- O tempo da simulação dentro de uma função serverless precisava ser medido. Na Etapa 4 só deu para medir no local:
   de 12 a 24 s sobre ~41 mil linhas no PGlite, quase tudo carga do `raw` e do `staging`. Com a carga em massa
-  (#61, ADR-0006), a gravação de um dia caiu para ~6 s no PGlite local. A medida na
-  plataforma fica para o deploy (Etapa 7, #10). Se não couber no limite, a simulação passa a ler o resultado
-  pré-calculado pelo agendamento, e este ADR é revisto.
+  (#61, ADR-0006), a gravação de um dia caiu para ~6 s no PGlite local. **Medido no ar em 29/12/2026 (#141)**, na
+  Vercel em São Paulo (`gru1`) contra a Neon em `sa-east-1`, pela tela Simular:
+
+  | Caso                                       |    Tempo | Etapas que pesam                                        |
+  | ------------------------------------------ | -------: | ------------------------------------------------------- |
+  | Extrato inteiro (44.819 linhas), sem cache |    7,7 s | `raw` 2,2 s, `staging` 1,3 s, registro do funil 1,0 s   |
+  | A mesma simulação de novo (cache)          | imediato | nenhuma: devolve a execução guardada, sem rodar o motor |
+  | Extrato filtrado, recusado pela trava      |   786 ms | leitura e limpeza; para antes do funil                  |
+
+  O plano Hobby, com o Fluid compute (padrão dos projetos novos), dá até 300 s por função. A simulação cabe com
+  folga, e o plano B (ler o resultado pré-calculado pelo agendamento) não é preciso. As páginas que disparam a
+  simulação (`/execucoes/simular` e `/acompanhamento`) fixam `maxDuration = 60`: uma simulação travada falha em um
+  minuto, em vez de segurar a trava da simulação, que deixa rodar uma por vez, por cinco.
+
 - Um visitante determinado ainda consegue escrever algo ruim numa observação antes de bater no limite. O risco é
   aceito: o texto é curto, auditado e some na restauração.
