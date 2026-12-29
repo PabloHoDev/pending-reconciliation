@@ -4,6 +4,10 @@ import { AlertTriangle } from "lucide-react";
 import type { ReactNode } from "react";
 import { CabecalhoDaTela } from "@/components/cabecalho-da-tela";
 import {
+  ListaDeDiasSemGravacao,
+  NOMES_DOS_MOTIVOS,
+} from "@/components/execucoes/dias-sem-gravacao";
+import {
   GraficoDeBacklog,
   GraficoDeControle,
   GraficoDeThroughput,
@@ -21,6 +25,7 @@ import { degrausDoFunil, enderecoDaExecucao, NOMES_DAS_METRICAS } from "@/lib/pa
 import { cn } from "@/lib/utils";
 import { origemDosDados } from "@/servidor/acompanhamento";
 import { bancoDaAplicacao } from "@/servidor/banco";
+import { lerDiasSemGravacao } from "@/servidor/execucoes";
 import { consultarPainel, type DadosDoPainel } from "@/servidor/painel";
 
 export const metadata: Metadata = { title: "Painel CRP" };
@@ -193,8 +198,17 @@ function Anomalias({ volume }: { volume: DadosDoPainel["volume"] }) {
 
 export default async function PaginaDoPainel() {
   const db = await bancoDaAplicacao();
-  const [dados, origem] = await Promise.all([consultarPainel(db), origemDosDados(db)]);
+  const [dados, origem, semGravacao] = await Promise.all([
+    consultarPainel(db),
+    origemDosDados(db),
+    lerDiasSemGravacao(db),
+  ]);
   const { indicadores: k } = dados;
+  // No gráfico do backlog, só os dias já cobertos por uma gravação: o que ainda espera fica depois do último dia
+  // gravado, onde começa a previsão.
+  const lacunasDoBacklog = semGravacao
+    .filter((d) => d.cobertoPor !== null)
+    .map((d) => ({ dia: d.dia, motivo: NOMES_DOS_MOTIVOS[d.motivo] }));
 
   return (
     <>
@@ -314,16 +328,23 @@ export default async function PaginaDoPainel() {
               : `Os próximos ${dados.previsao.pontos.length} dias úteis pelo modelo ${dados.previsao.modelo ?? ""}, com o erro médio medido em cada horizonte (ADR-0010).`
           }
         >
-          <GraficoDeBacklog backlog={dados.backlog} previsao={dados.previsao.pontos} />
+          <GraficoDeBacklog
+            backlog={dados.backlog}
+            previsao={dados.previsao.pontos}
+            semGravacao={lacunasDoBacklog}
+          />
           <Numeros
             colunas={["Dia", "No acompanhamento", "Previsto", "Erro médio"]}
             linhas={[
-              ...dados.backlog.map((p) => [
-                formatarData(p.dia),
-                formatarNumero(p.abertos),
-                "—",
-                "—",
-              ]),
+              ...[
+                ...dados.backlog.map((p) => ({ dia: p.dia, texto: formatarNumero(p.abertos) })),
+                ...lacunasDoBacklog.map((d) => ({
+                  dia: d.dia,
+                  texto: `sem gravação (${d.motivo})`,
+                })),
+              ]
+                .sort((a, b) => a.dia.localeCompare(b.dia))
+                .map((p) => [formatarData(p.dia), p.texto, "—", "—"]),
               ...dados.previsao.pontos.map((p) => [
                 formatarData(p.dia),
                 "—",
@@ -332,6 +353,14 @@ export default async function PaginaDoPainel() {
               ]),
             ]}
           />
+        </Secao>
+
+        <Secao
+          className="lg:col-span-3"
+          titulo="Dias úteis sem gravação"
+          descricao="O motor recusa o extrato suspeito e o volume fora do normal sem confirmação. Nada se perde: o extrato seguinte traz o movimento, mas o dia fica sem a própria foto no painel (#250)."
+        >
+          <ListaDeDiasSemGravacao dias={semGravacao} />
         </Secao>
       </div>
     </>

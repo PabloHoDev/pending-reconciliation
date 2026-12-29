@@ -587,3 +587,114 @@ export async function diaEsperandoConfirmacao(
     volumes: descreverVolumesForaDoNormal(recusa.anomalia),
   };
 }
+
+/** Por que um dia útil ficou sem gravação (#250). */
+export type MotivoSemGravacao = "trava" | "volume" | "erro" | "em_andamento" | "nao_tentada";
+
+/**
+ * Um dia útil sem gravação concluída, entre a primeira gravação e o último dia que o motor tentou gravar (#250). O
+ * extrato é a foto inteira do ERP: o movimento do dia entra na gravação seguinte, que o cobre. Sem ela, o dia ainda
+ * espera. O painel não inventa a foto que falta: o dia aparece como lacuna, com o motivo.
+ */
+export interface DiaSemGravacao {
+  dia: string;
+  motivo: MotivoSemGravacao;
+  /** A última tentativa de gravação do dia; nula quando ninguém tentou gravar. */
+  execucaoId: string | null;
+  /** O motivo numa frase. */
+  detalhe: string;
+  /** A gravação seguinte, que trouxe o movimento do dia; nula enquanto ela não existir. */
+  cobertoPor: { dia: string; execucaoId: string } | null;
+}
+
+function motivoSemGravacao(codigo: number | null, situacao: string | null): MotivoSemGravacao {
+  if (situacao === null) return "nao_tentada";
+  if (codigo === 2) return "trava";
+  if (codigo === 4) return "volume";
+  if (situacao === "em_andamento") return "em_andamento";
+  return "erro";
+}
+
+function detalheSemGravacao(motivo: MotivoSemGravacao, anomalia: unknown): string {
+  switch (motivo) {
+    case "trava":
+      return "Recusado pelas travas: extrato velho ou filtrado (seção 4).";
+    case "volume": {
+      const volumes = descreverVolumesForaDoNormal(anomalia);
+      return `Recusado pelo volume fora do normal, sem confirmação${volumes === "" ? "" : ` (${volumes})`}.`;
+    }
+    case "erro":
+      return "A tentativa de gravação terminou com erro.";
+    case "em_andamento":
+      return "A gravação do dia ainda está em andamento.";
+    case "nao_tentada":
+      return "Nenhuma gravação foi tentada no dia.";
+  }
+}
+
+/**
+ * Os dias úteis (segunda a sexta, como o calendário da Orvalia) sem gravação concluída, do mais antigo ao mais
+ * recente, entre a primeira gravação e o último dia que o motor tentou gravar (#250).
+ */
+export async function lerDiasSemGravacao(db: BancoDaAplicacao): Promise<DiaSemGravacao[]> {
+  const gravadas = sql.join(
+    SITUACOES_GRAVADAS.map((s) => sql`${s}`),
+    sql`, `,
+  );
+  const dias = await comoOrvWeb(db, (tx) =>
+    linhas<{
+      dia: string;
+      execucao_id: string | null;
+      codigo_saida: number | null;
+      situacao: string | null;
+      anomalia: unknown;
+      coberto_dia: string | null;
+      coberto_id: string | null;
+    }>(
+      tx,
+      sql`with gravadas as (
+            select id, dia_negocio from audit.execucoes
+            where modo = 'gravacao' and situacao::text in (${gravadas})
+          ),
+          dias as (
+            select d::date as dia
+            from generate_series(
+              (select min(dia_negocio) from gravadas),
+              (select max(dia_negocio) from audit.execucoes where modo = 'gravacao'),
+              interval '1 day'
+            ) d
+            where extract(isodow from d) < 6
+          )
+          select dias.dia::text as dia, t.id::text as execucao_id, t.codigo_saida, t.situacao::text as situacao,
+                 t.anomalia, c.dia_negocio::text as coberto_dia, c.id::text as coberto_id
+          from dias
+          left join lateral (
+            select e.id, e.codigo_saida, e.situacao, e.anomalia from audit.execucoes e
+            where e.modo = 'gravacao' and e.dia_negocio = dias.dia
+            order by e.iniciada_em desc limit 1
+          ) t on true
+          left join lateral (
+            select g.id, g.dia_negocio from gravadas g where g.dia_negocio > dias.dia
+            order by g.dia_negocio limit 1
+          ) c on true
+          where not exists (select 1 from gravadas g where g.dia_negocio = dias.dia)
+          order by dias.dia`,
+    ),
+  );
+  return dias.map((d) => {
+    const motivo = motivoSemGravacao(
+      d.codigo_saida === null ? null : Number(d.codigo_saida),
+      d.situacao,
+    );
+    return {
+      dia: d.dia,
+      motivo,
+      execucaoId: d.execucao_id,
+      detalhe: detalheSemGravacao(motivo, d.anomalia),
+      cobertoPor:
+        d.coberto_dia === null || d.coberto_id === null
+          ? null
+          : { dia: d.coberto_dia, execucaoId: d.coberto_id },
+    };
+  });
+}
