@@ -741,31 +741,46 @@ async function executar(
   relogio.etapa("estados");
 
   // Seção 4: o volume do dia contra o das gravações anteriores, sem limite fixo (ADR-0007). Vale também para a
-  // simulação, que mostra o resultado antes de alguém gravar.
-  const anteriores = await tx.execute<{ dia: string; contagens: Record<string, number> }>(sql`
-    select dia_negocio::text as dia, contagens from audit.execucoes
-    where modo = 'gravacao' and situacao in ('gravada', 'gravada_com_pendencia_painel')
-      and dia_negocio < ${entrada.dia}
-    order by dia_negocio desc limit ${PARAMETROS_ANOMALIA.janela + 1}`);
-  anomalia = avaliarVolume([...anteriores.rows].reverse(), { dia: entrada.dia, contagens });
+  // simulação de um dia novo, que mostra o resultado antes de alguém gravar. A simulação de um dia que já tem
+  // gravação, nele ou depois (a tela Simular repete o último dia gravado), mede só o que sobrou para fazer, e não o
+  // movimento do dia: não há volume a avaliar, e a anomalia fica nula (#242).
+  const jaGravado =
+    modo === "simulacao" &&
+    (
+      await tx.execute<{ existe: boolean }>(sql`
+        select exists (select 1 from audit.execucoes
+          where modo = 'gravacao' and situacao in ('gravada', 'gravada_com_pendencia_painel')
+            and dia_negocio >= ${entrada.dia}) as existe`)
+    ).rows[0]?.existe === true;
+  if (!jaGravado) {
+    const anteriores = await tx.execute<{ dia: string; contagens: Record<string, number> }>(sql`
+      select dia_negocio::text as dia, contagens from audit.execucoes
+      where modo = 'gravacao' and situacao in ('gravada', 'gravada_com_pendencia_painel')
+        and dia_negocio < ${entrada.dia}
+      order by dia_negocio desc limit ${PARAMETROS_ANOMALIA.janela + 1}`);
+    anomalia = avaliarVolume([...anteriores.rows].reverse(), { dia: entrada.dia, contagens });
+  }
   relogio.etapa("anomalia");
 
   if (modo === "simulacao") return terminar("simulada", null, resultado, estados);
+  // A gravação de um dia já gravado parou nas travas, lá em cima: aqui o volume sempre foi avaliado.
+  const volume = anomalia;
+  if (volume === null) throw new Error("A gravação chegou sem a avaliação do volume");
 
   // Seção 4 (#109): o dia com volume fora do normal só é gravado com a confirmação de alguém. Sem ela, nada vai para a
   // CRP; o funil e os estados ficam na execução, para a conferência mostrar o que o dia faria.
   const confirmacao = entrada.confirmacaoDeAnomalia?.trim() || undefined;
-  if (anomalia.anomala && confirmacao === undefined) {
+  if (volume.anomala && confirmacao === undefined) {
     return terminar(
       "recusada",
-      `Volume fora do normal (${descreverAnomalia(anomalia)}): o dia só é gravado com a confirmação` +
+      `Volume fora do normal (${descreverAnomalia(volume)}): o dia só é gravado com a confirmação` +
         " (`--confirmar-anomalia`). Nada foi gravado.",
       resultado,
       estados,
       { codigoSaida: CODIGOS_DE_SAIDA.recusada_por_anomalia },
     );
   }
-  const anomaliaConfirmadaPor = anomalia.anomala ? confirmacao : undefined;
+  const anomaliaConfirmadaPor = volume.anomala ? confirmacao : undefined;
 
   const versoes = new Map(naCrp.map((p) => [p.protocolo, p.versao]));
   await gravarNaCrp(tx, execucaoId, entrada.dia, resultado.novos, estados.mudancas, versoes);
@@ -780,7 +795,7 @@ async function executar(
     "gravada",
     anomaliaConfirmadaPor === undefined
       ? null
-      : `Volume fora do normal (${descreverAnomalia(anomalia)}), gravado com a confirmação de: ${anomaliaConfirmadaPor}`,
+      : `Volume fora do normal (${descreverAnomalia(volume)}), gravado com a confirmação de: ${anomaliaConfirmadaPor}`,
     resultado,
     estados,
     { anomaliaConfirmadaPor },
