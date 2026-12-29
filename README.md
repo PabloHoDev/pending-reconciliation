@@ -225,8 +225,9 @@ gerador, que não importa o motor: o código que avalia não é o código avalia
 | Testes                              | 949 no Vitest e 20 no roteiro de ponta a ponta, que falha com erro no console, violação de CSP ou de WCAG AA; tudo roda em cada PR         | `npm run check`, `npm run e2e`                                                                             |
 | Segurança                           | Auditoria do código e dos workflows antes do deploy, sem achado crítico ou alto; os 5 achados (2 médios, 2 baixos e 1 melhoria) corrigidos | [auditoria](docs/auditoria-de-seguranca.md)                                                                |
 
-Duas medidas só existem com o demo no ar e entram na Etapa 7: o tempo da simulação numa função serverless (#141) e uma
-semana do agendamento diário (#139).
+A simulação pela tela, medida no ar (#141): 7,7 s sobre o extrato inteiro, numa função da Vercel em São Paulo, contra
+300 s do plano; com cache, volta na hora ([ADR-0004](docs/adr/0004-seguranca-do-demo-publico.md)). Falta a semana do
+agendamento diário no ar (#139).
 
 ## Aprendizados
 
@@ -398,7 +399,7 @@ No ar:
   na produção. O dia recusado pelo volume fora do normal aparece na tela do operador, com o prazo para confirmar (#236).
 
 Faltam o banco por PR no preview, criado pelo GitHub Actions (#228), a semana do agendamento e a primeira restauração
-de domingo no ar (#139, #140) e a medida da simulação numa função serverless (#141).
+de domingo no ar (#139, #140).
 
 A Etapa 8 começou pelos [resultados medidos](#resultados) e pelos [aprendizados](#aprendizados), com os números
 dos ADRs reunidos numa tabela, e pelo GIF do roteiro de 3 minutos, no topo. Faltam o guia de estudos (#160) e a
