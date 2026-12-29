@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { PARAMETROS_ANOMALIA } from "../anomalias.ts";
-import { avaliarAnomalias, LIMIARES_DE_ANOMALIA } from "./avaliacao-anomalias.ts";
+import {
+  avaliarAnomalias,
+  avaliarSemConfirmacao,
+  LIMIARES_DE_ANOMALIA,
+} from "./avaliacao-anomalias.ts";
 
 const TIMEOUT_MS = 120_000;
 
@@ -21,4 +25,15 @@ describe("seção 4: avaliação das anomalias de volume contra o gerador (ADR-0
     expect(LIMIARES_DE_ANOMALIA).toContain(PARAMETROS_ANOMALIA.limite);
     expect([...LIMIARES_DE_ANOMALIA].sort((a, b) => a - b)).toEqual([...LIMIARES_DE_ANOMALIA]);
   });
+
+  it(
+    "seção 4 (#248): sem ninguém confirmar, a recusa fica com o dia do pico e não passa para os seguintes",
+    () => {
+      const r = avaliarSemConfirmacao([1, 2, 42], 80);
+      expect(r.picos).toBeGreaterThanOrEqual(6);
+      expect(r.picosRecusados).toBeGreaterThanOrEqual(r.picos * 0.75);
+      expect(r.recusasEmCascata).toBe(0);
+    },
+    TIMEOUT_MS,
+  );
 });

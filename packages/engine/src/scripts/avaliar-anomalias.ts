@@ -2,11 +2,12 @@
  * `npm run avaliar:anomalias -- --sementes 20 --dias 120`
  *
  * Mede a detecção de anomalias de volume (ADR-0007) contra os picos de novos do gerador nas sementes 1…N, com
- * `--dias` dias úteis cada, e imprime a curva de precisão × revocação por limiar em Markdown.
+ * `--dias` dias úteis cada, e imprime a curva de precisão × revocação por limiar em Markdown. Depois, o demo sem operador:
+ * no limite do motor, ninguém confirma nada, e a tabela diz se a recusa fica com o dia do pico (#248).
  */
 import { parseArgs } from "node:util";
 import { PARAMETROS_ANOMALIA } from "../anomalias.ts";
-import { avaliarAnomalias } from "./avaliacao-anomalias.ts";
+import { avaliarAnomalias, avaliarSemConfirmacao } from "./avaliacao-anomalias.ts";
 
 const { values } = parseArgs({
   options: {
@@ -23,10 +24,9 @@ if (!Number.isInteger(n) || n < 1 || !Number.isInteger(dias) || dias < 1) {
 }
 
 const inicio = performance.now();
-const r = avaliarAnomalias(
-  Array.from({ length: n }, (_, i) => i + 1),
-  dias,
-);
+const sementes = Array.from({ length: n }, (_, i) => i + 1);
+const r = avaliarAnomalias(sementes, dias);
+const s = avaliarSemConfirmacao(sementes, dias);
 const fmt = (x: number) => x.toFixed(3).replace(".", ",");
 
 console.log(
@@ -40,4 +40,12 @@ for (const p of r.curva) {
     `| ${fmt(p.limiar)} | ${p.verdadeirosPositivos} | ${p.falsosPositivos} | ${p.falsosNegativos} | ${fmt(p.precisao)} | ${fmt(p.revocacao)} |`,
   );
 }
+console.log(
+  `\nSem ninguém confirmar (#248), no limite do motor: ${s.dias} dias com histórico suficiente, ${s.picos} com pico de novos.\n`,
+);
+console.log(
+  "| Picos recusados | Dias comuns recusados logo depois de uma recusa | Outros alarmes falsos |",
+);
+console.log("| --- | --- | --- |");
+console.log(`| ${s.picosRecusados} | ${s.recusasEmCascata} | ${s.alarmesFalsos} |`);
 console.log(`\n(${Math.round((performance.now() - inicio) / 1000)} s)`);

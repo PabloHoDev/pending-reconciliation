@@ -144,3 +144,91 @@ describe("avaliarVolume (seção 4)", () => {
     );
   });
 });
+
+describe("avaliarVolume depois de uma recusa pelo volume sem confirmação (#248)", () => {
+  const anteriores = historico(NORMAIS);
+  const ultimo = anteriores.at(-1)!.dia;
+  const [diaDoPico, diaSeguinte, terceiro] = diasUteis(4, ultimo).slice(1);
+  // O pico: três vezes os novos de sempre. Ninguém confirma, e o extrato seguinte o traz de novo.
+  const pico = { ...normal, novos: 90 };
+  // O motor passa só as contagens dos volumes que a recusa marcou: aqui, os novos.
+  const recusa = { dia: diaDoPico!, contagens: { novos: 90 } };
+  /** As contagens de `dias` dias úteis de movimento comum, sem a gravação no meio, com os novos dados. */
+  const acumulado = (dias: number, novos: number) => ({
+    novos,
+    estados_atualizados: normal.estados_atualizados * dias,
+    estados_concluidos: normal.estados_concluidos * dias,
+    estados_para_devolucao: normal.estados_para_devolucao * dias,
+  });
+
+  it("seção 4: o pico é anomalia e o dia seguinte, com o pico ainda no extrato, também era", () => {
+    expect(avaliarVolume(anteriores, { dia: diaDoPico!, contagens: pico }).anomala).toBe(true);
+    // Sem o desconto: (90 + 30) / 2 dias úteis = 60 por dia, o dobro do normal.
+    const semDesconto = avaliarVolume(anteriores, {
+      dia: diaSeguinte!,
+      contagens: acumulado(2, 120),
+    });
+    expect(semDesconto.metricas.novos.porDiaUtil).toBe(60);
+    expect(semDesconto.anomala).toBe(true);
+  });
+
+  it("seção 4: o dia seguinte desconta o que a recusa já avaliou e não é recusado", () => {
+    const r = avaliarVolume(
+      anteriores,
+      { dia: diaSeguinte!, contagens: acumulado(2, 120) },
+      recusa,
+    );
+    expect(r.metricas.novos).toMatchObject({ volume: 120, jaAvaliado: 90, porDiaUtil: 30 });
+    expect(r.anomala).toBe(false);
+  });
+
+  it("seção 4: um segundo pico depois da recusa continua sendo anomalia", () => {
+    const r = avaliarVolume(
+      anteriores,
+      { dia: diaSeguinte!, contagens: acumulado(2, 90 + 90) },
+      recusa,
+    );
+    expect(r.metricas.novos.porDiaUtil).toBe(90);
+    expect(r.anomala).toBe(true);
+  });
+
+  it("seção 4: o movimento novo conta por dia útil desde a recusa", () => {
+    const r = avaliarVolume(
+      anteriores,
+      { dia: terceiro!, contagens: acumulado(3, 90 + 60) },
+      recusa,
+    );
+    expect(r.metricas.novos).toMatchObject({ jaAvaliado: 90, porDiaUtil: 30 });
+    expect(r.anomala).toBe(false);
+  });
+
+  it("o que sumiu do extrato desde a recusa não deixa o volume negativo", () => {
+    const r = avaliarVolume(anteriores, { dia: diaSeguinte!, contagens: acumulado(2, 40) }, recusa);
+    expect(r.metricas.novos).toMatchObject({ jaAvaliado: 40, porDiaUtil: 0 });
+  });
+
+  it("seção 4: o volume que a recusa não marcou segue por dia útil desde a última gravação", () => {
+    // Os estados atualizados de dois dias, sem a gravação no meio: 204 em 2 dias úteis, 102 por dia.
+    const r = avaliarVolume(
+      anteriores,
+      { dia: diaSeguinte!, contagens: acumulado(2, 120) },
+      recusa,
+    );
+    expect(r.metricas.atualizados).toMatchObject({ jaAvaliado: 0, porDiaUtil: 102 });
+    expect(r.anomala).toBe(false);
+  });
+
+  it("sem recusa no meio, nada é descontado", () => {
+    const r = avaliarVolume(anteriores, seguinte(anteriores, normal));
+    expect(r.metricas.novos.jaAvaliado).toBe(0);
+  });
+
+  it("a recusa precisa ficar entre a última gravação e o dia", () => {
+    expect(() => avaliarVolume(anteriores, { dia: diaDoPico!, contagens: normal }, recusa)).toThrow(
+      /entre a última gravação/,
+    );
+    expect(() => avaliarVolume(anteriores, recusa, { dia: ultimo, contagens: pico })).toThrow(
+      /entre a última gravação/,
+    );
+  });
+});

@@ -1,5 +1,10 @@
 import { anomaliaDoDia, avancarDia, defeitoDoDia, gerarMundo, iniciarErp } from "@orvalia/synth";
-import { avaliarVolume, PARAMETROS_ANOMALIA, type DiaDeVolume } from "../anomalias.ts";
+import {
+  avaliarVolume,
+  PARAMETROS_ANOMALIA,
+  volumesMarcados,
+  type DiaDeVolume,
+} from "../anomalias.ts";
 
 /** Limiares de |z| da curva; o do motor está entre eles. */
 export const LIMIARES_DE_ANOMALIA = [2.5, 3, 3.5, 4, 5, 6] as const;
@@ -78,4 +83,75 @@ export function avaliarAnomalias(
     };
   });
   return { dias: amostras.length, picos, curva };
+}
+
+export interface AvaliacaoSemConfirmacao {
+  /** Dias com histórico suficiente para avaliar, somando as sementes. */
+  dias: number;
+  /** Picos injetados nesses dias. */
+  picos: number;
+  /** Picos recusados pelo volume. */
+  picosRecusados: number;
+  /** Dias comuns recusados pelo volume, logo depois de outra recusa sem gravação no meio: a cascata (#248). */
+  recusasEmCascata: number;
+  /** Os outros dias comuns recusados pelo volume (alarmes falsos). */
+  alarmesFalsos: number;
+}
+
+/**
+ * O demo sem operador (#248): no limite do motor, ninguém confirma nada. O dia recusado pelo volume não é gravado, e
+ * os novos dele ficam para o extrato seguinte, como no ar; o dia seguinte desconta o que a recusa marcou, como o
+ * motor. Mede se a recusa fica com o dia do pico ou passa para os seguintes.
+ */
+export function avaliarSemConfirmacao(
+  sementes: readonly number[],
+  diasUteis: number,
+  inicio = "2026-01-05",
+): AvaliacaoSemConfirmacao {
+  const r: AvaliacaoSemConfirmacao = {
+    dias: 0,
+    picos: 0,
+    picosRecusados: 0,
+    recusasEmCascata: 0,
+    alarmesFalsos: 0,
+  };
+  for (const semente of sementes) {
+    const mundo = gerarMundo(semente);
+    const carteira = new Set(mundo.carteira.map((p) => p.codigo));
+    const erp = iniciarErp(mundo, inicio);
+    const gravadas: DiaDeVolume[] = [];
+    let acumulado = 0;
+    let recusa: DiaDeVolume | undefined;
+    for (let i = 0; i < diasUteis; i++) {
+      const eventos = avancarDia(erp);
+      acumulado += eventos.novos.filter((p) =>
+        carteira.has(erp.repasses.get(p)?.parceiro ?? ""),
+      ).length;
+      if (defeitoDoDia(semente, eventos.dia) !== null) continue; // recusado pelas travas
+      const atual = { dia: eventos.dia, contagens: { novos: acumulado } };
+      const avaliacao = avaliarVolume(
+        gravadas.slice(-(PARAMETROS_ANOMALIA.janela + 1)),
+        atual,
+        recusa,
+      );
+      const pico = anomaliaDoDia(semente, eventos.dia) === "pico_de_novos";
+      if (avaliacao.historico >= PARAMETROS_ANOMALIA.historicoMinimo) {
+        r.dias++;
+        if (pico) r.picos++;
+        if (avaliacao.anomala) {
+          if (pico) r.picosRecusados++;
+          else if (recusa !== undefined) r.recusasEmCascata++;
+          else r.alarmesFalsos++;
+        }
+      }
+      if (avaliacao.anomala) {
+        recusa = volumesMarcados(atual, avaliacao); // ninguém confirma: os novos ficam para amanhã
+        continue;
+      }
+      gravadas.push(atual);
+      acumulado = 0;
+      recusa = undefined;
+    }
+  }
+  return r;
 }

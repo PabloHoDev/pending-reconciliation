@@ -71,7 +71,7 @@ describe(`gravar ${DIAS} dias seguidos (semente 42)`, () => {
   it("o banco depois dos dias gravados não muda sem querer (equivalência das otimizações, #61)", () => {
     // Mudou o resultado de propósito (regra, gerador ou esquema)? Confira e atualize este hash no mesmo commit.
     expect(hashDepoisDaGravacao).toBe(
-      "222e677dbe2f5ba73bef2194b372b22e2a0677a759337d1fe0cd99c47479f8a8",
+      "9c707aea87c9a57e8ae2b9f9ba2db8474803009a99d4a888e901ed76a895e4a2",
     );
   });
 
@@ -712,6 +712,58 @@ describe("seção 4: anomalia de volume (ADR-0007)", () => {
           resimulada.execucaoId,
         ]),
       ).toEqual([{ anomalia: null }]);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "seção 4 (#248): depois de uma recusa pelo volume sem confirmação, o dia seguinte desconta o que ela marcou",
+    async () => {
+      // Um dia sem gravação, recusado pelo volume dos novos (e só dele), e o dia seguinte simulado.
+      const recusado = sim.avancar();
+      const dia = sim.avancar();
+      const entrada = { dia: dia.dia, arquivo: dia.arquivo, texto: dia.csv };
+      const semRecusa = await simular(conexao.db, entrada);
+      expect(semRecusa.anomalia?.metricas.novos.jaAvaliado).toBe(0);
+
+      const marcados = Math.max(1, Math.floor(semRecusa.contagens["novos"]! / 2));
+      const metrica = (anomalo: boolean) => ({ ...semRecusa.anomalia!.metricas.novos, anomalo });
+      await conexao.db.insert(schema.execucoes).values({
+        diaNegocio: recusado.dia,
+        modo: "gravacao",
+        situacao: "recusada",
+        codigoSaida: CODIGOS_DE_SAIDA.recusada_por_anomalia,
+        versaoMotor: "0.0.0",
+        versaoRegras: "0.0.0",
+        contagens: { ...semRecusa.contagens, novos: marcados },
+        anomalia: {
+          ...semRecusa.anomalia!,
+          anomala: true,
+          metricas: {
+            novos: metrica(true),
+            atualizados: metrica(false),
+            concluidos: metrica(false),
+            para_devolucao: metrica(false),
+          },
+        },
+      });
+      // Uma simulação recusada não é recusa: só a gravação foi mostrada ao operador.
+      await conexao.db.insert(schema.execucoes).values({
+        diaNegocio: recusado.dia,
+        modo: "simulacao",
+        situacao: "simulada",
+        versaoMotor: "0.0.0",
+        versaoRegras: "0.0.0",
+        contagens: { novos: 999_999 },
+      });
+
+      const r = await simular(conexao.db, entrada);
+      const novos = r.anomalia!.metricas.novos;
+      expect(novos.volume).toBe(semRecusa.contagens["novos"]);
+      expect(novos.jaAvaliado).toBe(marcados);
+      // Os novos contam desde a recusa, um dia útil; os volumes que ela não marcou, desde a última gravação.
+      expect(novos.porDiaUtil).toBeCloseTo(novos.volume - marcados, 3);
+      expect(r.anomalia!.metricas.atualizados).toEqual(semRecusa.anomalia!.metricas.atualizados);
     },
     TIMEOUT_MS,
   );

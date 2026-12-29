@@ -16,7 +16,12 @@ import {
   type ExtratoLido,
   type LinhaTipada,
 } from "./extrato.ts";
-import { avaliarVolume, PARAMETROS_ANOMALIA, type AvaliacaoDeVolume } from "./anomalias.ts";
+import {
+  avaliarVolume,
+  PARAMETROS_ANOMALIA,
+  volumesMarcados,
+  type AvaliacaoDeVolume,
+} from "./anomalias.ts";
 import { preverBacklogDoDia, type PrevisaoDeBacklog } from "./previsao.ts";
 import type { LeituraCsv } from "./csv.ts";
 import { mensagemDoErro } from "./erros.ts";
@@ -758,7 +763,25 @@ async function executar(
       where modo = 'gravacao' and situacao in ('gravada', 'gravada_com_pendencia_painel')
         and dia_negocio < ${entrada.dia}
       order by dia_negocio desc limit ${PARAMETROS_ANOMALIA.janela + 1}`);
-    anomalia = avaliarVolume([...anteriores.rows].reverse(), { dia: entrada.dia, contagens });
+    // #248: a última recusa pelo volume (código 4) depois da última gravação. O pico que ela avaliou continua no
+    // extrato até alguém gravar, e o dia de hoje o desconta, para a recusa não passar de um dia para o outro.
+    const recusa = await tx.execute<{
+      dia: string;
+      contagens: Record<string, number>;
+      anomalia: AvaliacaoDeVolume;
+    }>(sql`
+      select dia_negocio::text as dia, contagens, anomalia from audit.execucoes
+      where modo = 'gravacao' and codigo_saida = ${CODIGOS_DE_SAIDA.recusada_por_anomalia}
+        and dia_negocio < ${entrada.dia}
+        and dia_negocio > coalesce((select max(dia_negocio) from audit.execucoes
+          where modo = 'gravacao' and situacao in ('gravada', 'gravada_com_pendencia_painel')), '-infinity'::date)
+      order by dia_negocio desc, iniciada_em desc limit 1`);
+    const ultimaRecusa = recusa.rows[0];
+    anomalia = avaliarVolume(
+      [...anteriores.rows].reverse(),
+      { dia: entrada.dia, contagens },
+      ultimaRecusa && volumesMarcados(ultimaRecusa, ultimaRecusa.anomalia),
+    );
   }
   relogio.etapa("anomalia");
 
