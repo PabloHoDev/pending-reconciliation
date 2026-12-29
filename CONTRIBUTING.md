@@ -202,13 +202,59 @@ dia útil seria uma falha), e só o disparo manual funciona. Para pausar o agend
 
 **Ler o resultado.** O resumo da rodada diz o que houve com o dia:
 
-| Resultado                                     | O que fazer                                                                                                                                                                                                                                                                                                                                                                        |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Gravado                                       | Nada.                                                                                                                                                                                                                                                                                                                                                                              |
-| Aviso: recusado pelas travas (código 2)       | Nada: é o extrato velho ou filtrado do demo. O avanço seguinte roda normalmente.                                                                                                                                                                                                                                                                                                   |
-| Aviso: painel pendente (código 3)             | Nada: o próprio job roda `npm run painel` em seguida. Se ele também falhar, o job falha.                                                                                                                                                                                                                                                                                           |
-| Aviso: volume fora do normal (código 4, #109) | A rodada fica verde e o GitHub não avisa: a tela do operador mostra o dia esperando confirmação (#236). Conferir o dia no painel e, se o volume estiver certo, gravar pela tela com o motivo (10 a 120 caracteres), que vai com a sua conta para `audit.execucoes.anomalia_confirmada_por`. O prazo é o próximo avanço; depois dele, o movimento entra no dia seguinte (ADR-0007). |
-| Falha (erro do motor ou avanço recusado)      | O GitHub avisa por e-mail. Ler o log e corrigir; depois, disparar só a etapa que faltou.                                                                                                                                                                                                                                                                                           |
+| Resultado                                     | O que fazer                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gravado                                       | Nada.                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Aviso: recusado pelas travas (código 2)       | Nada: é o extrato velho ou filtrado do demo. O avanço seguinte roda normalmente.                                                                                                                                                                                                                                                                                                                                                                         |
+| Aviso: painel pendente (código 3)             | Nada: o próprio job roda `npm run painel` em seguida. Se ele também falhar, o job falha.                                                                                                                                                                                                                                                                                                                                                                 |
+| Aviso: volume fora do normal (código 4, #109) | A rodada fica verde e o GitHub não avisa: a tela do operador mostra o dia esperando confirmação (#236). Conferir o dia no painel e, se o volume estiver certo, gravar pela tela com o motivo (10 a 120 caracteres), que vai com a sua conta para `audit.execucoes.anomalia_confirmada_por`. O prazo é o próximo avanço; depois dele, o movimento entra no dia seguinte (ADR-0007). Até a #248, o pico não confirmado ainda recusa alguns dias seguintes. |
+| Falha (erro do motor ou avanço recusado)      | O GitHub avisa por e-mail. Ler o log e corrigir; depois, disparar só a etapa que faltou.                                                                                                                                                                                                                                                                                                                                                                 |
 
 **Nunca use "Re-run" numa rodada do dia completo** que já passou do avanço: ela avançaria o ERP mais um dia. Se o
 avanço passou e a gravação falhou, dispare só `gravar`; se o próprio avanço falhou, dispare `dia` de novo.
+
+### Conferência dos segredos e papéis do ar (#232)
+
+O repositório não mostra o que está nos painéis da Vercel e da Neon. Uma vez depois de cada mudança de segredo ou
+de login, e na troca anual dos segredos (#200), confira os quatro itens abaixo e registre a data e o resultado no
+relatório da auditoria (`docs/auditoria-de-seguranca.md`). Nunca copie um valor para o relatório, para uma issue ou para
+o chat.
+
+1. **Vercel** (_Settings → Environment Variables_): cada variável só no ambiente da coluna da tabela acima. O
+   `SESSION_SECRET` e o `RATE_LIMIT_SECRET` do preview são diferentes dos da produção. Compare os valores pelo olho
+   do painel, sem copiá-los.
+2. **Neon, chave** (_Organization settings → API keys_): a `NEON_API_KEY` dos workflows tem o escopo deste projeto,
+   e não da organização inteira.
+3. **Neon, papéis**: no SQL Editor, rode a consulta abaixo **no branch `seed`** e depois **no `main`**. O resultado
+   tem que ser igual ao da tabela, linha por linha. Uma linha a mais (por exemplo, `neon_superuser`) ou um `sim`
+   no lugar errado é alcance demais: revogue (`REVOKE … FROM …`) no `seed` e restaure o `main`.
+4. **GitHub**: o `ORV_ACOES_TOKEN` é _fine-grained_, só deste repositório, com _Actions: read and write_ e
+   _Metadata: read_, e nada mais (_Settings → Developer settings → Personal access tokens → Fine-grained tokens_).
+
+```sql
+-- conferencia-dos-papeis
+select m.rolname as login,
+       coalesce(p.rolname, '(nenhum)') as papel,
+       case when a.inherit_option then 'sim' else 'não' end as herda,
+       case when a.set_option then 'sim' else 'não' end as por_set,
+       case when a.admin_option then 'sim' else 'não' end as admin,
+       case when m.rolsuper or m.rolcreaterole or m.rolcreatedb or m.rolbypassrls or m.rolreplication
+            then 'sim' else 'não' end as atributo_de_dono
+from pg_roles m
+left join pg_auth_members a on a.member = m.oid
+left join pg_roles p on p.oid = a.roleid
+where m.rolname in ('orv_app', 'orv_agendamento')
+order by 1, 2;
+```
+
+| login           | papel         | herda | por_set | admin | atributo_de_dono |
+| --------------- | ------------- | ----- | ------- | ----- | ---------------- |
+| orv_agendamento | orv_engine    | sim   | sim     | não   | não              |
+| orv_agendamento | orv_synth     | não   | sim     | não   | não              |
+| orv_app         | orv_cadastro  | não   | sim     | não   | não              |
+| orv_app         | orv_operador  | não   | sim     | não   | não              |
+| orv_app         | orv_simulacao | não   | sim     | não   | não              |
+| orv_app         | orv_web       | sim   | sim     | não   | não              |
+
+O `scripts/conferencia-dos-papeis.test.ts` cria os dois logins com os comandos deste documento, roda a consulta no
+PGlite e compara com a tabela: mudou um, mude o outro.
