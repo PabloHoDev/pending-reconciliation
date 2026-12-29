@@ -29,6 +29,9 @@ O projeto segue o fluxo de uma equipe de produto: tudo começa numa issue e entr
    (driver pg)", "Ponta a ponta (Playwright)", "Segredos (Gitleaks)", "Termos sensíveis" e "Título e corpo do PR"
    (#88, #173). Job novo que deva barrar o merge entra no ruleset "Proteção da main", com o nome exato do job.
 5. **Releases:** ao fechar um marco do [roteiro](docs/roadmap.md), sai uma tag SemVer (`v0.1.0`) com release notes.
+   Entre uma release e outra, a raiz e os pacotes têm a versão em preparo com `-dev` (`0.9.0-dev`), a mesma em todos:
+   é ela que cada execução grava em `audit.execucoes.versao_motor`. O PR da release tira o `-dev`, a tag sai do commit
+   dele na `main`, e o PR seguinte já abre a próxima versão (`1.0.0-dev`). O `versoes.test.ts` confere.
 
 ## Regras que não se negociam
 
