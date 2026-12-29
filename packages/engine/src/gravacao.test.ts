@@ -71,7 +71,7 @@ describe(`gravar ${DIAS} dias seguidos (semente 42)`, () => {
   it("o banco depois dos dias gravados não muda sem querer (equivalência das otimizações, #61)", () => {
     // Mudou o resultado de propósito (regra, gerador ou esquema)? Confira e atualize este hash no mesmo commit.
     expect(hashDepoisDaGravacao).toBe(
-      "4e388625c8102fc48e2bacb597c89a394d12818c4e36bbddae0026e8b6242e33",
+      "6d757e6833a3ea039e1551bba3183eeeb994347872f6f3776ca16508b8c5e0cc",
     );
   });
 
@@ -700,6 +700,18 @@ describe("seção 4: anomalia de volume (ADR-0007)", () => {
           [gravada.execucaoId],
         ),
       ).toEqual([{ anomalia_confirmada_por: quem, anomala: true }]);
+
+      // #242: a tela Simular repete o último dia gravado. O que sobra para fazer não é o movimento do dia, e a
+      // simulação não avalia o volume: antes, os zeros contra o histórico saíam "anômalos".
+      const resimulada = await simular(conexao.db, entrada);
+      expect(resimulada.situacao).toBe("simulada");
+      expect(resimulada.contagens["novos"]).toBe(0);
+      expect(resimulada.anomalia).toBeNull();
+      expect(
+        await consultar("select anomalia from audit.execucoes where id = $1", [
+          resimulada.execucaoId,
+        ]),
+      ).toEqual([{ anomalia: null }]);
     },
     TIMEOUT_MS,
   );

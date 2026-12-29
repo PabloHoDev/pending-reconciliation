@@ -1,7 +1,8 @@
 # ADR-0007 · Anomalias de volume por z-score robusto, calculadas pelo motor
 
 - **Status:** aceito
-- **Data:** 2026-12-16; revisto em 2026-12-25 (#109: a trava de confirmação e o limite 4)
+- **Data:** 2026-12-16; revisto em 2026-12-25 (#109: a trava de confirmação e o limite 4) e em 2026-12-29 (#242: a
+  simulação de dia já gravado não avalia o volume)
 
 ## Contexto
 
@@ -84,5 +85,10 @@ revocação no limite cair abaixo de 0,75 ou os alarmes falsos passarem de 5 % d
 - A trava (#109) acrescentou a coluna `anomalia_confirmada_por` (migration `0026`) e o código de saída 4, e
   `VERSAO_REGRAS` foi para 0.12.0. O seed do demo faz o papel do operador: num dia anômalo, a primeira gravação é
   recusada e a segunda grava com a confirmação, e as duas ficam no histórico.
+- A simulação de um dia que já tem gravação, nele ou depois (a tela Simular repete o último dia gravado), não avalia
+  o volume (#242): o que ela mede é o que sobrou para fazer, e não o movimento do dia. No ar, a re-simulação de
+  30/03/2026 saiu com 0 novos e "|z| 22,7", um falso alarme. A `anomalia` fica nula, como na execução recusada antes de
+  contar, o Resumo diz "não avaliado", e `VERSAO_REGRAS` foi para 0.13.0. A simulação de dia novo e a gravação não
+  mudam.
 - Mudou a medida, a janela, o histórico mínimo ou o limite (`PARAMETROS_ANOMALIA`)? Refaça a avaliação e atualize
   este ADR.

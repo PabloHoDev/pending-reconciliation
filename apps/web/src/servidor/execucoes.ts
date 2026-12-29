@@ -49,6 +49,11 @@ export interface ResumoDaExecucao {
   /** O maior |z| entre os volumes vigiados (ADR-0007); nulo sem histórico ou na recusa. */
   scoreMaximo: number | null;
   anomala: boolean;
+  /**
+   * O motor avaliou o volume. Não avalia na execução recusada antes de contar o dia, nem na simulação de um dia que
+   * já tem gravação (#242).
+   */
+  anomaliaAvaliada: boolean;
 }
 
 export interface Execucao extends ResumoDaExecucao {
@@ -96,7 +101,7 @@ const COLUNAS_DO_RESUMO = sql`
   (extract(epoch from e.terminada_em - e.iniciada_em) * 1000)::float8 as duracao_ms,
   e.extrato_sha256, e.linhas_extrato, e.versao_motor, e.versao_regras, e.tentativas, e.contagens,
   (select max(abs((m.value ->> 'score')::float8)) from jsonb_each(e.anomalia -> 'metricas') m) as score_maximo,
-  coalesce((e.anomalia ->> 'anomala')::boolean, false) as anomala`;
+  coalesce((e.anomalia ->> 'anomala')::boolean, false) as anomala, e.anomalia is not null as anomalia_avaliada`;
 
 interface LinhaDoResumo {
   id: string;
@@ -113,6 +118,7 @@ interface LinhaDoResumo {
   contagens: Record<string, number>;
   score_maximo: number | null;
   anomala: boolean;
+  anomalia_avaliada: boolean;
 }
 
 function resumo(l: LinhaDoResumo): ResumoDaExecucao {
@@ -131,6 +137,7 @@ function resumo(l: LinhaDoResumo): ResumoDaExecucao {
     contagens: l.contagens,
     scoreMaximo: l.score_maximo === null ? null : Number(l.score_maximo),
     anomala: l.anomala,
+    anomaliaAvaliada: l.anomalia_avaliada,
   };
 }
 
@@ -340,7 +347,7 @@ function linhasDoResumo(e: Execucao): Celula[][] {
     ["Versão das regras", e.versaoRegras],
     ["Tentativas", e.tentativas],
     ["Maior |z| de volume", e.scoreMaximo],
-    ["Volume anômalo", e.anomala ? "sim" : "não"],
+    ["Volume anômalo", e.anomala ? "sim" : e.anomaliaAvaliada ? "não" : "não avaliado"],
   ];
   for (const [nome, n] of contagensDoResumo(e.contagens)) linhas.push([`Contagem: ${nome}`, n]);
   // Execução que parou antes do funil (recusada pela trava, por exemplo) não tem `audit.funil`: zero diria que
