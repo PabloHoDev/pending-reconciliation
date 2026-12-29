@@ -1,6 +1,6 @@
 # ADR-0006 · Carga em massa do extrato por um parâmetro JSON, sem `COPY`
 
-- **Status:** aceito
+- **Status:** aceito, com a emenda de 29/12/2026 (UPDATE em lote, #209)
 - **Data:** 2026-12-14
 
 ## Contexto
@@ -67,3 +67,30 @@ mesmo antes e depois da mudança.
 - As tabelas menores (CRP, histórico, alterações, avisos) continuam no `INSERT` do Drizzle, que é mais legível e não
   pesa no tempo.
 - Mudou a carga? Rode `npm run medir:execucao` antes e depois, na mesma máquina, e confira o hash.
+
+## Emenda de 29/12/2026: as mudanças da CRP em lote (#209)
+
+No ar, o gargalo passou a ser outro. A primeira gravação agendada na produção (30/03/2026, run 52221356112) levou 46,2 s
+na etapa `crp`, de 65,7 s no total, para 246 protocolos alterados: ~190 ms por `UPDATE`, quase tudo ida e volta entre o
+runner do GitHub e a Neon em `sa-east-1`. As equipes simuladas pagavam o mesmo por edição, e o seed de 60 dias levou
+61 minutos na Neon.
+
+As duas escritas vão agora num `UPDATE … FROM jsonb_to_recordset(…)` por lote, com o mesmo parâmetro JSON da carga:
+
+- **Motor** (`atualizarEmMassa`): o estado "depois" completo dos seis campos, filtrado pela versão lida (ADR-0009).
+  Os campos que não mudaram voltam com o valor que já têm, porque a versão garante que ninguém os mexeu. O `coalesce`
+  com o valor atual não serve aqui: `data_conclusao` volta a nula quando o protocolo reabre (RN-05). A trilha do motor
+  continua saindo das mudanças planejadas, campo a campo, e os gatilhos das equipes não fazem nada para o `orv_engine`.
+- **Equipes** (`gravarEdicoes`, no gerador): só estágio e observação, que elas nunca apagam. Campo fora da edição vai
+  nulo e fica como está (`coalesce`). O gatilho da trilha das equipes é por linha e registra só o campo que mudou.
+
+Um protocolo a menos no `RETURNING` continua sendo `ConflitoDeVersao` (motor) ou `EdicaoEmConflito` (equipes), e a
+tentativa é refeita no savepoint como antes.
+
+| Medida (`npm run medir:execucao -- --repeticoes 5`, mesma máquina) |  Antes | Depois |
+| ------------------------------------------------------------------ | -----: | -----: |
+| Etapa `crp`, mediana                                               | 287 ms | 142 ms |
+
+No PGlite cada `UPDATE` custa microssegundos, e o ganho é pequeno. No ar, as N idas e voltas viram uma por lote, e o
+esperado é a etapa `crp` cair de ~46 s para perto de 1 s por dia gravado. O hash do `gravacao.test.ts` não mudou. O tempo
+do seed na Neon é medido de novo depois do merge e registrado no `modelo-de-dados.md`.

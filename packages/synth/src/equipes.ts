@@ -1,6 +1,6 @@
 import { ESTAGIO_DEVOLVIDO, ESTAGIOS_DAS_EQUIPES, schema } from "@orvalia/db";
-import type { BancoDaCrp } from "@orvalia/db";
-import { and, eq, sql } from "drizzle-orm";
+import type { BancoDaCrp, TransacaoDaCrp } from "@orvalia/db";
+import { eq, sql } from "drizzle-orm";
 import { criarAleatorio } from "./aleatorio.ts";
 
 /**
@@ -168,6 +168,42 @@ export class EdicaoEmConflito extends Error {
   }
 }
 
+/** Quantas edições vão em cada `UPDATE`: o parâmetro JSON de um lote fica abaixo de 2 MB. */
+const EDICOES_POR_LOTE = 10_000;
+
+/**
+ * As edições do dia num `UPDATE … FROM` por lote (#209), com a versão que as equipes leram. Campo que a edição não
+ * mexe vai nulo e fica como está (`coalesce`): as equipes nunca apagam um campo, só escrevem estágio e observação. O
+ * gatilho da trilha (`crp.registrar_alteracao_da_equipe`) é por linha e só registra o campo que mudou.
+ */
+async function gravarEdicoes(tx: TransacaoDaCrp, edicoes: readonly Edicao[]): Promise<void> {
+  const linhas = edicoes.map(({ protocolo, versao, campos }) => ({
+    protocolo,
+    versao,
+    estagio_hub: campos.estagioHub ?? null,
+    obs_hub: campos.obsHub ?? null,
+    estagio_central: campos.estagioCentral ?? null,
+    obs_central: campos.obsCentral ?? null,
+  }));
+  for (let i = 0; i < linhas.length; i += EDICOES_POR_LOTE) {
+    const lote = linhas.slice(i, i + EDICOES_POR_LOTE);
+    const { rows } = await tx.execute(sql`
+      update crp.protocolos p
+      set estagio_hub = coalesce(x.estagio_hub, p.estagio_hub), obs_hub = coalesce(x.obs_hub, p.obs_hub),
+          estagio_central = coalesce(x.estagio_central, p.estagio_central),
+          obs_central = coalesce(x.obs_central, p.obs_central)
+      from jsonb_to_recordset(${JSON.stringify(lote)}::jsonb) as x(
+        protocolo text, versao bigint, estagio_hub text, obs_hub text, estagio_central text, obs_central text)
+      where p.protocolo = x.protocolo and p.versao = x.versao
+      returning p.protocolo`);
+    if (rows.length !== lote.length) {
+      const editados = new Set((rows as { protocolo: string }[]).map((r) => r.protocolo));
+      const primeiro = lote.find((l) => !editados.has(l.protocolo));
+      throw new EdicaoEmConflito(primeiro?.protocolo ?? "do lote");
+    }
+  }
+}
+
 /**
  * As equipes trabalham o acompanhamento no dia `dia`: grava as edições como `orv_web`, numa transação, e devolve o
  * gabarito da RN-07 para a gravação seguinte.
@@ -193,14 +229,7 @@ export async function editarCrp(
       .where(eq(protocolos.destino, "acompanhamento"))
       .orderBy(protocolos.protocolo);
     const { edicoes, gabarito } = decidirEdicoes(acompanhamento, dia, semente);
-    for (const e of edicoes) {
-      const editados = await tx
-        .update(protocolos)
-        .set(e.campos)
-        .where(and(eq(protocolos.protocolo, e.protocolo), eq(protocolos.versao, e.versao)))
-        .returning({ protocolo: protocolos.protocolo });
-      if (editados.length !== 1) throw new EdicaoEmConflito(e.protocolo);
-    }
+    await gravarEdicoes(tx, edicoes);
     return gabarito;
   });
 }
