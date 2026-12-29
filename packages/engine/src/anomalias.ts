@@ -4,6 +4,12 @@
  *
  * O volume entra **por dia útil desde a última gravação**: depois de um dia recusado pelas travas, o extrato seguinte
  * traz o movimento de dois dias, e isso não é anomalia.
+ *
+ * Depois de um dia recusado **pelo volume**, sem confirmação, o extrato seguinte traz de novo o pico que já foi avaliado
+ * e mostrado ao operador. Em cada volume que a recusa marcou, o dia seguinte desconta o que ela contou e é avaliado só
+ * pelo movimento novo, por dia útil desde ela (#248): a recusa fica com o dia do pico e não passa para os seguintes. Os
+ * volumes que ela não marcou seguem por dia útil desde a última gravação, como depois das travas: descontá-los
+ * zeraria o dia e faria um alarme para baixo.
  */
 
 /** Os volumes vigiados e a chave de cada um em `audit.execucoes.contagens`. */
@@ -39,7 +45,9 @@ export interface DiaDeVolume {
 export interface VolumeAvaliado {
   /** O que a execução contou. */
   volume: number;
-  /** O volume dividido pelos dias úteis desde a gravação anterior. */
+  /** A parte do volume que a recusa anterior, desde a última gravação, marcou e já avaliou (#248); 0 sem ela. */
+  jaAvaliado: number;
+  /** O volume novo (sem o já avaliado) dividido pelos dias úteis desde a gravação anterior, ou desde a recusa. */
   porDiaUtil: number;
   /** Mediana do volume por dia útil na janela; nula sem histórico suficiente. */
   mediana: number | null;
@@ -88,11 +96,14 @@ const arredondar = (n: number) => Math.round(n * 1000) / 1000;
 
 /**
  * Avalia o volume de `atual` contra as gravações `anteriores` (em ordem de dia, todas antes de `atual`). Basta passar
- * as últimas `janela + 1`: a mais antiga serve só para saber quantos dias úteis a seguinte cobriu.
+ * as últimas `janela + 1`: a mais antiga serve só para saber quantos dias úteis a seguinte cobriu. `recusa` é a
+ * última execução recusada pelo volume depois da última gravação e antes de `atual`, se houver, só com as contagens
+ * dos volumes que ela marcou (#248).
  */
 export function avaliarVolume(
   anteriores: readonly DiaDeVolume[],
   atual: DiaDeVolume,
+  recusa?: DiaDeVolume,
 ): AvaliacaoDeVolume {
   const { janela, historicoMinimo, limite } = PARAMETROS_ANOMALIA;
   const dias = [...anteriores, atual];
@@ -105,6 +116,18 @@ export function avaliarVolume(
     }
     return Math.max(1, diasUteisEntre(anterior.dia, d.dia));
   });
+  const ultima = anteriores.at(-1);
+  if (
+    recusa !== undefined &&
+    (recusa.dia >= atual.dia || (ultima !== undefined && recusa.dia <= ultima.dia))
+  ) {
+    throw new RangeError(
+      `A recusa precisa vir entre a última gravação e o dia: ${ultima?.dia ?? "-"}, ${recusa.dia}, ${atual.dia}`,
+    );
+  }
+  const desdeAGravacao = cobertos.at(-1) ?? 1;
+  const desdeARecusa =
+    recusa === undefined ? 1 : Math.max(1, diasUteisEntre(recusa.dia, atual.dia));
   const inicioDaJanela = Math.max(0, anteriores.length - janela);
   const historico = anteriores.length - inicioDaJanela;
 
@@ -115,10 +138,16 @@ export function avaliarVolume(
   ][]) {
     const taxas = dias.map((d, i) => (d.contagens[chave] ?? 0) / (cobertos[i] ?? 1));
     const volume = atual.contagens[chave] ?? 0;
-    const porDiaUtil = volume / (cobertos.at(-1) ?? 1);
+    // O volume que a recusa marcou continua no extrato até alguém gravar: sai o que ela contou, e o resto conta por dia
+    // útil desde ela. O que sumiu do extrato desde a recusa não deixa o volume negativo.
+    const marcado = recusa?.contagens[chave];
+    const jaAvaliado = marcado === undefined ? 0 : Math.min(volume, marcado);
+    const porDiaUtil =
+      (volume - jaAvaliado) / (marcado === undefined ? desdeAGravacao : desdeARecusa);
     if (historico < historicoMinimo) {
       metricas[metrica] = {
         volume,
+        jaAvaliado,
         porDiaUtil: arredondar(porDiaUtil),
         mediana: null,
         mad: null,
@@ -138,6 +167,7 @@ export function avaliarVolume(
     const score = escala > 0 ? (porDiaUtil - centro) / escala : null;
     metricas[metrica] = {
       volume,
+      jaAvaliado,
       porDiaUtil: arredondar(porDiaUtil),
       mediana: arredondar(centro),
       mad: arredondar(mad),
@@ -152,4 +182,20 @@ export function avaliarVolume(
     anomala: Object.values(metricas).some((m) => m.anomalo),
     metricas,
   };
+}
+
+/**
+ * A recusa pelo volume como `avaliarVolume` a espera (#248): o dia e só as contagens dos volumes que ela marcou fora
+ * do normal.
+ */
+export function volumesMarcados(recusa: DiaDeVolume, avaliacao: AvaliacaoDeVolume): DiaDeVolume {
+  const contagens: Record<string, number> = {};
+  for (const [metrica, chave] of Object.entries(METRICAS_DE_VOLUME) as [
+    MetricaDeVolume,
+    string,
+  ][]) {
+    if (avaliacao.metricas[metrica]?.anomalo === true)
+      contagens[chave] = recusa.contagens[chave] ?? 0;
+  }
+  return { dia: recusa.dia, contagens };
 }
