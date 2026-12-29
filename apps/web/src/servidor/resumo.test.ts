@@ -34,6 +34,8 @@ describe("Resumo da execução recusada antes do funil (#240)", () => {
     expect(execucao?.funil).toEqual([]);
     const { linhas } = await consultarAba(conexao.db, execucao!, "resumo", null);
     expect(linhas).toContainEqual(["Funil", "não rodou: a execução parou antes"]);
+    // Sem `anomalia` gravada, o volume não foi avaliado: "não" diria que foi e deu normal (#242).
+    expect(linhas).toContainEqual(["Volume anômalo", "não avaliado"]);
     expect(linhas.some(([item]) => String(item).startsWith("Funil: "))).toBe(false);
   });
 
