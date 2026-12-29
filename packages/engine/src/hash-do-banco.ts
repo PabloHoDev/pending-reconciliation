@@ -39,6 +39,8 @@ async function conteudoPorTabela(db: BancoDaCrp): Promise<Record<string, string>
     where c.table_schema in ('crp', 'audit', 'raw', 'staging') and t.table_type = 'BASE TABLE'
       and c.data_type <> 'uuid' and c.data_type not like 'timestamp%' and c.is_identity = 'NO'
       and c.column_name <> 'tempos_ms'
+      -- A versão do projeto sobe a cada release (#241) e não muda o resultado: fica de fora, como os carimbos.
+      and c.column_name <> 'versao_motor'
     order by 1, c.ordinal_position`);
   const porTabela = Map.groupBy(colunas, (c) => c.tabela);
   const conteudo: Record<string, string> = {};

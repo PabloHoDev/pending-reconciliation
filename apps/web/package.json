@@ -1,6 +1,6 @@
 {
   "name": "@orvalia/web",
-  "version": "0.0.0",
+  "version": "0.9.0-dev",
   "private": true,
   "type": "module",
   "engines": {
@@ -15,8 +15,8 @@
     "gif": "playwright test -c playwright.gif.config.ts"
   },
   "dependencies": {
-    "@orvalia/db": "0.0.0",
-    "@orvalia/engine": "0.0.0",
+    "@orvalia/db": "*",
+    "@orvalia/engine": "*",
     "@radix-ui/react-slot": "1.5.4",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
@@ -33,7 +33,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@orvalia/synth": "0.0.0",
+    "@orvalia/synth": "*",
     "@playwright/test": "1.66.1",
     "@tailwindcss/postcss": "4.3.5",
     "@types/react": "19.3.4",
