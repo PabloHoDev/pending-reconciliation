@@ -126,6 +126,18 @@ O `seed` é o pai e o `main` é filho dele, sem filhos próprios: os previews po
 8. Preencher as variáveis da Vercel (tabela abaixo), cada uma só no ambiente da sua coluna, fazer o redeploy da
    `main` e conferir os cabeçalhos no ar (#142). Variável alterada só vale no deploy seguinte. Se a produção recusar
    a conexão, o log de execução da Vercel diz por quê: o `decidirConexao` nunca mostra a URL.
+9. Ligar o login do operador (ADR-0014), sempre pelo domínio de produção (`orvalia-crp.vercel.app`):
+   - **OAuth App**, não GitHub App: em _Settings → Developer settings → OAuth Apps → New OAuth App_
+     (`github.com/settings/applications/new`). _Homepage_ é o domínio de produção, e o endereço de retorno
+     (_Authorization callback URL_, ou _Redirect URIs_ no formulário novo) é `https://orvalia-crp.vercel.app/operador/retorno`,
+     sem curinga. O `redirect_uri` sai da origem do pedido: pelo endereço de um deploy
+     (`pending-reconciliation-<hash>-….vercel.app`), o GitHub recusa o retorno. O _Client ID_ vai para
+     `AUTH_GITHUB_ID`, e o _client secret_, gerado uma vez, para `AUTH_GITHUB_SECRET`.
+   - `OPERATOR_GITHUB_ID`: o ID numérico da conta, de `gh api user --jq .id`. O login muda de nome; o ID, não.
+   - `ORV_ACOES_TOKEN`: _fine-grained token_ só deste repositório, com _Actions: read and write_ (e o _Metadata:
+     read_ obrigatório), validade de um ano e a renovação na #200. É ele que dispara gravar, avançar e restaurar.
+   - Redeploy e conferência: entrar em `/operador` e clicar em "Gravar o dia". A rodada aparece em _Actions_ em
+     segundos; a mensagem embaixo do botão diz quando o GitHub recusou o token (401/403) ou as entradas (422).
 
 O login da aplicação, no SQL Editor do branch `seed`, com uma senha gerada na hora:
 
