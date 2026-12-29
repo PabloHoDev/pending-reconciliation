@@ -9,12 +9,15 @@ import {
 import { sql, type SQL } from "drizzle-orm";
 import type { Celula } from "../lib/exportacao.ts";
 import {
+  contagensDoResumo,
   descreverAviso,
   NOMES_DAS_SITUACOES,
   NOMES_DOS_AVISOS,
   NOMES_DOS_MODOS,
+  temposDoResumo,
   type AbaDaExecucao,
 } from "../lib/execucoes.ts";
+import { formatarData, formatarDataHora, formatarDuracao } from "../lib/formatos.ts";
 import type { Paginacao } from "../lib/paginacao.ts";
 import { NOMES_DO_FUNIL } from "../lib/painel.ts";
 import { PAPEL_DA_APLICACAO, type BancoDaAplicacao } from "./autorizacao.ts";
@@ -59,6 +62,8 @@ export interface ColunaDaAba {
   chave: string;
   titulo: string;
   numerica?: boolean;
+  /** Valor em reais: a tela formata como moeda. Só pela marca, nunca pelo nome da chave (#240). */
+  moeda?: boolean;
 }
 
 export interface ConteudoDaAba {
@@ -173,10 +178,14 @@ export async function lerExecucao(db: BancoDaAplicacao, id: string): Promise<Exe
       codigoSaida: linha.codigo_saida,
       mensagem: linha.mensagem,
       temposMs: linha.tempos_ms,
-      funil: RESULTADOS_DO_FUNIL.map((resultado) => ({
-        resultado,
-        linhas: funil.find((f) => f.resultado === resultado)?.linhas ?? 0,
-      })),
+      // Sem linha nenhuma em `audit.funil`, o funil não rodou: a lista fica vazia, em vez de zeros (#240).
+      funil:
+        funil.length === 0
+          ? []
+          : RESULTADOS_DO_FUNIL.map((resultado) => ({
+              resultado,
+              linhas: funil.find((f) => f.resultado === resultado)?.linhas ?? 0,
+            })),
     };
   });
 }
@@ -234,7 +243,7 @@ const COLUNAS_DA_CRP: Record<
     { chave: "area", titulo: "Área" },
     { chave: "status", titulo: "Status" },
     { chave: "fase", titulo: "Fase" },
-    { chave: "valor", titulo: "Valor (R$)", numerica: true },
+    { chave: "valor", titulo: "Valor (R$)", numerica: true, moeda: true },
   ],
   atualizacoes: [
     { chave: "protocolo", titulo: "Protocolo" },
@@ -253,7 +262,7 @@ const COLUNAS_DA_CRP: Record<
     { chave: "area", titulo: "Área" },
     { chave: "status", titulo: "Status" },
     { chave: "destino", titulo: "Destino" },
-    { chave: "valor", titulo: "Valor (R$)", numerica: true },
+    { chave: "valor", titulo: "Valor (R$)", numerica: true, moeda: true },
   ],
   arquivo: [
     { chave: "protocolo", titulo: "Protocolo" },
@@ -261,14 +270,14 @@ const COLUNAS_DA_CRP: Record<
     { chave: "regiao", titulo: "Região" },
     { chave: "area", titulo: "Área" },
     { chave: "status", titulo: "Status" },
-    { chave: "valor", titulo: "Valor (R$)", numerica: true },
+    { chave: "valor", titulo: "Valor (R$)", numerica: true, moeda: true },
   ],
   devolucao: [
     { chave: "protocolo", titulo: "Protocolo" },
     { chave: "parceiro", titulo: "Parceiro" },
     { chave: "regiao", titulo: "Região" },
     { chave: "fase", titulo: "Fase" },
-    { chave: "valor", titulo: "Valor (R$)", numerica: true },
+    { chave: "valor", titulo: "Valor (R$)", numerica: true, moeda: true },
   ],
 };
 
@@ -318,13 +327,13 @@ const vazia = (colunas: ColunaDaAba[], indisponivel: string): ConteudoDaAba => (
 
 function linhasDoResumo(e: Execucao): Celula[][] {
   const linhas: Celula[][] = [
-    ["Dia de negócio", e.dia],
+    ["Dia de negócio", formatarData(e.dia)],
     ["Modo", NOMES_DOS_MODOS[e.modo]],
     ["Situação", NOMES_DAS_SITUACOES[e.situacao]],
     ["Código de saída", e.codigoSaida],
     ["Mensagem", e.mensagem],
-    ["Início", e.iniciadaEm],
-    ["Duração (ms)", e.duracaoMs],
+    ["Início", formatarDataHora(e.iniciadaEm)],
+    ["Duração", formatarDuracao(e.duracaoMs)],
     ["SHA-256 do extrato", e.extratoSha256],
     ["Linhas do extrato", e.linhasExtrato],
     ["Versão do motor", e.versaoMotor],
@@ -333,13 +342,14 @@ function linhasDoResumo(e: Execucao): Celula[][] {
     ["Maior |z| de volume", e.scoreMaximo],
     ["Volume anômalo", e.anomala ? "sim" : "não"],
   ];
-  for (const [chave, n] of Object.entries(e.contagens).sort(([a], [b]) => a.localeCompare(b))) {
-    linhas.push([`Contagem: ${chave}`, n]);
-  }
+  for (const [nome, n] of contagensDoResumo(e.contagens)) linhas.push([`Contagem: ${nome}`, n]);
+  // Execução que parou antes do funil (recusada pela trava, por exemplo) não tem `audit.funil`: zero diria que
+  // nenhuma linha passou por ele.
+  if (e.funil.length === 0) linhas.push(["Funil", "não rodou: a execução parou antes"]);
   for (const { resultado, linhas: n } of e.funil) {
     linhas.push([`Funil: ${NOMES_DO_FUNIL[resultado]}`, n]);
   }
-  for (const [etapa, ms] of Object.entries(e.temposMs)) linhas.push([`Tempo (ms): ${etapa}`, ms]);
+  for (const [nome, ms] of temposDoResumo(e.temposMs)) linhas.push([`Tempo (ms): ${nome}`, ms]);
   return linhas;
 }
 
