@@ -384,6 +384,8 @@ A Etapa 7 (deploy, #10) pôs o demo no ar em 28/12/2026, em [orvalia-crp.vercel.
   ([ADR-0015](docs/adr/0015-extrato-entregue-no-banco.md));
 - o agendamento diário, com as etapas que a tela do operador dispara, os avisos de trava, de volume e de painel, e o
   runbook no CONTRIBUTING (#139);
+- o operador simulado do agendamento, que confirma só o pico de novos plantado pelo gerador, para o demo não ficar
+  com um dia sem gravação por mês; o alarme que o gerador não explica continua esperando uma pessoa (#249);
 - a restauração semanal do demo pela API da Neon, com o `seed` como pai do `main` e sem branch de backup
   ([ADR-0016](docs/adr/0016-branches-da-neon-e-restauracao.md), #140);
 - as migrations no ar pelo GitHub Actions, no `seed`, no `main` e no branch de cada preview, com a Vercel só com o

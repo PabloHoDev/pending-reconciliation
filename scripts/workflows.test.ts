@@ -73,3 +73,29 @@ describe("workflows com os segredos da Neon (#142, ADR-0017)", () => {
     },
   );
 });
+
+describe("agendamento: operador simulado (#249)", () => {
+  const texto = readFileSync(new URL("agendamento.yml", PASTA), "utf8");
+
+  it("só age com a variável do repositório ligada", () => {
+    expect(texto).toContain("OPERADOR_SIMULADO: ${{ vars.ORV_OPERADOR_SIMULADO == 'true' }}");
+  });
+
+  it("só no código 4 e sem a confirmação de quem disparou", () => {
+    expect(texto).toContain(
+      'if [ "$codigo" = 4 ] && [ -z "$CONFIRMACAO" ] && [ "$OPERADOR_SIMULADO" = true ]; then',
+    );
+  });
+
+  it("a confirmação vem do gerador e só é usada quando ele a devolve", () => {
+    expect(texto).toContain(
+      'simulada=$(node packages/synth/src/scripts/synth.ts --confirmacao-simulada --date "$dia")',
+    );
+    expect(texto).toContain('if [ -n "$simulada" ]; then');
+    const synth = readFileSync(
+      new URL("../packages/synth/src/scripts/synth.ts", import.meta.url),
+      "utf8",
+    );
+    expect(synth).toContain('"confirmacao-simulada": { type: "boolean"');
+  });
+});
