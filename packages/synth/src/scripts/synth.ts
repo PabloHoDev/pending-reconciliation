@@ -11,11 +11,16 @@
  * `npm run synth -- --exportar [--out pasta]` escreve o último extrato entregue (`erp.extrato_entregue`) em
  * `pasta/extratos/` e imprime o caminho, para o motor gravar o dia numa rodada que não foi a do avanço (#139). Sai com
  * 2 quando o ERP ainda não entregou extrato.
+ *
+ * `npm run synth -- --confirmacao-simulada --date AAAA-MM-DD` imprime a confirmação do operador simulado (#249) quando
+ * o dia tem um pico de novos plantado pelo gerador, e nada quando não tem: o agendamento grava o dia recusado pelo
+ * volume com ela. Lê só a semente e o dia do ERP gravado (`erp.calendario`), como `orv_synth`.
  */
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { abrirBanco } from "@orvalia/db/client";
 import { AvancoRecusado, avancarSynth, exportarExtratoEntregue } from "../avanco.ts";
+import { confirmacaoDoOperadorSimulado } from "../operador.ts";
 import { executarSynth } from "../executar.ts";
 
 const SAIDA_PADRAO = fileURLToPath(new URL("../../../../data/raw/synth", import.meta.url));
@@ -28,9 +33,40 @@ const { values } = parseArgs({
     out: { type: "string", default: SAIDA_PADRAO },
     advance: { type: "boolean", default: false },
     exportar: { type: "boolean", default: false },
+    "confirmacao-simulada": { type: "boolean", default: false },
+    date: { type: "string" },
   },
   strict: true,
 });
+
+if (values["confirmacao-simulada"]) {
+  const dia = values.date ?? "";
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(dia) ||
+    values.advance ||
+    values.exportar ||
+    values.start !== undefined ||
+    values.days !== undefined ||
+    values.seed !== undefined
+  ) {
+    console.error("--confirmacao-simulada só lê o gabarito: use só --date AAAA-MM-DD.");
+    process.exit(2);
+  }
+  const conexao = await abrirBanco();
+  try {
+    // Só a confirmação na saída padrão, para o workflow a passar ao motor; vazia, nada a confirmar.
+    const confirmacao = await confirmacaoDoOperadorSimulado(conexao.db, dia);
+    if (confirmacao !== null) console.log(confirmacao);
+  } finally {
+    await conexao.fechar();
+  }
+  process.exit();
+}
+
+if (values.date !== undefined) {
+  console.error("--date só vale com --confirmacao-simulada.");
+  process.exit(2);
+}
 
 if (values.exportar) {
   if (

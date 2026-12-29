@@ -13,6 +13,7 @@ export {
   type ResumoAvanco,
 } from "./avanco.ts";
 export { proximoDiaUtil, ehDiaUtil } from "./calendario.ts";
+export { CONFIRMACAO_DO_OPERADOR_SIMULADO, confirmacaoDoOperadorSimulado } from "./operador.ts";
 export { ehConcluido, type Estado } from "./ciclo.ts";
 export {
   avancarDia,
