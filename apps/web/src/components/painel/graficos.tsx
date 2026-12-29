@@ -327,15 +327,25 @@ export function GraficoDeThroughput({ semanas }: { semanas: SemanaDeThroughput[]
   );
 }
 
-/** O total no acompanhamento ao fim de cada dia gravado e a previsão da última gravação, com o erro medido. */
+/**
+ * O total no acompanhamento ao fim de cada dia gravado e a previsão da última gravação, com o erro medido. O dia útil
+ * sem gravação (#250) entra no eixo sem valor: a linha se interrompe nele, em vez de inventar a foto que falta.
+ */
 export function GraficoDeBacklog({
-  backlog,
+  backlog: gravados,
   previsao,
+  semGravacao = [],
 }: {
   backlog: PontoDeBacklog[];
   previsao: PontoPrevisto[];
+  semGravacao?: { dia: string; motivo: string }[];
 }) {
   const paleta = usePaleta();
+  const lacunas = new Map(semGravacao.map((d) => [d.dia, d.motivo]));
+  const backlog: { dia: string; abertos: number | null }[] = [
+    ...gravados,
+    ...semGravacao.map((d) => ({ dia: d.dia, abertos: null })),
+  ].sort((a, b) => a.dia.localeCompare(b.dia));
   const dias = [...backlog.map((p) => p.dia), ...previsao.map((p) => p.dia)];
   const vazio = (n: number) => Array.from({ length: n }, () => null);
   const ultimo = backlog.at(-1);
@@ -364,7 +374,11 @@ export function GraficoDeBacklog({
         const i = itens[0]?.dataIndex ?? 0;
         const real = backlog[i];
         if (real !== undefined) {
-          return `<strong>${formatarData(real.dia)}</strong><br/>No acompanhamento: ${formatarNumero(real.abertos)}`;
+          const valor =
+            real.abertos === null
+              ? `Sem gravação (${lacunas.get(real.dia) ?? ""}): sem foto do dia`
+              : `No acompanhamento: ${formatarNumero(real.abertos)}`;
+          return `<strong>${formatarData(real.dia)}</strong><br/>${valor}`;
         }
         const p = previsao[i - backlog.length];
         if (p === undefined) return "";
@@ -397,6 +411,7 @@ export function GraficoDeBacklog({
         name: "No acompanhamento",
         type: "line",
         data: [...backlog.map((p) => p.abertos), ...vazio(previsao.length)],
+        connectNulls: false,
         symbol: "none",
         lineStyle: { color: paleta.serie1, width: 2 },
         itemStyle: { color: paleta.serie1 },
@@ -414,7 +429,7 @@ export function GraficoDeBacklog({
   return (
     <Grafico
       opcoes={opcoes}
-      rotulo="Protocolos no acompanhamento por dia gravado, com a previsão tracejada dos próximos dias úteis"
+      rotulo="Protocolos no acompanhamento por dia gravado, com a previsão tracejada dos próximos dias úteis e a linha interrompida nos dias sem gravação"
     />
   );
 }

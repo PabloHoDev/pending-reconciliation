@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { AlertTriangle, ArrowRight } from "lucide-react";
 import { CabecalhoDaTela } from "@/components/cabecalho-da-tela";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ROTEIRO } from "@/lib/sobre";
 import { origemDosDados } from "@/servidor/acompanhamento";
 import { bancoDaAplicacao } from "@/servidor/banco";
+import { lerDiasSemGravacao } from "@/servidor/execucoes";
+import { formatarData } from "@/lib/formatos";
 
 export const metadata: Metadata = { title: "Início" };
 
@@ -23,7 +25,10 @@ const ETAPAS = [
 ] as const;
 
 export default async function Inicio() {
-  const origem = await origemDosDados(await bancoDaAplicacao());
+  const db = await bancoDaAplicacao();
+  const [origem, semGravacao] = await Promise.all([origemDosDados(db), lerDiasSemGravacao(db)]);
+  // O dia recusado pelo volume que nenhuma gravação cobriu ainda: a CRP espera uma pessoa (#250).
+  const esperando = semGravacao.find((d) => d.motivo === "volume" && d.cobertoPor === null);
 
   return (
     <>
@@ -32,6 +37,22 @@ export default async function Inicio() {
         descricao="Motor de conciliação diária de repasses pendentes da Orvalia Distribuição, uma empresa fictícia. Tudo roda com dados sintéticos."
         origem={origem}
       />
+      {esperando === undefined ? null : (
+        <p
+          className="mb-6 flex items-start gap-2 rounded-md border border-destructive/40 p-3 text-sm"
+          role="status"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
+          <span>
+            A CRP espera uma confirmação desde {formatarData(esperando.dia)}: o motor recusou o dia
+            pelo volume fora do normal, e o operador confere antes de gravar. O movimento entra na
+            próxima gravação.{" "}
+            <Link href="/painel" className="text-primary underline-offset-4 hover:underline">
+              Ver os dias sem gravação
+            </Link>
+          </span>
+        </p>
+      )}
       <div className="grid gap-6 lg:grid-cols-[2fr_3fr]">
         <Card>
           <CardHeader>

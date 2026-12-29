@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { CabecalhoDaTela } from "@/components/cabecalho-da-tela";
+import { ListaDeDiasSemGravacao } from "@/components/execucoes/dias-sem-gravacao";
 import { TabelaPaginada, type Coluna } from "@/components/tabela-paginada";
 import { Badge } from "@/components/ui/badge";
 import { formatarData, formatarDuracao, formatarNumero } from "@/lib/formatos";
@@ -9,7 +10,7 @@ import { NOMES_DAS_SITUACOES, NOMES_DOS_MODOS } from "@/lib/execucoes";
 import { lerPaginacao, type ParametrosDaUrl } from "@/lib/paginacao";
 import { origemDosDados } from "@/servidor/acompanhamento";
 import { bancoDaAplicacao } from "@/servidor/banco";
-import { listarExecucoes, type ResumoDaExecucao } from "@/servidor/execucoes";
+import { lerDiasSemGravacao, listarExecucoes, type ResumoDaExecucao } from "@/servidor/execucoes";
 
 export const metadata: Metadata = { title: "Execuções" };
 
@@ -115,7 +116,11 @@ export default async function Execucoes({
   const parametros = await searchParams;
   const paginacao = lerPaginacao(parametros);
   const db = await bancoDaAplicacao();
-  const [pagina, origem] = await Promise.all([listarExecucoes(db, paginacao), origemDosDados(db)]);
+  const [pagina, origem, semGravacao] = await Promise.all([
+    listarExecucoes(db, paginacao),
+    origemDosDados(db),
+    lerDiasSemGravacao(db),
+  ]);
 
   return (
     <>
@@ -124,6 +129,19 @@ export default async function Execucoes({
         descricao="Cada vez que o motor rodou: gravação ou simulação, a situação, o que contou, o hash do extrato e o tempo. Abra uma execução para a conferência do dia."
         origem={origem}
       />
+      {semGravacao.length === 0 ? null : (
+        <details className="mb-4 rounded-md border p-3 text-sm">
+          <summary className="cursor-pointer font-medium">
+            {semGravacao.length === 1
+              ? "1 dia útil sem gravação"
+              : `${formatarNumero(semGravacao.length)} dias úteis sem gravação`}
+            , com o motivo e a gravação que trouxe o movimento
+          </summary>
+          <div className="mt-3">
+            <ListaDeDiasSemGravacao dias={semGravacao} />
+          </div>
+        </details>
+      )}
       <TabelaPaginada
         legenda="Execuções do motor, da mais recente para a mais antiga"
         colunas={COLUNAS}
