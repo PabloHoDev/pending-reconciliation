@@ -111,5 +111,10 @@ teste nas sementes 1, 2 e 42 falha se algum dia comum for recusado logo depois d
 - O pico não confirmado fica com o próprio dia (#248, item 8): o motor lê a última recusa pelo volume depois da última
   gravação, a avaliação mede também o demo sem operador, e `VERSAO_REGRAS` foi para 0.14.0. A curva com
   confirmação não mudou.
+- No ar, um operador simulado (#249) faz o papel da pessoa só para o pico que o gerador plantou: com a variável
+  `ORV_OPERADOR_SIMULADO=true`, o agendamento pergunta ao gerador (a semente do ERP e `anomaliaDoDia`, que o motor não
+  lê) e grava o dia recusado com a confirmação "Operador simulado do agendamento…". O motor não muda: a trava continua
+  recusando sem confirmação, e o alarme que o gerador não explica continua esperando uma pessoa. É o mesmo papel que
+  o seed já fazia, mas restrito ao pico plantado.
 - Mudou a medida, a janela, o histórico mínimo ou o limite (`PARAMETROS_ANOMALIA`)? Refaça a avaliação e atualize
   este ADR.
