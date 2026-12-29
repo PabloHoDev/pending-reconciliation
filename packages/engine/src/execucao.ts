@@ -901,6 +901,55 @@ async function lerCadastro(tx: Transacao): Promise<Map<string, CadastroDoParceir
 }
 
 /**
+ * As mudanças de estado do dia num `UPDATE … FROM` por lote (#209): os protocolos, a versão que a execução leu e o
+ * estado "depois" completo dos seis campos vão num parâmetro JSON só, como na carga em massa (#61). Cada `UPDATE` de um
+ * protocolo era uma ida e volta ao banco, e na Neon cada uma custava ~190 ms.
+ *
+ * O estado completo, e não só os campos que mudaram, porque o lote tem uma lista de colunas só. É o mesmo resultado:
+ * o filtro pela versão (ADR-0009) garante que os campos que não mudaram ainda estão como a execução os leu. O
+ * `coalesce` com o valor atual não serviria, porque `data_conclusao` volta a nula quando o protocolo reabre (RN-05).
+ * O motor roda como `orv_engine`, e os gatilhos das equipes não fazem nada para ele; o da versão sobe uma vez por linha.
+ * Um protocolo a menos no `RETURNING` é um `ConflitoDeVersao`, e a tentativa é refeita no savepoint, como antes.
+ */
+async function atualizarEmMassa(
+  tx: Transacao,
+  mudancas: readonly Mudanca[],
+  versoes: ReadonlyMap<string, number>,
+): Promise<void> {
+  const linhas = mudancas.map(({ protocolo, depois }) => {
+    const versao = versoes.get(protocolo);
+    if (versao === undefined) throw new ConflitoDeVersao(protocolo);
+    return {
+      protocolo,
+      versao,
+      area: depois.area,
+      status: depois.status,
+      data_conclusao: depois.dataConclusao,
+      destino: depois.destino,
+      estagio_hub: depois.estagioHub,
+      estagio_central: depois.estagioCentral,
+    };
+  });
+  for (let i = 0; i < linhas.length; i += LOTE_EM_MASSA) {
+    const lote = linhas.slice(i, i + LOTE_EM_MASSA);
+    const { rows } = await tx.execute<{ protocolo: string }>(sql`
+      update crp.protocolos p
+      set area = x.area, status = x.status, data_conclusao = x.data_conclusao, destino = x.destino,
+          estagio_hub = x.estagio_hub, estagio_central = x.estagio_central
+      from jsonb_to_recordset(${JSON.stringify(lote)}::jsonb) as x(
+        protocolo text, versao bigint, area crp.area, status crp.status, data_conclusao date,
+        destino crp.destino, estagio_hub text, estagio_central text)
+      where p.protocolo = x.protocolo and p.versao = x.versao
+      returning p.protocolo`);
+    if (rows.length !== lote.length) {
+      const alterados = new Set(rows.map((r) => r.protocolo));
+      const primeiro = lote.find((l) => !alterados.has(l.protocolo));
+      throw new ConflitoDeVersao(primeiro?.protocolo ?? "do lote");
+    }
+  }
+}
+
+/**
  * Grava o dia na CRP: os protocolos novos (RN-01), as mudanças de estado e destino, os períodos do histórico (SCD2)
  * e a trilha de alterações. Cada mudança só vale sobre a versão que a execução leu (controle otimista).
  */
@@ -935,18 +984,7 @@ async function gravarNaCrp(
     );
   }
 
-  for (const m of mudancas) {
-    const valores: Partial<typeof protocolos.$inferInsert> = {};
-    for (const campo of m.campos) Object.assign(valores, { [campo]: m.depois[campo] });
-    const versao = versoes.get(m.protocolo);
-    if (versao === undefined) throw new ConflitoDeVersao(m.protocolo);
-    const alterados = await tx
-      .update(protocolos)
-      .set(valores)
-      .where(and(eq(protocolos.protocolo, m.protocolo), eq(protocolos.versao, versao)))
-      .returning({ protocolo: protocolos.protocolo });
-    if (alterados.length !== 1) throw new ConflitoDeVersao(m.protocolo);
-  }
+  await atualizarEmMassa(tx, mudancas, versoes);
 
   const comPeriodoNovo = mudancas.filter(abrePeriodo);
   await emLotes(
