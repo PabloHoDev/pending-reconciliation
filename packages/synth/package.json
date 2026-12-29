@@ -1,6 +1,6 @@
 {
   "name": "@orvalia/synth",
-  "version": "0.0.0",
+  "version": "0.9.0-dev",
   "private": true,
   "type": "module",
   "exports": {
@@ -14,7 +14,7 @@
     "equipes": "node src/scripts/equipes.ts"
   },
   "dependencies": {
-    "@orvalia/db": "0.0.0",
+    "@orvalia/db": "*",
     "drizzle-orm": "0.45.4"
   }
 }
