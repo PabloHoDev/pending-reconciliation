@@ -49,6 +49,9 @@ jobs:
       ETAPA: ${{ inputs.etapa || 'dia' }}
       # Vem de quem disparou: entra só por variável de ambiente, nunca no texto do comando.
       CONFIRMACAO: ${{ inputs.confirmar_anomalia }}
+      # O operador simulado (#249): com a variável do repositório ORV_OPERADOR_SIMULADO=true, o dia recusado pelo volume
+      # é gravado se o pico foi plantado pelo gerador. O resto continua esperando uma pessoa.
+      OPERADOR_SIMULADO: ${{ vars.ORV_OPERADOR_SIMULADO == 'true' }}
     steps:
       - name: Entradas
         run: |
@@ -98,6 +101,8 @@ jobs:
         if: env.ETAPA != 'avancar'
         # Códigos do motor (CLAUDE.md): 0 gravada; 2 recusada pelas travas e 4 recusada pelo volume, que são o demo
         # funcionando, e não falha do job; 3 gravada com o painel pendente, que o `npm run painel` resolve; 1 erro.
+        # No 4, sem confirmação de quem disparou, o operador simulado (#249) pergunta ao gerador (como
+        # orv_synth, pela semente do ERP) e, se o pico foi plantado por ele, grava de novo com a confirmação dele.
         run: |
           # O extrato do dia sai da caixa de saída do ERP, também quando o avanço foi outra rodada (ADR-0015).
           arquivo=$(node packages/synth/src/scripts/synth.ts --exportar --out "$RUNNER_TEMP/synth")
@@ -111,6 +116,19 @@ jobs:
           npm run engine -- "${argumentos[@]}"
           codigo=$?
           set -e
+          if [ "$codigo" = 4 ] && [ -z "$CONFIRMACAO" ] && [ "$OPERADOR_SIMULADO" = true ]; then
+            simulada=$(node packages/synth/src/scripts/synth.ts --confirmacao-simulada --date "$dia")
+            if [ -n "$simulada" ]; then
+              echo "O pico de $dia foi plantado pelo gerador: o operador simulado confirma."
+              set +e
+              npm run engine -- "${argumentos[@]}" --confirmar-anomalia "$simulada"
+              codigo=$?
+              set -e
+              if [ "$codigo" = 0 ] || [ "$codigo" = 3 ]; then
+                echo "Dia $dia com o pico plantado pelo gerador: gravado com a confirmação do operador simulado (#249)." >> "$GITHUB_STEP_SUMMARY"
+              fi
+            fi
+          fi
           case "$codigo" in
             0) echo "Dia $dia gravado." >> "$GITHUB_STEP_SUMMARY" ;;
             2)
