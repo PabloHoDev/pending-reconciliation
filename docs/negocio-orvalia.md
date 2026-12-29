@@ -272,7 +272,8 @@ O papel do banco da gestão e por que a aplicação entra nele só por `SET ROLE
   ([ADR-0007](adr/0007-anomalias-de-volume.md)). Uma execução anômala é gravada **só com confirmação**: sem ela, a
   gravação é recusada (código de saída 4) e nada vai para a CRP; com ela, o dia é gravado e a execução guarda quem
   confirmou e por quê. O agendamento não para por isso: avisa o operador, e, se ninguém confirmar, o extrato do dia
-  seguinte traz o movimento, como depois de qualquer dia recusado.
+  seguinte traz o movimento, como depois de qualquer dia recusado. O pico que a recusa já avaliou não recusa de novo
+  o dia seguinte: ele desconta o volume marcado e é avaliado só pelo movimento novo (#248).
 - Tudo o que uma execução grava acontece numa **transação**: ou entra tudo, ou nada.
 
 ## 5. Saídas

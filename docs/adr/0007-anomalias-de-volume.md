@@ -1,8 +1,8 @@
 # ADR-0007 · Anomalias de volume por z-score robusto, calculadas pelo motor
 
 - **Status:** aceito
-- **Data:** 2026-12-16; revisto em 2026-12-25 (#109: a trava de confirmação e o limite 4) e em 2026-12-29 (#242: a
-  simulação de dia já gravado não avalia o volume)
+- **Data:** 2026-12-16; revisto em 2026-12-25 (#109: a trava de confirmação e o limite 4) em 2026-12-29 (#242: a
+  simulação de dia já gravado não avalia o volume) e em 2026-12-29 (#248: o pico não confirmado fica com o próprio dia)
 
 ## Contexto
 
@@ -39,9 +39,15 @@ triplo dos repasses novos. O dia vai para o gabarito (`anomalia: "pico_de_novos"
 7. **O agendamento não para.** O código 4 é aviso, não falha: o workflow diário (#139) registra a recusa, avisa o
    operador e segue o calendário. O operador confere o dia e grava com a confirmação, pela linha de comando ou pela
    ação de gravar, até a gravação do dia seguinte. Se ninguém confirmar, nada se perde: o extrato é a foto inteira
-   do ERP, e o do dia seguinte traz o movimento, como depois de qualquer dia recusado (o volume por dia útil, item 4,
-   não transforma esse acúmulo em alarme). Um volume que segue fora do normal dia após dia continua sendo recusado
-   até alguém olhar, e é exatamente o caso que pede uma pessoa.
+   do ERP, e o do dia seguinte traz o movimento, como depois de qualquer dia recusado.
+8. **A recusa fica com o dia do pico (#248).** O extrato seguinte traz de novo o pico que a recusa já avaliou, e a
+   média por dia útil (item 4) só o dilui aos poucos: sem mais nada, um pico não confirmado recusava os dias seguintes
+   também. No ar, o 31/03/2026 foi recusado e ninguém confirmou, e o 01/04 saiu com 64 novos por dia útil, contra uma
+   faixa de 12,2 a 47,8. Agora, em cada volume que a última recusa desde a última gravação marcou, o dia desconta o que
+   ela contou e é avaliado só pelo movimento novo, por dia útil desde ela (`avaliarVolume`, com `volumesMarcados`). Os
+   volumes que ela não marcou seguem por dia útil desde a última gravação: descontá-los zeraria o dia e faria um
+   alarme para baixo. A parte descontada fica em `jaAvaliado`, na `anomalia` da execução. Um segundo pico depois
+   da recusa continua sendo recusado, e é o caso que pede uma pessoa.
 
 ## Avaliação
 
@@ -62,6 +68,18 @@ No limite do motor, 98 % dos picos são achados, com alarme falso em 0,6 % dos d
 meia confirmação desnecessária por semente em 120 dias úteis, perto de seis meses de operação. Com 3,5, seria quase
 uma (19 alarmes). Acima de 4, a revocação começa a cair (5 perde 6 picos). Um teste em 2 sementes falha se a
 revocação no limite cair abaixo de 0,75 ou os alarmes falsos passarem de 5 % dos dias.
+
+A curva acima supõe que alguém confirma cada pico. **O demo sem operador** (#248) é o outro caso: no limite do motor,
+ninguém confirma nada, e o dia recusado deixa os novos para o extrato seguinte. Até a #248, a avaliação não media esse
+caso. Nas mesmas 20 sementes de 120 dias úteis:
+
+| Cenário sem confirmação           | Picos recusados | Dias comuns recusados logo depois de uma recusa | Outros alarmes falsos |
+| --------------------------------- | --------------- | ----------------------------------------------- | --------------------- |
+| Antes: só a média por dia útil    | 97 de 100       | 107                                             | 8                     |
+| Com o desconto da recusa (item 8) | 97 de 100       | 2                                               | 8                     |
+
+Os 2 que sobram foram avaliados só pelo movimento novo: o dia seguinte saiu fora do normal por conta própria. Um
+teste nas sementes 1, 2 e 42 falha se algum dia comum for recusado logo depois de uma recusa; sem o desconto, eram 10.
 
 ## Alternativas consideradas
 
@@ -90,5 +108,8 @@ revocação no limite cair abaixo de 0,75 ou os alarmes falsos passarem de 5 % d
   30/03/2026 saiu com 0 novos e "|z| 22,7", um falso alarme. A `anomalia` fica nula, como na execução recusada antes de
   contar, o Resumo diz "não avaliado", e `VERSAO_REGRAS` foi para 0.13.0. A simulação de dia novo e a gravação não
   mudam.
+- O pico não confirmado fica com o próprio dia (#248, item 8): o motor lê a última recusa pelo volume depois da última
+  gravação, a avaliação mede também o demo sem operador, e `VERSAO_REGRAS` foi para 0.14.0. A curva com
+  confirmação não mudou.
 - Mudou a medida, a janela, o histórico mínimo ou o limite (`PARAMETROS_ANOMALIA`)? Refaça a avaliação e atualize
   este ADR.

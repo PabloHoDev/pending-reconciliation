@@ -240,6 +240,9 @@ Decisões revisitadas pelo caminho e o que cada uma ensinou:
 - **O limiar muda quando o custo do erro muda.** A detecção de anomalias usava 3,5, o valor de referência do método.
   Quando o dia anômalo passou a exigir confirmação antes de gravar (#109), cada alarme falso virou trabalho para
   alguém, e o limiar subiu para 4: 11 alarmes em vez de 19, para os mesmos 98 picos.
+- **Medir também o caminho que ninguém percorre.** A avaliação das anomalias supunha que alguém confirmaria cada
+  pico. No ar, sem operador, o pico de 31/03 não confirmado recusou também o dia seguinte, e a avaliação nunca tinha
+  medido esse caso: em 20 séries, eram 107 recusas em cascata. Com o desconto do volume já avaliado (#248), são 2.
 - **O modelo mais simples ganhou.** Dos 41 modelos de previsão comparados, nenhum bateu o ingênuo ("amanhã igual a
   hoje"). O painel mostra o ingênuo, com o erro medido em cada horizonte, em vez de um modelo mais sofisticado que
   não acerta mais.
