@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { CabecalhoDaTela } from "@/components/cabecalho-da-tela";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
@@ -6,6 +7,7 @@ import { formatarData } from "@/lib/formatos";
 import { bancoDaAplicacao } from "@/servidor/banco";
 import { lerDefeitos, NOMES_DOS_DEFEITOS, DEFEITOS } from "@/servidor/defeitos";
 import { WORKFLOWS, ACOES_DO_OPERADOR } from "@/servidor/despacho";
+import { diaEsperandoConfirmacao } from "@/servidor/execucoes";
 import { autorizarOperador } from "@/servidor/operador";
 import { lerSessaoDoOperador } from "@/servidor/sessao-do-operador";
 import { sairComoOperador } from "./acoes";
@@ -60,11 +62,9 @@ export default async function Operador({
   }
 
   const { operador } = autorizacao;
-  const defeitos = await lerDefeitos(
-    await bancoDaAplicacao(),
-    sessao,
-    process.env.OPERATOR_GITHUB_ID,
-  );
+  const banco = await bancoDaAplicacao();
+  const defeitos = await lerDefeitos(banco, sessao, process.env.OPERATOR_GITHUB_ID);
+  const esperando = await diaEsperandoConfirmacao(banco, defeitos?.diaAtual ?? null);
 
   return (
     <>
@@ -98,12 +98,34 @@ export default async function Operador({
                 <h3 className="font-semibold leading-none">{WORKFLOWS[acao].titulo}</h3>
                 <CardDescription>{WORKFLOWS[acao].descricao}</CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-4">
+                {acao === "gravar" && esperando ? (
+                  <div className="space-y-1 rounded-md border border-l-4 border-l-primary bg-muted p-3 text-sm">
+                    <p className="font-medium">
+                      {formatarData(esperando.dia)} recusado pelo volume fora do normal
+                    </p>
+                    <p>
+                      {esperando.volumes ? `${esperando.volumes}. ` : ""}Se o volume estiver certo,
+                      grave com a confirmação até o próximo avanço do ERP (agendamento dos dias
+                      úteis, às 06:15 de Brasília). Depois dele, o movimento do dia entra no dia
+                      seguinte (ADR-0007).
+                    </p>
+                    <p>
+                      <Link
+                        href={`/execucoes/${esperando.execucaoId}`}
+                        className="underline underline-offset-4"
+                      >
+                        Ver a execução recusada
+                      </Link>
+                    </p>
+                  </div>
+                ) : null}
                 <BotaoDaAcao
                   acao={acao}
                   titulo={WORKFLOWS[acao].titulo}
                   destrutiva={acao === "restaurar"}
                   comMotivo={acao === "gravar"}
+                  motivoObrigatorio={acao === "gravar" && esperando !== undefined}
                   {...(acao === "restaurar"
                     ? {
                         confirmacao:
