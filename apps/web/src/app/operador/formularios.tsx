@@ -22,6 +22,7 @@ export function BotaoDaAcao({
   confirmacao,
   destrutiva = false,
   comMotivo = false,
+  motivoObrigatorio = false,
 }: {
   acao: string;
   titulo: string;
@@ -29,6 +30,8 @@ export function BotaoDaAcao({
   destrutiva?: boolean;
   /** Gravar: o motivo opcional para gravar o dia com o volume fora do normal (#109). */
   comMotivo?: boolean;
+  /** Há um dia recusado pelo volume esperando a confirmação (#236): gravar sem o motivo seria recusado de novo. */
+  motivoObrigatorio?: boolean;
 }) {
   const [estado, enviar, enviando] = useActionState<EstadoDaAcao, FormData>(executarAcao, {});
   return (
@@ -42,15 +45,19 @@ export function BotaoDaAcao({
       <input type="hidden" name="acao" value={acao} />
       {comMotivo ? (
         <label className="block space-y-1.5 text-sm">
-          <span className="block font-medium">Confirmação de anomalia (opcional)</span>
+          <span className="block font-medium">
+            {motivoObrigatorio ? "Confirmação de anomalia" : "Confirmação de anomalia (opcional)"}
+          </span>
           <span id={`motivo-${acao}`} className="block text-muted-foreground">
-            Só para o dia recusado pelo volume fora do normal: por que ele está certo. Vai para a
-            execução com a sua conta.
+            Só para o dia recusado pelo volume fora do normal: por que ele está certo, de 10 a 120
+            caracteres. Vai para a execução com a sua conta.
           </span>
           <input
             type="text"
             name="motivo"
+            minLength={10}
             maxLength={120}
+            required={motivoObrigatorio}
             aria-describedby={`motivo-${acao}`}
             className="h-9 w-full rounded-md border border-input bg-background px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />

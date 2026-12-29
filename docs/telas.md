@@ -19,6 +19,8 @@ no papel `orv_cadastro`, que o login da aplicação só alcança por `SET ROLE` 
 
 O operador entra pela tela `/operador` (fora da navegação), com login do GitHub conferido pelo ID numérico
 ([ADR-0014](adr/0014-acoes-do-operador.md)). Qualquer outra conta continua visitante.
+Quando o motor recusa o dia atual do ERP pelo volume fora do normal, a tela mostra o dia, os volumes e o prazo para
+gravar com a confirmação, que é o próximo avanço do ERP (#236).
 
 ## 2. Mapa das telas
 

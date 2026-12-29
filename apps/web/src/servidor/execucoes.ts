@@ -499,3 +499,74 @@ export async function consultarAba(
     }
   });
 }
+
+/** Um volume do `audit.execucoes.anomalia` (ADR-0007), só com o que a tela do operador mostra. */
+interface VolumeDaAnomalia {
+  porDiaUtil: number;
+  limiteInferior: number | null;
+  limiteSuperior: number | null;
+  anomalo: boolean;
+}
+
+/** O dia que o motor recusou pelo volume fora do normal e que ainda espera a confirmação do operador (#236). */
+export interface DiaEsperandoConfirmacao {
+  execucaoId: string;
+  dia: string;
+  recusadaEm: string;
+  /** Os volumes fora da faixa, na frase do motor: "novos: 102 por dia útil, faixa normal de 12,2 a 47,8". */
+  volumes: string;
+}
+
+/** A mesma frase do `descreverAnomalia` do motor, que fica em `@orvalia/engine/execucao`, fora do alcance da web. */
+export function descreverVolumesForaDoNormal(anomalia: unknown): string {
+  const metricas = (anomalia as { metricas?: Record<string, VolumeDaAnomalia> } | null)?.metricas;
+  if (!metricas) return "";
+  const numero = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+  return Object.entries(metricas)
+    .filter(([, v]) => v.anomalo)
+    .map(([metrica, v]) => {
+      const faixa =
+        v.limiteInferior === null || v.limiteSuperior === null
+          ? ""
+          : `, faixa normal de ${numero(Math.max(0, v.limiteInferior))} a ${numero(v.limiteSuperior)}`;
+      return `${metrica}: ${numero(v.porDiaUtil)} por dia útil${faixa}`;
+    })
+    .join("; ");
+}
+
+/**
+ * O dia atual do ERP, se a gravação dele foi recusada pelo volume (código 4, #109) e ainda não há gravação concluída.
+ * Só ele importa: a confirmação vale até o avanço seguinte, que troca o extrato da caixa de saída (ADR-0015). Depois,
+ * o movimento do dia recusado entra no dia seguinte (ADR-0007), e o aviso some sozinho.
+ */
+export async function diaEsperandoConfirmacao(
+  db: BancoDaAplicacao,
+  diaAtualDoErp: string | null,
+): Promise<DiaEsperandoConfirmacao | undefined> {
+  if (diaAtualDoErp === null) return undefined;
+  const [recusa] = await comoOrvWeb(db, (tx) =>
+    linhas<{ id: string; dia: string; recusada_em: string; anomalia: unknown }>(
+      tx,
+      sql`select e.id::text as id, e.dia_negocio::text as dia, coalesce(e.terminada_em, e.iniciada_em)::text as recusada_em,
+                 e.anomalia
+          from audit.execucoes e
+          where e.modo = 'gravacao' and e.codigo_saida = 4 and e.dia_negocio = ${diaAtualDoErp}::date
+            and not exists (
+              select 1 from audit.execucoes g
+              where g.modo = 'gravacao' and g.dia_negocio = e.dia_negocio
+                and g.situacao::text in (${sql.join(
+                  SITUACOES_GRAVADAS.map((s) => sql`${s}`),
+                  sql`, `,
+                )})
+            )
+          order by e.iniciada_em desc limit 1`,
+    ),
+  );
+  if (!recusa) return undefined;
+  return {
+    execucaoId: recusa.id,
+    dia: recusa.dia,
+    recusadaEm: recusa.recusada_em,
+    volumes: descreverVolumesForaDoNormal(recusa.anomalia),
+  };
+}

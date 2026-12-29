@@ -393,11 +393,12 @@ No ar:
   dele, com os logins `orv_app` e `orv_agendamento` (#159, #140);
 - o agendamento diário, que já gravou os primeiros dias na produção (#139);
 - a aplicação na Vercel com as funções em São Paulo, a `DATABASE_URL` do `orv_app` cadastrada à mão e os cabeçalhos
-  de segurança conferidos (#138, #142, [emenda do ADR-0017](docs/adr/0017-deploy-na-vercel-e-migrations-no-ar.md)).
+  de segurança conferidos (#138, #142, [emenda do ADR-0017](docs/adr/0017-deploy-na-vercel-e-migrations-no-ar.md));
+- o login do operador, com o OAuth App do GitHub e o token das ações: gravar o dia pela tela já disparou o workflow
+  na produção. O dia recusado pelo volume fora do normal aparece na tela do operador, com o prazo para confirmar (#236).
 
 Faltam o banco por PR no preview, criado pelo GitHub Actions (#228), a semana do agendamento e a primeira restauração
-de domingo no ar (#139, #140), a medida da simulação numa função serverless (#141) e o login do operador, com o OAuth
-App do GitHub e o token das ações.
+de domingo no ar (#139, #140) e a medida da simulação numa função serverless (#141).
 
 A Etapa 8 começou pelos [resultados medidos](#resultados) e pelos [aprendizados](#aprendizados), com os números
 dos ADRs reunidos numa tabela, e pelo GIF do roteiro de 3 minutos, no topo. Faltam o guia de estudos (#160) e a
