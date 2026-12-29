@@ -67,3 +67,17 @@ O único papel com conta de verdade é o operador, pelo GitHub.
 - Criar os environments `production` e `seed`, restritos à `main` em Deployment branches (CONTRIBUTING, "Branches da
   Neon e implantação"). Sem isso, o `if` do workflow é a única barreira.
 - Tornar obrigatório o check "Dependências (npm audit)" na proteção da `main`, depois de ele rodar verde nos PRs.
+
+## Conferência dos painéis (#232)
+
+A leitura do repositório não alcança o que fica nos painéis da Vercel, da Neon e do GitHub. Os quatro itens abaixo
+seguem o passo a passo do CONTRIBUTING ("Conferência dos segredos e papéis do ar"), feito pelo dono do repositório,
+sem copiar valor nenhum. A consulta dos papéis tem o resultado esperado no CONTRIBUTING, e o
+`scripts/conferencia-dos-papeis.test.ts` prova que ela dá esse resultado com os logins criados como ali se manda.
+
+| Item                                                                            | Data | Resultado  |
+| ------------------------------------------------------------------------------- | ---- | ---------- |
+| Vercel: cada variável no seu ambiente; segredos do preview diferentes           |      | a conferir |
+| Neon: `NEON_API_KEY` com escopo só deste projeto                                |      | a conferir |
+| Neon: papéis do `orv_app` e do `orv_agendamento`, no `seed` e no `main`         |      | a conferir |
+| GitHub: `ORV_ACOES_TOKEN` _fine-grained_, só deste repositório e só com Actions |      | a conferir |
