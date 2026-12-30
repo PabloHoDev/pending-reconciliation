@@ -52,7 +52,7 @@
     "vitest": "5.1.2"
   },
   "overrides": {
-    "minimatch": "^11.0.11",
+    "minimatch": "^11.0.31",
     "@esbuild-kit/core-utils": {
       "esbuild": ">=0.25.0"
     }
