@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { schema } from "@orvalia/db";
 import type { ConexaoPGlite } from "@orvalia/db/client";
 import { criarBancoDeTeste, TIMEOUT_BANCO_MS } from "@orvalia/db/testing";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { lerDefeitos, programarDefeito, removerDefeito } from "./defeitos.ts";
 import { executarAcaoDoOperador, WORKFLOWS } from "./despacho.ts";
 import {
@@ -12,6 +12,7 @@ import {
   lerConfiguracaoDoGithub,
   lerEnderecosDoGithub,
   LOGIN_DO_GITHUB,
+  PRAZO_DO_GITHUB_MS,
   type ConfiguracaoDoGithub,
 } from "./github.ts";
 import {
@@ -213,6 +214,59 @@ describe("login com GitHub (ADR-0004, item 5)", () => {
       github({ id: 1001, login: "operador", avatar_url: "https://rastreio.exemplo/pixel.png" }),
     );
     expect(r).toMatchObject({ ok: true, conta: { avatar: null } });
+  });
+});
+
+describe("tempo limite nas chamadas ao GitHub (#233)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Encurta o prazo, para o teste não esperar os 10 s, e guarda o prazo pedido em cada chamada. */
+  function prazoCurto() {
+    const original = AbortSignal.timeout.bind(AbortSignal);
+    return vi.spyOn(AbortSignal, "timeout").mockImplementation(() => original(20));
+  }
+
+  /** Um GitHub que nunca responde: como o `fetch`, só termina quando o sinal aborta. */
+  const nuncaResponde = (init: RequestInit | undefined) =>
+    new Promise<Response>((_, rejeitar) => {
+      const sinal = init?.signal;
+      sinal?.addEventListener("abort", () => rejeitar(sinal.reason as Error));
+    });
+
+  it.each([
+    ["na troca do código", "access_token", 1],
+    ["na leitura da conta", "/user", 2],
+  ])("login, %s: o prazo estourado dá o motivo genérico", async (_, trecho, chamadas) => {
+    const prazo = prazoCurto();
+    const { login } = iniciarLogin(config, "https://demo.exemplo", AGORA);
+    const buscar = vi.fn<typeof fetch>(async (url, init) =>
+      String(url).includes(trecho)
+        ? nuncaResponde(init)
+        : Response.json({ access_token: "gho_token" }),
+    );
+    expect(
+      await concluirLogin(
+        config,
+        { code: "abc", state: login.estado, origem: "https://demo.exemplo" },
+        login,
+        buscar,
+      ),
+    ).toEqual({ ok: false, motivo: "github" });
+    expect(buscar).toHaveBeenCalledTimes(chamadas);
+    expect(prazo.mock.calls).toEqual(Array(chamadas).fill([PRAZO_DO_GITHUB_MS]));
+  });
+
+  it("disparo: avisa que pode ter acontecido e manda conferir a aba Actions, sem repetir", async () => {
+    const prazo = prazoCurto();
+    const buscar = vi.fn<typeof fetch>((_, init) => nuncaResponde(init));
+    expect(
+      await executarAcaoDoOperador(operador, OPERADOR_ID, "gravar", "token", buscar),
+    ).toMatchObject({
+      ok: false,
+      mensagem: expect.stringMatching(/pode ter acontecido.*aba Actions/),
+    });
+    expect(buscar).toHaveBeenCalledTimes(1);
+    expect(prazo.mock.calls).toEqual([[PRAZO_DO_GITHUB_MS]]);
   });
 });
 

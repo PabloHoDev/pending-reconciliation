@@ -1,4 +1,5 @@
 import { z } from "../lib/zod.ts";
+import { PRAZO_DO_GITHUB_MS } from "./github.ts";
 import { autorizarOperador, type SessaoDoOperador } from "./operador.ts";
 
 /**
@@ -77,11 +78,17 @@ export async function despacharWorkflow(
         },
         body: JSON.stringify({ ref: "main", inputs: { ...workflow.entradas, ...extras } }),
         redirect: "error",
+        signal: AbortSignal.timeout(PRAZO_DO_GITHUB_MS),
       },
     );
     status = resposta.status;
   } catch {
-    return { ok: false, mensagem: "O GitHub não respondeu. Tente de novo em instantes." };
+    // O pedido pode ter chegado antes do corte (prazo ou queda da conexão): repetir sem conferir dispararia duas vezes.
+    return {
+      ok: false,
+      mensagem:
+        "O GitHub não respondeu, mas o disparo pode ter acontecido. Confira a aba Actions do repositório antes de tentar de novo.",
+    };
   }
   if (status === 204 || status === 200) {
     return {

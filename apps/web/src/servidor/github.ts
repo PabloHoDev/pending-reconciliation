@@ -26,6 +26,12 @@ export const CAMINHO_DE_RETORNO = "/operador/retorno";
 /** Quanto tempo o login pode ficar aberto no GitHub. */
 export const VALIDADE_DO_LOGIN_MS = 10 * 60 * 1000;
 
+/**
+ * O prazo de cada chamada do servidor ao GitHub, no login e no disparo dos workflows (#233). Vale até o fim da leitura
+ * do corpo: sem ele, um GitHub lento prenderia a função até a Vercel cortar.
+ */
+export const PRAZO_DO_GITHUB_MS = 10_000;
+
 export const esquemaDoLogin = z.object({
   estado: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   verificador: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
@@ -202,6 +208,7 @@ export async function concluirLogin(
         code_verifier: login.verificador,
       }),
       redirect: "error",
+      signal: AbortSignal.timeout(PRAZO_DO_GITHUB_MS),
     });
     const token = esquemaDoToken.safeParse(await resposta.json());
     if (!resposta.ok || !token.success) return { ok: false, motivo: "github" };
@@ -214,6 +221,7 @@ export async function concluirLogin(
         "x-github-api-version": "2022-11-28",
       },
       redirect: "error",
+      signal: AbortSignal.timeout(PRAZO_DO_GITHUB_MS),
     });
     const conta = esquemaDaConta.safeParse(await usuario.json());
     if (!usuario.ok || !conta.success) return { ok: false, motivo: "github" };
